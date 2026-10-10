@@ -191,12 +191,51 @@ Node need not be installed to run the app. The recorded unit run used the Codex 
 
 Browser access remains blocked by a saved tool permission setting, even after the owner subsequently approved access in conversation. Browser screenshots, visual responsive acceptance, keyboard checks and actual DOM form-submit tests are **not yet executed**. HTTP/source/unit checks are documented separately and do not certify browser rendering. Follow [the manual acceptance list](docs/MANUAL_FRONTEND_TESTS.md). Phase 4 code delivery is ready, but its full browser verification gate remains pending. Do not start Phase 5 without user approval.
 
+## Local environment variables for teammates
+
+The shared template is [backend/.env.example](backend/.env.example). Its `DB_PASSWORD` is empty and contains no real password. Each teammate creates their own **local** `backend/.env`; never share or commit that file. The application reads this exact location, and existing operating-system environment variables take precedence over its values. Changing environment settings requires restarting Flask.
+
+From the project root, copy the template only when no local file exists:
+
+Windows PowerShell:
+
+```powershell
+if (!(Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
+```
+
+Mac terminal:
+
+```sh
+test -e backend/.env || cp backend/.env.example backend/.env
+```
+
+Edit the resulting file privately using the following settings. Do not paste credentials into terminal commands, issues, screenshots or documentation.
+
+| Variable | Windows XAMPP / MariaDB | Mac MySQL 8 preparation |
+|---|---|---|
+| `DB_HOST` | Usually `127.0.0.1` for local XAMPP | Usually `127.0.0.1` for local MySQL |
+| `DB_PORT` | Actual XAMPP database TCP port; example `3306` | Actual MySQL TCP port; example `3306` |
+| `DB_NAME` | Keep `restaurant_management_db` | Must also be `restaurant_management_db`; see the schema-name blocker below |
+| `DB_USER` | Your local database account; example uses `root` | Your local MySQL account; do not assume the Windows account exists |
+| `DB_PASSWORD` | Enter that account's password locally; leave empty only if the actual local account has no password | Enter the password set for your MySQL account locally; the template's blank value does not configure MySQL authentication |
+| `ALLOW_ROOT_DB` | Keep `true` only when deliberately using `root` for local development; set `false` for another account | Same rule; the app rejects `root` unless this is `true` |
+| `DB_CONNECT_TIMEOUT` | Connection timeout in seconds; keep `5` unless needed | Same, default `5` |
+| `DB_LOCK_TIMEOUT` | InnoDB lock-wait timeout for application sessions in seconds; default `5` | Same intended configuration; MySQL runtime verification pending |
+| `FLASK_HOST` | Keep `127.0.0.1` for local development | Keep `127.0.0.1` |
+| `FLASK_PORT` | Keep `5000` if free, otherwise choose a free port | Same; use the selected port in browser URLs |
+
+The template's root exception reflects the existing local XAMPP setup; it is not a production account policy. Copying `.env.example` does not create a database/account or grant permissions. Use [DATABASE_SETUP.md](DATABASE_SETUP.md) for first installation, Python packages and server startup. Do not import schemas or seed again into an existing database.
+
+**Mac / MySQL 8 compatibility is not yet validated.** Filling in these variables alone does not make that stack ready: the original `database/schema.sql` targets `restaurant_management`, while the backend requires `restaurant_management_db`; the health endpoint also uses `@@session.tx_isolation`, an alias removed in MySQL 8. Follow the documented local schema-copy preparation and wait for a reviewed backend compatibility fix plus actual MySQL tests. Neither working Windows behavior nor a successful connection alone certifies MySQL constraints, triggers or workflows.
+
+Before sharing changes, confirm `git check-ignore backend/.env` reports the file as ignored and `git ls-files -- backend/.env` returns nothing. Only the empty-password `.env.example` belongs in Git. Never change `.gitignore` to publish a real environment file.
+
 ## Team setup and GitHub preparation
 
 Read [DATABASE_SETUP.md](DATABASE_SETUP.md) for Windows XAMPP/MariaDB and Mac MySQL 8 preparation, [CONTRIBUTING.md](CONTRIBUTING.md) for branch/review rules and [the upload checklist](docs/GITHUB_UPLOAD_CHECKLIST.md) for shared/excluded files. The Mac path has known database-name and health-variable blockers; MySQL 8 runtime compatibility has not been certified. Existing database initialization must not be repeated.
 
 The resumed read-only review passed 5 frontend HTTP tests, 8 HTTP smoke checks, 9 JavaScript unit tests and the static schema check. Nine screen routes and 36 API operation contracts exist. Historical 23 backend integration and 4 HTTP workflow passes remain historical: they were not rerun with database writes during this review. The 58-row content fingerprint is unchanged. See [VALIDATION.md](docs/VALIDATION.md) for exact evidence.
 
-The local repository has an unborn master branch and no remote, commits or staged files. The private remote URL/visibility/default branch still need inspection after the owner supplies the URL. No commit or push was performed. `.gitignore` excludes real environment files, virtual environments, references and local secrets; the focused repository safety checker complements a manual staged-diff review and does not guarantee detection of every secret.
+The first implementation was committed and pushed to [the team's repository](https://github.com/tuanasimitci-svg/Restaurant-Management-System) on branch `main`, tracking `origin/main`. Initial commit: `e19dd43aaacd0c3fb0b57aaf6b8e049b089ac0a1`. Remote retrieval confirmed 223 files and matching commit identity. The owner confirmed private visibility. [The preparation record](docs/GITHUB_PREPARATION.md) describes the earlier pre-commit stage.
 
-Subsequent GitHub preparation: the owner supplied the repository URL, Git inspection found no published refs, and the reviewed files are staged locally with `origin` configured. No commit or push has been performed. See [the preparation record](docs/GITHUB_PREPARATION.md). The preceding paragraph describes the earlier handoff state, not the current index.
+`.gitignore` excludes real environment files, virtual environments, references and local secrets. The focused repository safety checker complements a manual staged-diff review and does not guarantee detection of every secret. This subsequent README clarification has not been committed or pushed.
