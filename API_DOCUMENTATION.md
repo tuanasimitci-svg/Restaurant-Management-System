@@ -1,0 +1,103 @@
+# Restaurant Management REST API
+
+Base URL: `http://127.0.0.1:5000/api`. Python 3.13, Flask 3.1.3, PyMySQL 1.2.3, MariaDB 10.4.32. This is a local development API; authentication/authorization and frontend are not implemented. Employee roles validate business attribution, not the identity of an HTTP caller.
+
+## Conventions
+
+Send Content-Type: application/json; commands without fields require `{}`. Responses use `{"data": ...}`. Creation returns 201, reads/updates 200, entity deletion 204 without a body. Errors use `{"error":{"code":"business_conflict","message":"..."}}`.
+
+Money is an exact decimal **string**, e.g. `"12.50"`; JSON floats are rejected. IDs/quantities are integers and input flags are JSON booleans. Timestamps use whole-second local Europe/Istanbul ISO format without an offset, e.g. `2026-10-11T18:00:00`. Database sessions set strict SQL mode, READ COMMITTED and `time_zone='+03:00'`; no global settings change. Response monetary values are two-decimal strings; dates/times use ISO strings. Database boolean columns are returned as 0/1.
+
+Unknown fields, invalid types/lengths, malformed emails, blank required text and out-of-range values are rejected. PATCH requires at least one permitted field. IDs, timestamps, arbitrary statuses, order totals and historical prices are not client writable. Optional text accepts null; provided text must be nonblank. Lists accept limit (1–500, default 100) and offset (0–1,000,000, default 0); arrays are ordered and do not include a total-count wrapper.
+
+| HTTP | Meaning |
+|---|---|
+| 400 / 415 | Malformed JSON / unsupported content type |
+| 404 / 405 | Missing resource or route / unsupported method |
+| 409 | Business conflict, duplicate key or referenced entity deletion |
+| 413 | Body exceeds 64 KiB |
+| 422 | Validation or database domain/FK/trigger rejection |
+| 503 | Database unavailable or transaction busy after bounded retries |
+| 500 | Unexpected error; internal details omitted |
+
+Each route executes within one transaction. Failure rolls back the complete request. SQL values use PyMySQL `%s` parameters; identifiers come only from server constants/whitelisted fields. No multi-statement connection flag or local infile is enabled. Passwords are not returned or logged.
+
+## Endpoint inventory: 36 method/path operations
+
+| Module | Methods and path | Behavior |
+|---|---|---|
+| Health | GET `/health` | Live database name/version/isolation |
+| Customers | GET / POST `/customers` | List / create |
+| Customers | GET / PATCH / DELETE `/customers/{id}` | Detail / update / delete unreferenced record |
+| Employees | GET / POST `/employees` | List / create |
+| Employees | GET / PATCH / DELETE `/employees/{id}` | Detail / update / delete unreferenced record |
+| Menu | GET / POST `/menu-items` | List / create |
+| Menu | GET / PATCH / DELETE `/menu-items/{id}` | Detail / update / delete unreferenced record |
+| Tables | GET `/tables` | Attributes, live occupancy and seated-party flag |
+| Tables | PATCH `/tables/{id}` | Capacity/active flag with commitment validation |
+| Tables | GET `/tables/{id}/availability` | Advisory booking-window availability; starts_at/ends_at query parameters required |
+| Reservations | GET / POST `/reservations` | List / create CONFIRMED reservation |
+| Reservations | PATCH `/reservations/{id}` | Update/reschedule unfulfilled CONFIRMED booking |
+| Reservations | POST `/reservations/{id}/cancel` | Cancel unfulfilled CONFIRMED booking |
+| Orders | GET / POST `/orders` | List balances / create OPEN order, optional lines/reservation |
+| Orders | GET `/orders/{id}` | Locked consistent detail, lines, payments and balance |
+| Orders | POST `/orders/{id}/items` | Add item; trigger captures price |
+| Orders | PATCH `/orders/{id}/items/{line}` | Change OPEN line quantity |
+| Orders | DELETE `/orders/{id}/items/{line}` | Remove OPEN line |
+| Orders | POST `/orders/{id}/bill` | Freeze nonempty reconciled OPEN bill |
+| Orders | POST `/orders/{id}/cancel` | Cancel unpaid OPEN/BILLED order and linked booking |
+| Payments | GET `/payments` | List; optional order_id query filter |
+| Payments | POST `/payments` | Record partial/full payment; close settled bill atomically |
+| Reports | GET `/reports/daily-sales` | Closed revenue/count grouped by closing date |
+| Reports | GET `/reports/revenue` | Closed revenue and order count |
+| Reports | GET `/reports/top-items` | Closed quantity and historical-price revenue ranking |
+
+Reports accept optional start/end local timestamps as half-open `[start,end)` bounds. Top-items also accepts pagination. Sales use CLOSED bills/closed_at; they are not cash collection totals. Independent payment and line sets are never joined raw to calculate bill sums.
+
+## Request bodies
+
+**Customers:** POST requires first_name/last_name (80 each); optional phone (25), email (254). PATCH allows the same fields.
+
+```json
+{"first_name":"Ada","last_name":"Demir","phone":null,"email":"ada@example.test"}
+```
+
+**Employees:** POST requires employee_code (30), first_name/last_name (80), role (MANAGER/WAITER/CASHIER/CHEF), hired_on (YYYY-MM-DD). Optional email (254), is_active (default true); PATCH allows these business fields. Historical attribution remains after deactivation.
+
+```json
+{"employee_code":"EMP-W03","first_name":"Ada","last_name":"Demir","role":"WAITER","hired_on":"2026-10-10","is_active":true}
+```
+
+**Menu:** POST requires item_code (30), item_name (120), category (60), current_price (positive DECIMAL(10,2) string). Optional description (500), is_available (default true); PATCH allows these fields. Price changes affect new lines only.
+
+```json
+{"item_code":"SOUP-02","item_name":"Tomato Soup","category":"Starter","current_price":"95.00","is_available":true}
+```
+
+**Tables:** PATCH accepts capacity (1–100) and is_active. Deactivation rejects active commitments; capacity reduction rejects bookings that no longer fit and any reduction while occupied by a live order. Availability is advisory, checks booking intervals, and holds no reservation. Current occupancy is separately returned by GET /tables. Creation always rechecks under lock. Table creation is outside this phase's requested endpoints.
+
+**Reservations:** POST requires customer_id, table_id, starts_at, ends_at, party_size (1–100); optional notes (500). PATCH allows these same fields only while CONFIRMED/unlinked. Creation sets CONFIRMED. Active table/capacity and overlap with CONFIRMED/SEATED intervals are checked under parent locks; back-to-back intervals are legal. Historical windows are permitted for administrative entry; automatic seating/no-show based on the clock is not inferred.
+
+```json
+{"customer_id":1004,"table_id":1004,"starts_at":"2026-10-12T18:00:00","ends_at":"2026-10-12T20:00:00","party_size":4,"notes":null}
+```
+
+**Orders:** POST requires employee_id and order_type (DINE_IN/TAKEAWAY). Optional customer_id (null for anonymous), table_id (required for DINE_IN, null/omitted for TAKEAWAY), reservation_id, items (max 100 initial lines). Handling employee must be active MANAGER/WAITER. Reservation must be confirmed/unfulfilled and match customer/table; creation seats it atomically. DINE_IN rejects an inactive table, another OPEN/BILLED order or another seated reservation. No header reassignment endpoint exists.
+
+```json
+{"customer_id":1004,"employee_id":1002,"order_type":"TAKEAWAY","items":[{"menu_item_id":1001,"quantity":2,"notes":null}]}
+```
+
+**Items:** POST requires menu_item_id, quantity (1–999), optional notes (500). PATCH requires only quantity. All edits require OPEN. next line_number is allocated under the order lock; trigger-managed total/unit_price are excluded from payloads. Bill/cancel commands take `{}`. Billing requires a positive audited total. Cancellation rejects terminal or paid orders. Reservation completion/cancellation follows linked order lifecycle.
+
+**Payments:** POST requires order_id, employee_id, amount (positive DECIMAL(18,2) string), method (CASH/CARD/BANK_TRANSFER), payment_reference (80). Recording employee must be active CASHIER/MANAGER. New payments require BILLED and amount <= locked balance. Matching reference plus matching order/employee/amount/method returns original receipt with 200 and idempotent_replay:true; altered payload conflicts. New receipt returns 201 and idempotent_replay:false. Full settlement closes the order/completes linked booking atomically. Refund/update/delete endpoints are not provided.
+
+```json
+{"order_id":1003,"employee_id":1004,"amount":"100.00","method":"CARD","payment_reference":"LOCAL-UNIQUE-RECEIPT"}
+```
+
+Examples with seed IDs are documentation only; do not run mutations against seeded history for tests. Automated tests operate solely on newly created fixtures.
+
+## Integrity boundary
+
+No endpoint drops/reseeds schemas, changes accounts, rewrites computed totals, deletes orders/reservations/payments, or reopens terminal orders. Referenced entity deletion is rejected by RESTRICT; retire menu/staff with flags. API business rules require cooperating writers to follow the parent-lock protocol. Administrative phpMyAdmin/root SQL can still bypass cross-row rules: schema/accounts were unchanged. READ COMMITTED does not imply universal serializability. See docs/TRANSACTIONS.md and docs/VALIDATION.md for tested schedules and remaining limits.

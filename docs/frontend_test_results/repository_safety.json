@@ -1,0 +1,20 @@
+{
+  "branch": "master",
+  "tracked_file_count": 223,
+  "staged_file_count": 223,
+  "remote_count": 1,
+  "candidate_file_count": 223,
+  "ignore_checks": {
+    "backend/.env": true,
+    "backend/.env.local": true,
+    "backend/.env.production": true,
+    ".venv/probe": true,
+    "secrets/probe": true,
+    "test-private.pem": true,
+    "Projects.docx": true,
+    "reference.pdf": true,
+    "example_is_shareable": true
+  },
+  "findings": [],
+  "limitations": "Focused pattern scan only; manually review each staged diff before future approved upload. Remote privacy not verified."
+}

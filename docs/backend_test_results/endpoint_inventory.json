@@ -1,0 +1,146 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/health"
+  },
+  {
+    "method": "GET",
+    "path": "/api/customers"
+  },
+  {
+    "method": "POST",
+    "path": "/api/customers"
+  },
+  {
+    "method": "GET",
+    "path": "/api/customers/<int:identifier>"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/customers/<int:identifier>"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/customers/<int:identifier>"
+  },
+  {
+    "method": "GET",
+    "path": "/api/menu-items"
+  },
+  {
+    "method": "POST",
+    "path": "/api/menu-items"
+  },
+  {
+    "method": "GET",
+    "path": "/api/menu-items/<int:identifier>"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/menu-items/<int:identifier>"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/menu-items/<int:identifier>"
+  },
+  {
+    "method": "GET",
+    "path": "/api/employees"
+  },
+  {
+    "method": "POST",
+    "path": "/api/employees"
+  },
+  {
+    "method": "GET",
+    "path": "/api/employees/<int:identifier>"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/employees/<int:identifier>"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/employees/<int:identifier>"
+  },
+  {
+    "method": "GET",
+    "path": "/api/tables"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/tables/<int:identifier>"
+  },
+  {
+    "method": "GET",
+    "path": "/api/tables/<int:identifier>/availability"
+  },
+  {
+    "method": "GET",
+    "path": "/api/reservations"
+  },
+  {
+    "method": "POST",
+    "path": "/api/reservations"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/reservations/<int:identifier>"
+  },
+  {
+    "method": "POST",
+    "path": "/api/reservations/<int:identifier>/cancel"
+  },
+  {
+    "method": "GET",
+    "path": "/api/orders"
+  },
+  {
+    "method": "POST",
+    "path": "/api/orders"
+  },
+  {
+    "method": "GET",
+    "path": "/api/orders/<int:identifier>"
+  },
+  {
+    "method": "POST",
+    "path": "/api/orders/<int:identifier>/items"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/orders/<int:identifier>/items/<int:line>"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/orders/<int:identifier>/items/<int:line>"
+  },
+  {
+    "method": "POST",
+    "path": "/api/orders/<int:identifier>/bill"
+  },
+  {
+    "method": "POST",
+    "path": "/api/orders/<int:identifier>/cancel"
+  },
+  {
+    "method": "POST",
+    "path": "/api/payments"
+  },
+  {
+    "method": "GET",
+    "path": "/api/payments"
+  },
+  {
+    "method": "GET",
+    "path": "/api/reports/daily-sales"
+  },
+  {
+    "method": "GET",
+    "path": "/api/reports/revenue"
+  },
+  {
+    "method": "GET",
+    "path": "/api/reports/top-items"
+  }
+]

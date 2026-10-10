@@ -1,0 +1,84 @@
+{
+  "stage": "postseed",
+  "engine": "MariaDB 10.4.32",
+  "results": [
+    {
+      "test": "dataset_fingerprint",
+      "passed": true,
+      "expected_error": null,
+      "actual_error": null,
+      "exit_code": 0
+    },
+    {
+      "test": "seed_integrity",
+      "passed": true,
+      "expected_error": null,
+      "actual_error": null,
+      "exit_code": 0
+    },
+    {
+      "test": "select_queries",
+      "passed": true,
+      "expected_error": null,
+      "actual_error": null,
+      "exit_code": 0
+    },
+    {
+      "test": "join_queries",
+      "passed": true,
+      "expected_error": null,
+      "actual_error": null,
+      "exit_code": 0
+    },
+    {
+      "test": "aggregate_queries",
+      "passed": true,
+      "expected_error": null,
+      "actual_error": null,
+      "exit_code": 0
+    },
+    {
+      "test": "subqueries",
+      "passed": true,
+      "expected_error": null,
+      "actual_error": null,
+      "exit_code": 0
+    },
+    {
+      "test": "view_queries",
+      "passed": true,
+      "expected_error": null,
+      "actual_error": null,
+      "exit_code": 0
+    },
+    {
+      "test": "update_examples",
+      "passed": true,
+      "expected_error": null,
+      "actual_error": null,
+      "exit_code": 0
+    },
+    {
+      "test": "delete_examples",
+      "passed": true,
+      "expected_error": null,
+      "actual_error": null,
+      "exit_code": 0
+    },
+    {
+      "test": "dataset_fingerprint",
+      "passed": true,
+      "expected_error": null,
+      "actual_error": null,
+      "exit_code": 0
+    },
+    {
+      "test": "main_dataset_unchanged_by_demonstrations",
+      "passed": true,
+      "before_sha256": "fa3530a508ea24089d4df570c6a2b670e2fb26dae96202971a2b6f4df42ed428",
+      "after_sha256": "fa3530a508ea24089d4df570c6a2b670e2fb26dae96202971a2b6f4df42ed428"
+    }
+  ],
+  "passed": 11,
+  "failed": 0
+}

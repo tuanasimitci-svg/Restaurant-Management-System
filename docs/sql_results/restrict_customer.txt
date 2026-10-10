@@ -1,0 +1,1 @@
+ERROR 1451 (23000) at line 11: Cannot delete or update a parent row: a foreign key constraint fails (`restaurant_management_db`.`orders`, CONSTRAINT `fk_orders_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`customer_id`))

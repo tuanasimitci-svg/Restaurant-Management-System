@@ -1,0 +1,36 @@
+reservation_id	first_name	last_name	table_number	starts_at	status
+1001	Deniz	Yilmaz	1	2026-10-09 18:00:00	COMPLETED
+1002	Mert	Demir	2	2026-10-10 18:00:00	SEATED
+1003	Zeynep	Arslan	1	2026-10-11 18:00:00	CONFIRMED
+1004	Elif	Kaya	1	2026-10-11 18:00:00	CANCELLED
+1005	Can	Aydin	1	2026-10-11 20:00:00	CONFIRMED
+1006	Selin	Celik	4	2026-10-09 20:00:00	NO_SHOW
+order_id	employee_code	customer_name	status	total_amount
+1001	EMP-W01	Deniz	CLOSED	840.00
+1002	EMP-W01	Elif	CLOSED	360.00
+1003	EMP-W02	Mert	BILLED	790.00
+1004	EMP-W01	NULL	OPEN	180.00
+1005	EMP-W02	Zeynep	CLOSED	365.00
+1006	EMP-W01	Can	CANCELLED	0.00
+order_id	line_number	item_name	quantity	unit_price	line_amount
+1001	1	Grilled Kebab	2	320.00	640.00
+1001	2	Ayran	2	45.00	90.00
+1001	3	Rice Pudding	1	110.00	110.00
+1002	1	Tomato Pasta	1	220.00	220.00
+1002	2	Turkish Coffee	2	70.00	140.00
+1003	1	Lentil Soup	2	90.00	180.00
+1003	2	Grilled Chicken	2	260.00	520.00
+1003	3	Ayran	2	45.00	90.00
+1004	1	Seasonal Salad	1	120.00	120.00
+1004	2	Turkish Tea	2	30.00	60.00
+1005	1	Grilled Kebab	1	320.00	320.00
+1005	2	Ayran	1	45.00	45.00
+payment_reference	order_id	employee_code	amount	method
+DEMO-20261009-001A	1001	EMP-C01	400.00	CASH
+DEMO-20261009-001B	1001	EMP-C01	440.00	CARD
+DEMO-20261010-002	1002	EMP-C01	360.00	CARD
+DEMO-20261010-003	1003	EMP-C01	300.00	CASH
+DEMO-20261010-005	1005	EMP-C01	365.00	BANK_TRANSFER
+reservation_id	order_id	first_name	table_number	status	order_status
+1001	1001	Deniz	1	COMPLETED	CLOSED
+1002	1003	Mert	2	SEATED	BILLED

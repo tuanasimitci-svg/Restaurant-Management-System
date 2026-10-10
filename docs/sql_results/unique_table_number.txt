@@ -1,0 +1,1 @@
+ERROR 1062 (23000) at line 11: Duplicate entry '60000' for key 'uq_restaurant_tables_number'

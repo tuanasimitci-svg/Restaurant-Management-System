@@ -1,0 +1,470 @@
+{
+  "stage": "preseed",
+  "engine": "MariaDB 10.4.32",
+  "results": [
+    {
+      "test": "metadata",
+      "passed": true,
+      "expected_error": null,
+      "actual_error": null,
+      "exit_code": 0
+    },
+    {
+      "test": "smoke",
+      "passed": true,
+      "expected_error": null,
+      "actual_error": null,
+      "exit_code": 0
+    },
+    {
+      "test": "check_Customers_first_name",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Customers_last_name",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Customers_phone",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Customers_email",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Restaurant_Tables_table_number",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Restaurant_Tables_capacity",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Restaurant_Tables_is_active",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Employees_employee_code",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Employees_first_name",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Employees_last_name",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Employees_email",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Employees_role",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Employees_is_active",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Menu_Items_item_code",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Menu_Items_item_name",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Menu_Items_category",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Menu_Items_current_price",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Menu_Items_is_available",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Reservations_ends_at",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Reservations_party_size",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Reservations_status",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Orders_order_type",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Orders_table_id",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Orders_status",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Orders_total_amount",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Orders_closed_at",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Order_Items_line_number",
+      "passed": true,
+      "expected_error": 1644,
+      "actual_error": 1644,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Order_Items_quantity",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Order_Items_unit_price",
+      "passed": true,
+      "expected_error": 1644,
+      "actual_error": 1644,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Payments_amount",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Payments_method",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Payments_payment_reference",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "check_Order_Items_insert_line",
+      "passed": true,
+      "expected_error": 4025,
+      "actual_error": 4025,
+      "exit_code": 1
+    },
+    {
+      "test": "fk_reservation_customer",
+      "passed": true,
+      "expected_error": 1452,
+      "actual_error": 1452,
+      "exit_code": 1
+    },
+    {
+      "test": "fk_reservation_table",
+      "passed": true,
+      "expected_error": 1452,
+      "actual_error": 1452,
+      "exit_code": 1
+    },
+    {
+      "test": "fk_order_customer",
+      "passed": true,
+      "expected_error": 1452,
+      "actual_error": 1452,
+      "exit_code": 1
+    },
+    {
+      "test": "fk_order_table",
+      "passed": true,
+      "expected_error": 1452,
+      "actual_error": 1452,
+      "exit_code": 1
+    },
+    {
+      "test": "fk_order_employee",
+      "passed": true,
+      "expected_error": 1452,
+      "actual_error": 1452,
+      "exit_code": 1
+    },
+    {
+      "test": "fk_item_order",
+      "passed": true,
+      "expected_error": 1644,
+      "actual_error": 1644,
+      "exit_code": 1
+    },
+    {
+      "test": "fk_item_menu",
+      "passed": true,
+      "expected_error": 1644,
+      "actual_error": 1644,
+      "exit_code": 1
+    },
+    {
+      "test": "fk_payment_order",
+      "passed": true,
+      "expected_error": 1452,
+      "actual_error": 1452,
+      "exit_code": 1
+    },
+    {
+      "test": "fk_payment_employee",
+      "passed": true,
+      "expected_error": 1452,
+      "actual_error": 1452,
+      "exit_code": 1
+    },
+    {
+      "test": "fk_link_reservation",
+      "passed": true,
+      "expected_error": 1452,
+      "actual_error": 1452,
+      "exit_code": 1
+    },
+    {
+      "test": "fk_link_order",
+      "passed": true,
+      "expected_error": 1452,
+      "actual_error": 1452,
+      "exit_code": 1
+    },
+    {
+      "test": "not_null_Customers",
+      "passed": true,
+      "expected_error": 1048,
+      "actual_error": 1048,
+      "exit_code": 1
+    },
+    {
+      "test": "not_null_Reservations",
+      "passed": true,
+      "expected_error": 1048,
+      "actual_error": 1048,
+      "exit_code": 1
+    },
+    {
+      "test": "not_null_Orders",
+      "passed": true,
+      "expected_error": 1048,
+      "actual_error": 1048,
+      "exit_code": 1
+    },
+    {
+      "test": "not_null_Payments",
+      "passed": true,
+      "expected_error": 1048,
+      "actual_error": 1048,
+      "exit_code": 1
+    },
+    {
+      "test": "unique_customer_email",
+      "passed": true,
+      "expected_error": 1062,
+      "actual_error": 1062,
+      "exit_code": 1
+    },
+    {
+      "test": "unique_table_number",
+      "passed": true,
+      "expected_error": 1062,
+      "actual_error": 1062,
+      "exit_code": 1
+    },
+    {
+      "test": "unique_employee_code",
+      "passed": true,
+      "expected_error": 1062,
+      "actual_error": 1062,
+      "exit_code": 1
+    },
+    {
+      "test": "unique_employee_email",
+      "passed": true,
+      "expected_error": 1062,
+      "actual_error": 1062,
+      "exit_code": 1
+    },
+    {
+      "test": "unique_item_code",
+      "passed": true,
+      "expected_error": 1062,
+      "actual_error": 1062,
+      "exit_code": 1
+    },
+    {
+      "test": "unique_receipt",
+      "passed": true,
+      "expected_error": 1062,
+      "actual_error": 1062,
+      "exit_code": 1
+    },
+    {
+      "test": "unique_one_order_per_booking",
+      "passed": true,
+      "expected_error": 1062,
+      "actual_error": 1062,
+      "exit_code": 1
+    },
+    {
+      "test": "unique_one_booking_per_order",
+      "passed": true,
+      "expected_error": 1062,
+      "actual_error": 1062,
+      "exit_code": 1
+    },
+    {
+      "test": "restrict_customer",
+      "passed": true,
+      "expected_error": 1451,
+      "actual_error": 1451,
+      "exit_code": 1
+    },
+    {
+      "test": "unavailable_menu",
+      "passed": true,
+      "expected_error": 1644,
+      "actual_error": 1644,
+      "exit_code": 1
+    },
+    {
+      "test": "frozen_insert",
+      "passed": true,
+      "expected_error": 1644,
+      "actual_error": 1644,
+      "exit_code": 1
+    },
+    {
+      "test": "frozen_update",
+      "passed": true,
+      "expected_error": 1644,
+      "actual_error": 1644,
+      "exit_code": 1
+    },
+    {
+      "test": "frozen_delete",
+      "passed": true,
+      "expected_error": 1644,
+      "actual_error": 1644,
+      "exit_code": 1
+    },
+    {
+      "test": "two_null_emails",
+      "passed": true,
+      "expected_error": null,
+      "actual_error": null,
+      "exit_code": 0
+    },
+    {
+      "test": "collation_comparisons",
+      "passed": true,
+      "expected_error": null,
+      "actual_error": null,
+      "exit_code": 0
+    },
+    {
+      "test": "semantic_gaps",
+      "passed": true,
+      "expected_error": null,
+      "actual_error": null,
+      "exit_code": 0
+    }
+  ],
+  "passed": 66,
+  "failed": 0
+}

@@ -1,0 +1,1 @@
+ERROR 1452 (23000) at line 11: Cannot add or update a child row: a foreign key constraint fails (`restaurant_management_db`.`payments`, CONSTRAINT `fk_payments_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`order_id`))

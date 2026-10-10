@@ -1,0 +1,4 @@
+case	IF('A' COLLATE utf8mb4_unicode_ci='a','PASS','FAIL')
+case	PASS
+accent	PASS
+padding	PASS

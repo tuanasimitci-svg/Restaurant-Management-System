@@ -1,0 +1,18 @@
+{
+  "tests_run": 5,
+  "failures": 0,
+  "errors": 0,
+  "pages_checked": [
+    "/",
+    "/dashboard",
+    "/customers",
+    "/tables",
+    "/reservations",
+    "/menu",
+    "/orders",
+    "/payments",
+    "/employees",
+    "/reports"
+  ],
+  "browser_rendering_tested": false
+}

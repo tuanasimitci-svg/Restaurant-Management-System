@@ -1,0 +1,1 @@
+ERROR 4025 (23000) at line 11: CONSTRAINT `ck_tables_active` failed for `restaurant_management_db`.`restaurant_tables`

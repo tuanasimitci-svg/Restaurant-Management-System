@@ -1,0 +1,9 @@
+test_customer_crud_and_duplicate (__main__.HTTPWorkflows.test_customer_crud_and_duplicate) ... ok
+test_reservation_create_overlap_capacity_back_to_back (__main__.HTTPWorkflows.test_reservation_create_overlap_capacity_back_to_back) ... ok
+test_order_items_and_trigger_totals (__main__.HTTPWorkflows.test_order_items_and_trigger_totals) ... ok
+test_payment_partial_overpay_idempotency_and_closure (__main__.HTTPWorkflows.test_payment_partial_overpay_idempotency_and_closure) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 5.656s
+
+OK

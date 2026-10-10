@@ -1,0 +1,1 @@
+ERROR 4025 (23000) at line 12: CONSTRAINT `ck_payments_reference` failed for `restaurant_management_db`.`payments`

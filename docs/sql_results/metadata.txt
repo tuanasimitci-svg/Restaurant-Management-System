@@ -1,0 +1,18 @@
+VERSION()	@@foreign_key_checks	@@check_constraint_checks	@@sql_mode
+10.4.32-MariaDB	1	1	ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
+TABLE_TYPE	COUNT(*)
+BASE TABLE	9
+VIEW	3
+CONSTRAINT_TYPE	COUNT(*)
+CHECK	32
+FOREIGN KEY	11
+PRIMARY KEY	9
+UNIQUE	7
+TRIGGER_NAME	ACTION_TIMING	EVENT_MANIPULATION
+ad_order_items_total	AFTER	DELETE
+ai_order_items_total	AFTER	INSERT
+au_order_items_total	AFTER	UPDATE
+bd_order_items_validate	BEFORE	DELETE
+bi_orders_initialize_total	BEFORE	INSERT
+bi_order_items_validate	BEFORE	INSERT
+bu_order_items_validate	BEFORE	UPDATE

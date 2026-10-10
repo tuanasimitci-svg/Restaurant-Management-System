@@ -1,0 +1,17 @@
+✔ exact money formatting preserves maximum DECIMAL precision (11.7418ms)
+✔ payment comparison uses exact cents (0.1384ms)
+✔ invalid monetary input is rejected (0.1848ms)
+✔ date range includes the through-date using next-day boundary (0.777ms)
+✔ form conversion keeps price strings and types API IDs/flags correctly (0.596ms)
+✔ API wrapper sends mutation as same-origin JSON and handles 204 (0.3641ms)
+✔ API business rejection retains server message (0.3143ms)
+✔ connection failure does not silently retry mutations (0.2504ms)
+✔ list loading reads every API page instead of treating one page as all data (0.3027ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 80.5982

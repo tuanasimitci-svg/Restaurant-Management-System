@@ -1,0 +1,1 @@
+ERROR 1062 (23000) at line 11: Duplicate entry 'TEST-RECEIPT' for key 'uq_payments_reference'

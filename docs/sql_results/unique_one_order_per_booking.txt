@@ -1,0 +1,1 @@
+ERROR 1062 (23000) at line 11: Duplicate entry '120' for key 'PRIMARY'

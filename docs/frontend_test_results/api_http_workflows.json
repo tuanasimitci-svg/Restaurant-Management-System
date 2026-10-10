@@ -1,0 +1,15 @@
+{
+  "tests_run": 4,
+  "failures": 0,
+  "errors": 0,
+  "before_sha256": "d8d2909316a680f08e1697e2d4265e2a5df94376ba0a485af278af460928b157",
+  "after_sha256": "d8d2909316a680f08e1697e2d4265e2a5df94376ba0a485af278af460928b157",
+  "dataset_preserved": true,
+  "browser_forms_tested": false,
+  "tests": [
+    "test_customer_crud_and_duplicate",
+    "test_reservation_create_overlap_capacity_back_to_back",
+    "test_order_items_and_trigger_totals",
+    "test_payment_partial_overpay_idempotency_and_closure"
+  ]
+}

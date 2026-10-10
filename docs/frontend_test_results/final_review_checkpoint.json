@@ -1,0 +1,19 @@
+{
+  "row_counts": {
+    "Customers": 6,
+    "Restaurant_Tables": 5,
+    "Employees": 6,
+    "Menu_Items": 10,
+    "Reservations": 6,
+    "Orders": 6,
+    "Order_Items": 12,
+    "Payments": 5,
+    "Reservation_Orders": 2
+  },
+  "total_rows": 58,
+  "content_sha256": "d8d2909316a680f08e1697e2d4265e2a5df94376ba0a485af278af460928b157",
+  "matches_previous_baseline": true,
+  "total_mismatches": 0,
+  "browser_status": "Blocked by saved user permission setting after explicit chat approval",
+  "screenshots_created": 0
+}

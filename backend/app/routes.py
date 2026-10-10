@@ -1,0 +1,266 @@
+from flask import Blueprint, jsonify, request
+
+from . import services as s
+from .db import all_rows, one, transaction
+from .errors import APIError
+from .validation import body, boolean, choice, day, email, integer, money, page, text, timestamp
+
+api = Blueprint("api", __name__)
+nullable_id = lambda v: None if v is None else integer(v)
+short_notes = lambda v: text(v, 500, True)
+CUSTOMER = {"first_name": lambda v: text(v, 80), "last_name": lambda v: text(v, 80),
+            "phone": lambda v: text(v, 25, True), "email": email}
+MENU = {"item_code": lambda v: text(v, 30), "item_name": lambda v: text(v, 120),
+        "description": short_notes, "category": lambda v: text(v, 60),
+        "current_price": lambda v: money(v, "99999999.99"), "is_available": boolean}
+EMPLOYEE = {"employee_code": lambda v: text(v, 30), "first_name": lambda v: text(v, 80),
+            "last_name": lambda v: text(v, 80), "role": choice("MANAGER", "WAITER", "CASHIER", "CHEF"),
+            "email": email, "hired_on": day, "is_active": boolean}
+RESERVATION = {"customer_id": integer, "table_id": integer, "starts_at": timestamp, "ends_at": timestamp,
+               "party_size": lambda v: integer(v, 1, 100), "notes": short_notes}
+ITEM = {"menu_item_id": integer, "quantity": lambda v: integer(v, 1, 999), "notes": short_notes}
+PAYMENT = {"order_id": integer, "employee_id": integer, "amount": money,
+           "method": choice("CASH", "CARD", "BANK_TRANSFER"), "payment_reference": lambda v: text(v, 80)}
+
+
+@api.get("/health")
+@transaction
+def health(c):
+    row = one(c, "SELECT DATABASE() AS database_name, VERSION() AS server_version, @@session.tx_isolation AS isolation_level")
+    return jsonify(data={"status": "ok", **row})
+
+
+def register_entity(entity, fields, required, defaults):
+    table, key = s.ENTITIES[entity]
+
+    @transaction
+    def listing(c):
+        limit, offset = page()
+        return jsonify(data=all_rows(c, f"SELECT * FROM {table} ORDER BY {key} LIMIT %s OFFSET %s", (limit, offset)))
+
+    @transaction
+    def detail(c, identifier):
+        return jsonify(data=s.entity_get(c, entity, identifier))
+
+    @transaction
+    def create(c):
+        data = body(fields, required, defaults)
+        identifier = s.insert(c, table, data)
+        return jsonify(data=s.entity_get(c, entity, identifier)), 201
+
+    @transaction
+    def change(c, identifier):
+        data = body(fields, partial=True)
+        s.entity_get(c, entity, identifier, True)
+        s.update(c, table, key, identifier, data)
+        return jsonify(data=s.entity_get(c, entity, identifier))
+
+    @transaction
+    def delete(c, identifier):
+        s.entity_get(c, entity, identifier, True)
+        c.execute(f"DELETE FROM {table} WHERE {key}=%s", (identifier,))
+        return "", 204
+
+    for suffix, handler, methods, name in (
+        ("", listing, ["GET"], "list"), ("", create, ["POST"], "create"),
+        ("/<int:identifier>", detail, ["GET"], "get"),
+        ("/<int:identifier>", change, ["PATCH"], "update"),
+        ("/<int:identifier>", delete, ["DELETE"], "delete"),
+    ):
+        api.add_url_rule("/" + entity + suffix, entity + "_" + name, handler, methods=methods)
+
+
+register_entity("customers", CUSTOMER, ("first_name", "last_name"), {"phone": None, "email": None})
+register_entity("menu-items", MENU, ("item_code", "item_name", "category", "current_price"), {"description": None, "is_available": True})
+register_entity("employees", EMPLOYEE, ("employee_code", "first_name", "last_name", "role", "hired_on"), {"email": None, "is_active": True})
+
+
+@api.get("/tables")
+@transaction
+def tables(c):
+    limit, offset = page()
+    # Reservation state and present occupancy are different facts.
+    rows = all_rows(c, """SELECT t.*,
+        EXISTS(SELECT 1 FROM Orders o WHERE o.table_id=t.table_id AND o.status IN ('OPEN','BILLED')) AS is_occupied,
+        EXISTS(SELECT 1 FROM Reservations r WHERE r.table_id=t.table_id AND r.status='SEATED') AS has_seated_party
+        FROM Restaurant_Tables t ORDER BY t.table_number LIMIT %s OFFSET %s""", (limit, offset))
+    return jsonify(data=rows)
+
+
+@api.patch("/tables/<int:identifier>")
+@transaction
+def table_change(c, identifier):
+    fields = {"capacity": lambda v: integer(v, 1, 100), "is_active": boolean}
+    return jsonify(data=s.change_table(c, identifier, body(fields, partial=True)))
+
+
+@api.get("/tables/<int:identifier>/availability")
+@transaction
+def availability(c, identifier):
+    try:
+        start, end = timestamp(request.args.get("starts_at")), timestamp(request.args.get("ends_at"))
+        if end <= start:
+            raise ValueError("ends_at must be later than starts_at")
+    except (ValueError, TypeError) as error:
+        raise APIError(str(error)) from error
+    table = s.require(one(c, "SELECT * FROM Restaurant_Tables WHERE table_id=%s", (identifier,)), "Table")
+    rows = all_rows(c, """SELECT reservation_id FROM Reservations WHERE table_id=%s
+        AND status IN ('CONFIRMED','SEATED') AND starts_at < %s AND ends_at > %s""", (identifier, end, start))
+    return jsonify(data={"table_id": identifier, "capacity": table["capacity"],
+                         "available": bool(table["is_active"] and not rows), "conflicting_reservations": rows,
+                         "advisory": True})
+
+
+@api.get("/reservations")
+@transaction
+def reservations(c):
+    limit, offset = page()
+    return jsonify(data=all_rows(c, "SELECT * FROM Reservations ORDER BY starts_at, reservation_id LIMIT %s OFFSET %s", (limit, offset)))
+
+
+@api.post("/reservations")
+@transaction
+def reservation_create(c):
+    data = body(RESERVATION, ("customer_id", "table_id", "starts_at", "ends_at", "party_size"), {"notes": None})
+    return jsonify(data=s.create_reservation(c, data)), 201
+
+
+@api.patch("/reservations/<int:identifier>")
+@transaction
+def reservation_change(c, identifier):
+    return jsonify(data=s.change_reservation(c, identifier, body(RESERVATION, partial=True)))
+
+
+@api.post("/reservations/<int:identifier>/cancel")
+@transaction
+def reservation_cancel(c, identifier):
+    body({})
+    return jsonify(data=s.change_reservation(c, identifier, {}, True))
+
+
+def item_list(value):
+    if not isinstance(value, list) or len(value) > 100:
+        raise ValueError("items must be a list of at most 100 objects")
+    result = []
+    for line in value:
+        if not isinstance(line, dict) or set(line) - set(ITEM) or not {"menu_item_id", "quantity"} <= set(line):
+            raise ValueError("invalid item fields")
+        result.append({key: ITEM[key](val) for key, val in {"notes": None, **line}.items()})
+    return result
+
+
+@api.get("/orders")
+@transaction
+def orders(c):
+    limit, offset = page()
+    return jsonify(data=all_rows(c, "SELECT * FROM v_order_balances ORDER BY order_id DESC LIMIT %s OFFSET %s", (limit, offset)))
+
+
+@api.post("/orders")
+@transaction
+def order_create(c):
+    fields = {"customer_id": nullable_id, "table_id": nullable_id, "employee_id": integer,
+              "order_type": choice("DINE_IN", "TAKEAWAY"), "reservation_id": nullable_id, "items": item_list}
+    data = body(fields, ("employee_id", "order_type"), {"customer_id": None, "table_id": None, "items": []})
+    return jsonify(data=s.create_order(c, data)), 201
+
+
+@api.get("/orders/<int:identifier>")
+@transaction
+def order_get(c, identifier):
+    s.order_lock(c, identifier)
+    return jsonify(data=s.order_details(c, identifier))
+
+
+@api.post("/orders/<int:identifier>/items")
+@transaction
+def item_create(c, identifier):
+    data = body(ITEM, ("menu_item_id", "quantity"), {"notes": None})
+    return jsonify(data=s.add_item(c, identifier, data)), 201
+
+
+@api.patch("/orders/<int:identifier>/items/<int:line>")
+@transaction
+def item_change(c, identifier, line):
+    return jsonify(data=s.change_item(c, identifier, line, body({"quantity": ITEM["quantity"]}, ("quantity",))))
+
+
+@api.delete("/orders/<int:identifier>/items/<int:line>")
+@transaction
+def item_delete(c, identifier, line):
+    return jsonify(data=s.change_item(c, identifier, line))
+
+
+@api.post("/orders/<int:identifier>/bill")
+@transaction
+def order_bill(c, identifier):
+    body({})
+    return jsonify(data=s.transition_order(c, identifier, "bill"))
+
+
+@api.post("/orders/<int:identifier>/cancel")
+@transaction
+def order_cancel(c, identifier):
+    body({})
+    return jsonify(data=s.transition_order(c, identifier, "cancel"))
+
+
+@api.post("/payments")
+@transaction
+def payment_create(c):
+    row, created = s.record_payment(c, body(PAYMENT, tuple(PAYMENT)))
+    return jsonify(data=row, idempotent_replay=not created), 201 if created else 200
+
+
+@api.get("/payments")
+@transaction
+def payments(c):
+    limit, offset = page()
+    identifier = request.args.get("order_id")
+    if identifier is not None:
+        try:
+            identifier = integer(int(identifier))
+        except ValueError as error:
+            raise APIError("Invalid order_id") from error
+        return jsonify(data=all_rows(c, "SELECT * FROM Payments WHERE order_id=%s ORDER BY payment_id LIMIT %s OFFSET %s", (identifier, limit, offset)))
+    return jsonify(data=all_rows(c, "SELECT * FROM Payments ORDER BY payment_id DESC LIMIT %s OFFSET %s", (limit, offset)))
+
+
+def report_range():
+    try:
+        start = timestamp(request.args.get("start", "1000-01-01T00:00:00"))
+        end = timestamp(request.args.get("end", "9999-12-31T23:59:59"))
+        if end <= start:
+            raise ValueError("end must be after start")
+        return start, end
+    except (ValueError, TypeError) as error:
+        raise APIError(str(error)) from error
+
+
+@api.get("/reports/daily-sales")
+@transaction
+def daily_sales(c):
+    start, end = report_range()
+    return jsonify(data=all_rows(c, """SELECT DATE(closed_at) AS sales_date, COUNT(*) AS order_count,
+        SUM(total_amount) AS sales_amount FROM Orders WHERE status='CLOSED' AND closed_at >= %s
+        AND closed_at < %s GROUP BY DATE(closed_at) ORDER BY sales_date""", (start, end)))
+
+
+@api.get("/reports/revenue")
+@transaction
+def revenue(c):
+    start, end = report_range()
+    return jsonify(data=one(c, """SELECT COUNT(*) AS order_count, COALESCE(SUM(total_amount),0) AS total_revenue
+        FROM Orders WHERE status='CLOSED' AND closed_at >= %s AND closed_at < %s""", (start, end)))
+
+
+@api.get("/reports/top-items")
+@transaction
+def top_items(c):
+    start, end = report_range()
+    limit, offset = page()
+    return jsonify(data=all_rows(c, """SELECT m.menu_item_id, m.item_name, SUM(i.quantity) AS quantity_sold,
+        SUM(i.quantity*i.unit_price) AS item_revenue FROM Order_Items i
+        JOIN Orders o ON o.order_id=i.order_id JOIN Menu_Items m ON m.menu_item_id=i.menu_item_id
+        WHERE o.status='CLOSED' AND o.closed_at >= %s AND o.closed_at < %s
+        GROUP BY m.menu_item_id,m.item_name ORDER BY quantity_sold DESC,m.menu_item_id LIMIT %s OFFSET %s""", (start, end, limit, offset)))

@@ -1,0 +1,87 @@
+"""Focused design consistency checks; does not parse or execute MySQL SQL."""
+
+from pathlib import Path
+import re
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SQL = (ROOT / "database/schema.sql").read_text(encoding="utf-8")
+EXECUTABLE_SQL = re.sub(r"--[^\n]*", "", SQL)
+EXPECTED_TABLES = {
+    "Customers", "Restaurant_Tables", "Reservations", "Menu_Items",
+    "Orders", "Order_Items", "Employees", "Payments", "Reservation_Orders",
+}
+EXPECTED_VIEWS = {"v_order_balances", "v_daily_sales", "v_order_total_audit"}
+EXPECTED_TRIGGERS = {
+    "bi_orders_initialize_total", "bi_order_items_validate",
+    "bu_order_items_validate", "bd_order_items_validate",
+    "ai_order_items_total", "au_order_items_total", "ad_order_items_total",
+}
+
+
+def require(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
+blocks = list(re.finditer(r"CREATE TABLE (\w+)\s*\((.*?)\) ENGINE=InnoDB;", SQL, re.S))
+names = [block[1] for block in blocks]
+require(set(names) == EXPECTED_TABLES and len(names) == 9, "Unexpected table set")
+tables = {}
+for block in blocks:
+    name, body = block[1], block[2]
+    # Use an explicit line-based match so type-ending parentheses need no word boundary.
+    columns = {}
+    for line in body.splitlines():
+        match = re.match(r"  (\w+) ((?:BIGINT|SMALLINT) UNSIGNED|DECIMAL\(\d+,\d+\)|VARCHAR\(\d+\)|DATETIME|DATE|BOOLEAN) ", line)
+        if match:
+            columns[match[1]] = match[2]
+    require(columns, f"No columns found in {name}")
+    pk = re.search(r"PRIMARY KEY \(([^)]+)\)", body)
+    require(pk is not None, f"Missing PK: {name}")
+    for column in pk[1].replace(" ", "").split(","):
+        require(column in columns, f"Unknown PK column {name}.{column}")
+        require(re.search(rf"^  {column} .* NOT NULL", body, re.M), f"Nullable PK {name}.{column}")
+    tables[name] = (body, columns)
+
+fk_count = 0
+for child, (body, columns) in tables.items():
+    for column, parent, parent_column in re.findall(
+        r"FOREIGN KEY \((\w+)\) REFERENCES (\w+)\((\w+)\) ON DELETE RESTRICT ON UPDATE RESTRICT", body
+    ):
+        fk_count += 1
+        require(parent in tables, f"Missing parent {parent}")
+        require(names.index(parent) < names.index(child), f"FK creation order: {child}->{parent}")
+        require(column in columns and parent_column in tables[parent][1], f"Missing FK column in {child}")
+        require(columns[column] == tables[parent][1][parent_column], f"FK type mismatch {child}.{column}")
+        require(re.search(rf"PRIMARY KEY \({parent_column}\)", tables[parent][0]), f"Non-PK FK target: {parent}")
+require(fk_count == 11, f"Expected 11 FK definitions, found {fk_count}")
+
+constraints = re.findall(r"CONSTRAINT (\w+)", SQL)
+require(len(constraints) == len(set(constraints)), "Duplicate constraint name")
+require(set(re.findall(r"CREATE SQL SECURITY INVOKER VIEW (\w+)", SQL)) == EXPECTED_VIEWS, "View set mismatch")
+require(set(re.findall(r"CREATE TRIGGER (\w+)", SQL)) == EXPECTED_TRIGGERS, "Trigger set mismatch")
+require(SQL.count("END$$") == 7, "Trigger body terminators mismatch")
+require(SQL.count("DELIMITER $$") == 1 and SQL.count("DELIMITER ;") == 1, "Delimiter mismatch")
+require(not re.search(r"ON DELETE CASCADE|FOREIGN_KEY_CHECKS\s*=\s*0|\bTRUNCATE\b|\bDROP (?:TABLE|DATABASE)\b", EXECUTABLE_SQL, re.I), "Unexpected destructive/bypass SQL")
+
+diagram = (ROOT / "docs/diagrams/ER_DIAGRAM.md").read_text(encoding="utf-8")
+for name, (_, columns) in tables.items():
+    entity = re.search(rf"    {name} \{{(.*?)\n    \}}", diagram, re.S)
+    require(entity, f"Missing ER entity {name}")
+    diagram_columns = set(re.findall(r"^      \w+ (\w+)", entity[1], re.M))
+    require(diagram_columns == set(columns), f"ER columns differ for {name}")
+require("line_total" not in tables["Order_Items"][1], "Persisted line_total undermines normalization model")
+require("reservation_id" not in tables["Orders"][1], "Reservation attributes must remain separate")
+
+for relative in (
+    "README.md", "PROJECT_REQUIREMENTS.md", "DATABASE_DESIGN.md",
+    "docs/REFERENCE_REVIEW.md", "docs/RELATIONAL_SCHEMA.md",
+    "docs/diagrams/EER_DIAGRAM.md", "tests/TEST_PLAN.md", "tests/sql/schema_smoke.sql",
+):
+    require((ROOT / relative).is_file(), f"Missing deliverable {relative}")
+
+print("PASS: 9 InnoDB tables; PKs and 11 ordered, type-compatible FKs")
+print(f"PASS: {len(constraints)} uniquely named constraints; 3 views; 7 trigger definitions")
+print("PASS: ER entities/columns match SQL; required design/test files present")
+print("LIMITATION: structural inspection only; MySQL syntax/runtime/concurrency not tested")

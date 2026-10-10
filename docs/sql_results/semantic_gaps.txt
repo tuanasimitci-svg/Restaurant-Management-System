@@ -1,0 +1,2 @@
+observation
+overlap/capacity/OPEN overpayment accepted: semantic checks NOT enforced

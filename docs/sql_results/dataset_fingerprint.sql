@@ -1,0 +1,10 @@
+SET SESSION sql_mode='STRICT_TRANS_TABLES,ONLY_FULL_GROUP_BY,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION';
+SELECT * FROM Customers ORDER BY customer_id;
+SELECT * FROM Restaurant_Tables ORDER BY table_id;
+SELECT * FROM Employees ORDER BY employee_id;
+SELECT * FROM Menu_Items ORDER BY menu_item_id;
+SELECT * FROM Reservations ORDER BY reservation_id;
+SELECT * FROM Orders ORDER BY order_id;
+SELECT * FROM Order_Items ORDER BY order_id,line_number;
+SELECT * FROM Payments ORDER BY payment_id;
+SELECT * FROM Reservation_Orders ORDER BY reservation_id;

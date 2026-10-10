@@ -1,0 +1,26 @@
+test	result
+empty order initialization	PASS
+test	result
+insert total	PASS
+test	result
+historical price	PASS
+test	result
+new price snapshot	PASS
+test	result
+update total	PASS
+test	result
+delete total	PASS
+test	result
+savepoint rollback total	PASS
+test	result
+savepoint rollback quantity	PASS
+test	result
+partial balance	PASS
+test	result
+two lines two payments balance	PASS
+test	result
+total audit	PASS
+test	result
+daily sales delta	PASS
+test	result
+full rollback removes fixture	PASS

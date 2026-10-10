@@ -1,0 +1,13 @@
+SET SESSION sql_mode='STRICT_TRANS_TABLES,ONLY_FULL_GROUP_BY,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION';
+START TRANSACTION;
+INSERT INTO Customers(first_name,last_name,email) VALUES ('Test','Fixture','5b2a25b7eb42475080be@example.test'); SET @c=LAST_INSERT_ID();
+INSERT INTO Restaurant_Tables(table_number,capacity) VALUES (60000,4); SET @t=LAST_INSERT_ID();
+INSERT INTO Employees(employee_code,first_name,last_name,role,hired_on) VALUES ('T-5b2a25b7eb42475080be','Test','Fixture','WAITER','2025-01-01'); SET @e=LAST_INSERT_ID();
+INSERT INTO Menu_Items(item_code,item_name,category,current_price) VALUES ('T-5b2a25b7eb42475080be','Test Item','Test',12.50); SET @m=LAST_INSERT_ID();
+INSERT INTO Reservations(customer_id,table_id,starts_at,ends_at,party_size) VALUES (@c,@t,'2040-01-01 18:00:00','2040-01-01 20:00:00',2); SET @r=LAST_INSERT_ID();
+INSERT INTO Orders(customer_id,table_id,employee_id) VALUES (@c,@t,@e); SET @o=LAST_INSERT_ID();
+INSERT INTO Order_Items(order_id,line_number,menu_item_id,quantity) VALUES (@o,1,@m,2);
+INSERT INTO Reservation_Orders(reservation_id,order_id) VALUES (@r,@o);
+INSERT INTO Payments(order_id,employee_id,amount,method,payment_reference) VALUES (@o,@e,1,'CASH',UUID()); SET @p=LAST_INSERT_ID();
+UPDATE Payments SET amount=0 WHERE payment_id=@p;
+ROLLBACK;

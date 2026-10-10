@@ -1,0 +1,6 @@
+customer_id	first_name	last_name
+1006	Selin	Celik
+order_id	total_amount
+1001	840.00
+item_code	item_name	is_available
+SPECIAL-01	Seasonal Special	0

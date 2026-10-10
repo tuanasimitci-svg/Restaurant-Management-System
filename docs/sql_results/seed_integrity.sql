@@ -1,0 +1,10 @@
+SET SESSION sql_mode='STRICT_TRANS_TABLES,ONLY_FULL_GROUP_BY,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION';
+SELECT 'exact row counts',IF((SELECT COUNT(*) FROM Customers)=6 AND (SELECT COUNT(*) FROM Restaurant_Tables)=5 AND (SELECT COUNT(*) FROM Employees)=6 AND (SELECT COUNT(*) FROM Menu_Items)=10 AND (SELECT COUNT(*) FROM Reservations)=6 AND (SELECT COUNT(*) FROM Orders)=6 AND (SELECT COUNT(*) FROM Order_Items)=12 AND (SELECT COUNT(*) FROM Payments)=5 AND (SELECT COUNT(*) FROM Reservation_Orders)=2,'PASS','FAIL') AS result;
+SELECT 'trigger totals',IF(COUNT(*)=6 AND SUM(difference<>0)=0,'PASS','FAIL') FROM v_order_total_audit;
+SELECT 'closed bills fully paid',IF(COUNT(*)=0,'PASS','FAIL') FROM v_order_balances WHERE status='CLOSED' AND balance_due<>0;
+SELECT 'no overpayments',IF(COUNT(*)=0,'PASS','FAIL') FROM v_order_balances WHERE balance_due<0;
+SELECT 'booking capacity',IF(COUNT(*)=0,'PASS','FAIL') FROM Reservations r JOIN Restaurant_Tables t ON t.table_id=r.table_id WHERE r.party_size>t.capacity;
+SELECT 'no active overlap',IF(COUNT(*)=0,'PASS','FAIL') FROM Reservations a JOIN Reservations b ON a.table_id=b.table_id AND a.reservation_id<b.reservation_id AND a.starts_at<b.ends_at AND a.ends_at>b.starts_at WHERE a.status IN ('CONFIRMED','SEATED') AND b.status IN ('CONFIRMED','SEATED');
+SELECT 'fulfillment consistency',IF(COUNT(*)=0,'PASS','FAIL') FROM Reservation_Orders x JOIN Reservations r ON r.reservation_id=x.reservation_id JOIN Orders o ON o.order_id=x.order_id WHERE NOT (r.customer_id <=> o.customer_id) OR NOT (r.table_id <=> o.table_id) OR o.order_type<>'DINE_IN';
+SELECT 'single live order per table',IF(COUNT(*)=0,'PASS','FAIL') FROM (SELECT table_id FROM Orders WHERE status IN ('OPEN','BILLED') AND table_id IS NOT NULL GROUP BY table_id HAVING COUNT(*)>1) violations;
+SELECT 'expected daily revenue',IF((SELECT sales_amount FROM v_daily_sales WHERE sales_date='2026-10-09')=840 AND (SELECT sales_amount FROM v_daily_sales WHERE sales_date='2026-10-10')=725,'PASS','FAIL');

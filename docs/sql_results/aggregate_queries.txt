@@ -1,0 +1,11 @@
+sales_date	order_count	revenue
+2026-10-09	1	840.00
+2026-10-10	2	725.00
+item_code	item_name	sold_quantity	revenue
+MAIN-01	Grilled Kebab	3	960.00
+MAIN-03	Tomato Pasta	1	220.00
+DRINK-03	Turkish Coffee	2	140.00
+DRINK-02	Ayran	3	135.00
+DESSERT-01	Rice Pudding	1	110.00
+employee_code	closed_orders	revenue
+EMP-W01	2	1200.00

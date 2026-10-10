@@ -1,0 +1,1 @@
+ERROR 1048 (23000) at line 12: Column 'amount' cannot be null

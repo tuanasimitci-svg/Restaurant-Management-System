@@ -1,0 +1,36 @@
+.venv/
+.env
+**/.env
+.env.*
+**/.env.*
+!.env.example
+!**/.env.example
+__pycache__/
+*.py[cod]
+*.log
+.pytest_cache/
+
+# Local credentials and machine configuration (templates must contain no secrets).
+.secrets/
+secrets/
+credentials.json
+credentials.*.json
+*.pem
+*.key
+*.p12
+*.pfx
+.netrc
+.my.cnf
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Instructor/book reference files are excluded at this stage.
+*.pdf
+*.docx
+references/
+reference_files/
+
+# Locally generated team installation copies; original SQL sources stay public to the team.
+database/local/

@@ -1,0 +1,65 @@
+{
+  "http_checks": [
+    {
+      "path": "/health",
+      "expected_status": 200,
+      "actual_status": 200,
+      "passed": true
+    },
+    {
+      "path": "/customers",
+      "expected_status": 200,
+      "actual_status": 200,
+      "passed": true
+    },
+    {
+      "path": "/tables",
+      "expected_status": 200,
+      "actual_status": 200,
+      "passed": true
+    },
+    {
+      "path": "/reports/daily-sales",
+      "expected_status": 200,
+      "actual_status": 200,
+      "passed": true
+    },
+    {
+      "path": "/reports/revenue",
+      "expected_status": 200,
+      "actual_status": 200,
+      "passed": true
+    },
+    {
+      "path": "/reports/top-items",
+      "expected_status": 200,
+      "actual_status": 200,
+      "passed": true
+    },
+    {
+      "path": "/missing",
+      "expected_status": 404,
+      "actual_status": 404,
+      "passed": true
+    },
+    {
+      "path": "/customers?limit=-1",
+      "expected_status": 422,
+      "actual_status": 422,
+      "passed": true
+    }
+  ],
+  "metadata": {
+    "tables": 9,
+    "views": 3,
+    "triggers": 7,
+    "foreign_keys": 11,
+    "total_mismatches": 0
+  },
+  "source_hashes": {
+    "database/schema.sql": "E483090304D1BE49448473ACA7C4E746A7F3E9327AA85A6C5BDD138455832300",
+    "database/schema_mariadb.sql": "960717A8D636D97E2AA9BE131802CC61A7CEB2B1F8F102361562195533917D46",
+    "database/seed.sql": "83AC99E804FEB154C1FB953D5D0ED4CCA171A57341925D29397B3512A8289694"
+  },
+  "source_files_preserved": true
+}

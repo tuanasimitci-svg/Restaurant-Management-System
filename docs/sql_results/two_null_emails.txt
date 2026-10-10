@@ -1,0 +1,2 @@
+null emails	IF(COUNT(*)>=2,'PASS','FAIL')
+null emails	PASS

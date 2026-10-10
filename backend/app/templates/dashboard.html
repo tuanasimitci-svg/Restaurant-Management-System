@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#31251f">
+  <title>Restaurant OS · Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  <script type="module" src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <div class="mobile-shade" id="mobile-shade" hidden></div>
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <button class="icon-button nav-close" id="nav-close" aria-label="Close navigation">×</button>
+    <a class="brand" href="/dashboard"><span class="brand-mark" aria-hidden="true">R<span>•</span></span><span>Restaurant OS<small>THE DAILY SERVICE</small></span></a>
+    <div class="nav-label">WORKSPACE</div>
+    <nav id="navigation">
+      <a href="/dashboard" data-page="dashboard"><span data-icon="grid"></span>Overview</a>
+      <a href="/orders" data-page="orders"><span data-icon="receipt"></span>Orders</a>
+      <a href="/tables" data-page="tables"><span data-icon="table"></span>Floor & tables</a>
+      <a href="/reservations" data-page="reservations"><span data-icon="calendar"></span>Reservations</a>
+      <a href="/customers" data-page="customers"><span data-icon="users"></span>Customers</a>
+      <a href="/menu" data-page="menu"><span data-icon="menu"></span>Menu collection</a>
+      <a href="/payments" data-page="payments"><span data-icon="wallet"></span>Payments</a>
+      <a href="/employees" data-page="employees"><span data-icon="staff"></span>Team</a>
+      <a href="/reports" data-page="reports"><span data-icon="chart"></span>Sales reports</a>
+    </nav>
+    <div class="sidebar-bottom"><span class="service-dot"></span><div>Local workspace<small>No sign-in configured</small></div><span class="workspace-monogram" aria-hidden="true">LO</span></div>
+  </aside>
+  <div class="main-shell">
+    <header class="topbar">
+      <button class="icon-button mobile-toggle" id="mobile-toggle" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false"><span data-icon="menu"></span></button>
+      <div class="breadcrumb">Workspace <span>/</span> <span id="breadcrumb-page">Overview</span></div>
+      <div class="topbar-right"><span id="connection-status" class="connection"><span class="service-dot"></span>Connecting</span><span class="topbar-divider"></span><span class="operator">Local operator<span class="operator-avatar" aria-hidden="true">LO</span></span></div>
+    </header>
+    <main id="content" tabindex="-1">
+      <div class="page-heading"><div><div class="eyebrow" id="page-eyebrow">YOUR RESTAURANT, AT A GLANCE</div><h1 id="page-title">Service overview</h1><p id="page-description">A clear view of today's service and restaurant activity.</p></div><div id="page-actions" class="page-actions"></div></div>
+      <section id="page-body" aria-label="Page content" aria-busy="true"><div class="loading-state" role="status"><span class="spinner"></span>Loading your workspace…</div></section>
+      <footer class="page-footer"><span>Restaurant OS <span class="muted">/ Database Systems Project</span></span><span>Currency: TRY · Europe/Istanbul</span></footer>
+    </main>
+  </div>
+  <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+  <dialog id="editor-dialog" aria-labelledby="dialog-title"><div class="dialog-heading"><div><div class="eyebrow">RESTAURANT WORKSPACE</div><h2 id="dialog-title">Edit record</h2></div><button type="button" class="icon-button" id="dialog-close" aria-label="Close dialog">×</button></div><div id="dialog-body"></div></dialog>
+  <noscript><div class="noscript">JavaScript is required to load restaurant data and use these forms.</div></noscript>
+</body>
+</html>

@@ -1,0 +1,18 @@
+exact row counts	result
+exact row counts	PASS
+trigger totals	IF(COUNT(*)=6 AND SUM(difference<>0)=0,'PASS','FAIL')
+trigger totals	PASS
+closed bills fully paid	IF(COUNT(*)=0,'PASS','FAIL')
+closed bills fully paid	PASS
+no overpayments	IF(COUNT(*)=0,'PASS','FAIL')
+no overpayments	PASS
+booking capacity	IF(COUNT(*)=0,'PASS','FAIL')
+booking capacity	PASS
+no active overlap	IF(COUNT(*)=0,'PASS','FAIL')
+no active overlap	PASS
+fulfillment consistency	IF(COUNT(*)=0,'PASS','FAIL')
+fulfillment consistency	PASS
+single live order per table	IF(COUNT(*)=0,'PASS','FAIL')
+single live order per table	PASS
+expected daily revenue	IF((SELECT sales_amount FROM v_daily_sales WHERE sales_date='2026-10-09')=840 AND (SELECT sales_amount FROM v_daily_sales WHERE sales_date='2026-10-10')=725,'PASS','FAIL')
+expected daily revenue	PASS

@@ -1,0 +1,1 @@
+ERROR 1062 (23000) at line 11: Duplicate entry 'c2239cca82fc40bc823f@example.test' for key 'uq_customers_email'

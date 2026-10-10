@@ -1,0 +1,230 @@
+from decimal import Decimal
+
+from .db import all_rows, one
+from .errors import APIError
+
+
+def conflict(message):
+    raise APIError(message, 409, "business_conflict")
+
+
+def require(row, name):
+    if row is None:
+        raise APIError(f"{name} not found", 404, "not_found")
+    return row
+
+
+# Identifiers come only from server-owned constants/validated field dictionaries.
+ENTITIES = {
+    "customers": ("Customers", "customer_id"),
+    "employees": ("Employees", "employee_id"),
+    "menu-items": ("Menu_Items", "menu_item_id"),
+}
+
+
+def entity_get(c, entity, identifier, lock=False):
+    table, key = ENTITIES[entity]
+    return require(one(c, f"SELECT * FROM {table} WHERE {key}=%s" + (" FOR UPDATE" if lock else ""), (identifier,)), entity)
+
+
+def insert(c, table, data):
+    columns = list(data)
+    c.execute(f"INSERT INTO {table} ({','.join(columns)}) VALUES ({','.join(['%s'] * len(columns))})", tuple(data.values()))
+    return c.lastrowid
+
+
+def update(c, table, key, identifier, data):
+    c.execute(f"UPDATE {table} SET " + ",".join(f"{column}=%s" for column in data) + f" WHERE {key}=%s", (*data.values(), identifier))
+
+
+def employee(c, identifier, roles=None):
+    row = require(one(c, "SELECT * FROM Employees WHERE employee_id=%s LOCK IN SHARE MODE", (identifier,)), "Employee")
+    if not row["is_active"] or (roles and row["role"] not in roles):
+        conflict("Active employee with an appropriate role required")
+    return row
+
+
+def table_lock(c, identifier):
+    return require(one(c, "SELECT * FROM Restaurant_Tables WHERE table_id=%s FOR UPDATE", (identifier,)), "Table")
+
+
+def reservation_rules(c, data, table, exclude=0):
+    if data["ends_at"] <= data["starts_at"]:
+        raise APIError("ends_at must be later than starts_at")
+    if not table["is_active"]:
+        conflict("Table is inactive")
+    if data["party_size"] > table["capacity"]:
+        conflict("Party size exceeds table capacity")
+    require(one(c, "SELECT customer_id FROM Customers WHERE customer_id=%s LOCK IN SHARE MODE", (data["customer_id"],)), "Customer")
+    overlaps = all_rows(c, """SELECT reservation_id FROM Reservations
+        WHERE table_id=%s AND status IN ('CONFIRMED','SEATED')
+        AND starts_at < %s AND ends_at > %s AND reservation_id<>%s FOR UPDATE""",
+        (data["table_id"], data["ends_at"], data["starts_at"], exclude))
+    if overlaps:
+        conflict("Reservation overlaps an active booking")
+
+
+def create_reservation(c, data):
+    table = table_lock(c, data["table_id"])
+    reservation_rules(c, data, table)
+    identifier = insert(c, "Reservations", data)
+    return one(c, "SELECT * FROM Reservations WHERE reservation_id=%s", (identifier,))
+
+
+def change_reservation(c, identifier, data, cancel=False):
+    initial = require(one(c, "SELECT * FROM Reservations WHERE reservation_id=%s", (identifier,)), "Reservation")
+    ids = sorted({initial["table_id"], data.get("table_id", initial["table_id"])})
+    tables = {tid: table_lock(c, tid) for tid in ids}
+    row = require(one(c, "SELECT * FROM Reservations WHERE reservation_id=%s FOR UPDATE", (identifier,)), "Reservation")
+    if row["table_id"] != initial["table_id"]:
+        conflict("Reservation moved concurrently; retry")
+    if row["status"] != "CONFIRMED":
+        conflict("Only confirmed, unfulfilled reservations can be edited or cancelled")
+    if one(c, "SELECT reservation_id FROM Reservation_Orders WHERE reservation_id=%s FOR UPDATE", (identifier,)):
+        conflict("Linked reservation must be managed through its order")
+    if cancel:
+        data = {"status": "CANCELLED"}
+    else:
+        merged = {**row, **data}
+        reservation_rules(c, merged, tables[merged["table_id"]], identifier)
+    update(c, "Reservations", "reservation_id", identifier, data)
+    return one(c, "SELECT * FROM Reservations WHERE reservation_id=%s", (identifier,))
+
+
+def change_table(c, identifier, data):
+    row = table_lock(c, identifier)
+    merged = {**row, **data}
+    bookings = all_rows(c, """SELECT party_size FROM Reservations WHERE table_id=%s
+        AND status IN ('CONFIRMED','SEATED') AND (ends_at > CURRENT_TIMESTAMP OR status='SEATED') FOR UPDATE""", (identifier,))
+    live = all_rows(c, "SELECT order_id FROM Orders WHERE table_id=%s AND status IN ('OPEN','BILLED') FOR UPDATE", (identifier,))
+    if not merged["is_active"] and (bookings or live):
+        conflict("Cannot deactivate a table with active commitments")
+    if any(b["party_size"] > merged["capacity"] for b in bookings) or (live and merged["capacity"] < row["capacity"]):
+        conflict("Cannot reduce capacity below existing commitments")
+    update(c, "Restaurant_Tables", "table_id", identifier, data)
+    return one(c, "SELECT * FROM Restaurant_Tables WHERE table_id=%s", (identifier,))
+
+
+def create_order(c, data):
+    data = dict(data)
+    reservation_id = data.pop("reservation_id", None)
+    items = data.pop("items", [])
+    table_id = data.get("table_id")
+    if data["order_type"] == "DINE_IN":
+        if table_id is None:
+            raise APIError("DINE_IN requires table_id")
+        table = table_lock(c, table_id)
+        if not table["is_active"]:
+            conflict("Table is inactive")
+        if one(c, "SELECT order_id FROM Orders WHERE table_id=%s AND status IN ('OPEN','BILLED') FOR UPDATE", (table_id,)):
+            conflict("Table already has a live order")
+        # A seated party occupies its table even if its order was created outside this API.
+        if one(c, "SELECT reservation_id FROM Reservations WHERE table_id=%s AND status='SEATED' AND reservation_id<>%s FOR UPDATE", (table_id, reservation_id or 0)):
+            conflict("Table already has a seated reservation")
+    elif table_id is not None or reservation_id is not None:
+        raise APIError("TAKEAWAY cannot have a table or reservation")
+    employee(c, data["employee_id"], ("MANAGER", "WAITER"))
+    if data.get("customer_id") is not None:
+        require(one(c, "SELECT customer_id FROM Customers WHERE customer_id=%s LOCK IN SHARE MODE", (data["customer_id"],)), "Customer")
+    if reservation_id is not None:
+        booking = require(one(c, "SELECT * FROM Reservations WHERE reservation_id=%s FOR UPDATE", (reservation_id,)), "Reservation")
+        if booking["status"] != "CONFIRMED" or booking["table_id"] != table_id or booking["customer_id"] != data.get("customer_id"):
+            conflict("Reservation must be confirmed and match the order customer/table")
+        if one(c, "SELECT order_id FROM Reservation_Orders WHERE reservation_id=%s FOR UPDATE", (reservation_id,)):
+            conflict("Reservation is already fulfilled")
+    identifier = insert(c, "Orders", data)
+    if reservation_id is not None:
+        insert(c, "Reservation_Orders", {"reservation_id": reservation_id, "order_id": identifier})
+        update(c, "Reservations", "reservation_id", reservation_id, {"status": "SEATED"})
+    for line in items:
+        add_item(c, identifier, line)
+    return order_details(c, identifier)
+
+
+def order_lock(c, identifier):
+    initial = require(one(c, "SELECT table_id FROM Orders WHERE order_id=%s", (identifier,)), "Order")
+    if initial["table_id"] is not None:
+        table_lock(c, initial["table_id"])
+    row = require(one(c, "SELECT * FROM Orders WHERE order_id=%s FOR UPDATE", (identifier,)), "Order")
+    if row["table_id"] != initial["table_id"]:
+        conflict("Order changed concurrently; retry")
+    return row
+
+
+def order_details(c, identifier):
+    row = require(one(c, "SELECT * FROM Orders WHERE order_id=%s", (identifier,)), "Order")
+    row["items"] = all_rows(c, """SELECT i.*, m.item_name, i.quantity*i.unit_price AS line_total
+        FROM Order_Items i JOIN Menu_Items m ON m.menu_item_id=i.menu_item_id
+        WHERE i.order_id=%s ORDER BY i.line_number""", (identifier,))
+    row["payments"] = all_rows(c, "SELECT * FROM Payments WHERE order_id=%s ORDER BY payment_id", (identifier,))
+    row["paid_amount"] = sum((p["amount"] for p in row["payments"]), Decimal("0.00"))
+    row["balance_due"] = row["total_amount"] - row["paid_amount"]
+    return row
+
+
+def open_order(c, identifier):
+    row = order_lock(c, identifier)
+    if row["status"] != "OPEN":
+        conflict("Only OPEN orders accept item changes")
+    return row
+
+
+def add_item(c, identifier, data):
+    open_order(c, identifier)
+    maximum = one(c, "SELECT COALESCE(MAX(line_number),0) AS n FROM Order_Items WHERE order_id=%s", (identifier,))["n"]
+    if maximum >= 65535:
+        conflict("Order line limit reached")
+    insert(c, "Order_Items", {"order_id": identifier, "line_number": maximum + 1, **data})
+    return order_details(c, identifier)
+
+
+def change_item(c, identifier, line, data=None):
+    open_order(c, identifier)
+    require(one(c, "SELECT line_number FROM Order_Items WHERE order_id=%s AND line_number=%s FOR UPDATE", (identifier, line)), "Order item")
+    if data is None:
+        c.execute("DELETE FROM Order_Items WHERE order_id=%s AND line_number=%s", (identifier, line))
+    else:
+        c.execute("UPDATE Order_Items SET quantity=%s WHERE order_id=%s AND line_number=%s", (data["quantity"], identifier, line))
+    return order_details(c, identifier)
+
+
+def transition_order(c, identifier, action):
+    row = order_lock(c, identifier)
+    if action == "bill":
+        if row["status"] != "OPEN":
+            conflict("Only OPEN orders can be billed")
+        audit = one(c, "SELECT * FROM v_order_total_audit WHERE order_id=%s", (identifier,))
+        if row["total_amount"] <= 0 or audit["difference"] != 0:
+            conflict("Billing requires items and a reconciled total")
+        c.execute("UPDATE Orders SET status='BILLED' WHERE order_id=%s", (identifier,))
+    else:
+        if row["status"] not in ("OPEN", "BILLED"):
+            conflict("Terminal orders cannot be cancelled")
+        if all_rows(c, "SELECT payment_id FROM Payments WHERE order_id=%s FOR UPDATE", (identifier,)):
+            conflict("Paid orders require a refund workflow; cancellation is prohibited")
+        c.execute("UPDATE Orders SET status='CANCELLED' WHERE order_id=%s", (identifier,))
+        c.execute("""UPDATE Reservations r JOIN Reservation_Orders x ON x.reservation_id=r.reservation_id
+            SET r.status='CANCELLED' WHERE x.order_id=%s""", (identifier,))
+    return order_details(c, identifier)
+
+
+def record_payment(c, data):
+    row = order_lock(c, data["order_id"])
+    existing = one(c, "SELECT * FROM Payments WHERE payment_reference=%s FOR UPDATE", (data["payment_reference"],))
+    if existing:
+        if all(existing[key] == data[key] for key in ("order_id", "employee_id", "amount", "method")):
+            return existing, False
+        conflict("Payment reference was used with a different payload")
+    if row["status"] != "BILLED":
+        conflict("Payments require a BILLED order")
+    employee(c, data["employee_id"], ("MANAGER", "CASHIER"))
+    payments = all_rows(c, "SELECT amount FROM Payments WHERE order_id=%s FOR UPDATE", (data["order_id"],))
+    paid = sum((p["amount"] for p in payments), Decimal("0.00"))
+    if data["amount"] > row["total_amount"] - paid:
+        conflict("Payment exceeds the outstanding balance")
+    identifier = insert(c, "Payments", data)
+    if paid + data["amount"] == row["total_amount"]:
+        c.execute("UPDATE Orders SET status='CLOSED', closed_at=CURRENT_TIMESTAMP WHERE order_id=%s", (data["order_id"],))
+        c.execute("""UPDATE Reservations r JOIN Reservation_Orders x ON x.reservation_id=r.reservation_id
+            SET r.status='COMPLETED' WHERE x.order_id=%s""", (data["order_id"],))
+    return one(c, "SELECT * FROM Payments WHERE payment_id=%s", (identifier,)), True

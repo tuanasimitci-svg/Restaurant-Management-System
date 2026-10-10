@@ -1,0 +1,10 @@
+test_existing_36_api_contracts_preserved (__main__.FrontendDelivery.test_existing_36_api_contracts_preserved) ... ok
+test_local_frontend_assets_served (__main__.FrontendDelivery.test_local_frontend_assets_served) ... ok
+test_nine_pages_and_root_served_over_real_http (__main__.FrontendDelivery.test_nine_pages_and_root_served_over_real_http) ... ok
+test_safe_rendering_and_responsive_source (__main__.FrontendDelivery.test_safe_rendering_and_responsive_source) ... ok
+test_schema_and_seed_fingerprints_unchanged (__main__.FrontendDelivery.test_schema_and_seed_fingerprints_unchanged) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.214s
+
+OK
