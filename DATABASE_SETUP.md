@@ -52,10 +52,10 @@ Expected object counts: 9 / 11 / 3 / 7. Inspect the audit view's computed and st
 
 Install an appropriate MySQL **8.0** package for your macOS version and architecture using the [official native-package instructions](https://dev.mysql.com/doc/refman/8.0/en/macos-installation.html). Set credentials privately in the installer, start its service, and install MySQL Workbench if desired. Verify the actual version with `SELECT VERSION();`; do not substitute a different major version and claim the recorded tests cover it.
 
-Use `database/schema.sql` as the MySQL 8 design source. **There are two known integration blockers:**
+Use `database/schema.sql` as the MySQL 8 design source. **One known setup blocker remains:**
 
 - That original script creates/uses `restaurant_management`, whereas the backend, seed and query scripts require `restaurant_management_db`. Preserve the original file. Before a fresh import, save a local copy under ignored `database/local/schema_mysql8_team.sql`, change only its CREATE DATABASE and USE target to `restaurant_management_db`, and review the diff. Check that this target is absent before executing the local copy. Do not run the unmodified script and then import seed into another database.
-- The health endpoint currently reads `@@session.tx_isolation`; MySQL 8 removed that alias in favor of `transaction_isolation`. This requires a reviewed backend compatibility change and real MySQL tests before the Mac stack can be called ready. No such change was made in this documentation task. See the [MySQL removal worklog](https://dev.mysql.com/worklog/task/?id=9636).
+- The health endpoint reads `DATABASE()` and `VERSION()` without querying an engine-specific transaction-isolation variable. This verifies connection metadata only; MySQL schema, query, trigger, and workflow behavior still needs real MySQL testing.
 
 In Workbench, connect with local credentials, run the version/existence checks above, then execute the reviewed local MySQL schema copy. Only after error-free creation should `seed.sql` be executed, once, against the intended fresh target. Do not execute MariaDB-specific DDL on MySQL. At this stage Mac setup is a preparation guide, **not a claim that the application runs successfully on MySQL 8**. Authentication-plugin/client dependencies also need verification with the chosen MySQL account; do not weaken server authentication to bypass a connection problem.
 
@@ -65,8 +65,8 @@ In Workbench, connect with local credentials, run the version/existence checks a
 | Trigger locking syntax | MariaDB adaptation uses `LOCK IN SHARE MODE` | Original MySQL script uses `FOR SHARE`; use the correct engine's script |
 | CHECK and trigger behavior | Actual MariaDB tests recorded | Object creation, negative constraints and trigger arithmetic still need real MySQL execution |
 | Database name | Matches backend | Local reviewed name adaptation needed |
-| Health isolation variable | Works in recorded environment | Removed alias is a current blocker |
-| Existing tests | MariaDB-specific checks included | Version/metadata assertions need review before MySQL certification |
+| Health endpoint | Returns database and server version without an engine-specific isolation variable | Same metadata query; this alone does not certify runtime compatibility |
+| Existing tests | MariaDB-specific checks included | Broader integration tests still need MySQL-specific validation |
 
 The logical relational design and instructor query minima remain the same. Passing MariaDB tests does not certify MySQL 8 or Workbench. Compatibility differences are also documented in the [MariaDB 10.4/MySQL 8 comparison](https://mariadb.com/docs/release-notes/community-server/about/compatibility-and-differences/incompatibilities-and-feature-differences-between-mariadb-and-mysql-unmaint/incompatibilities-and-feature-differences-between-mariadb-10-4-and-mysql-8).
 
