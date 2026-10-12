@@ -26,7 +26,7 @@ Each route executes within one transaction. Failure rolls back the complete requ
 
 | Module | Methods and path | Behavior |
 |---|---|---|
-| Health | GET `/health` | Live database name/version/isolation |
+| Health | GET `/health` | Live database name and server version |
 | Customers | GET / POST `/customers` | List / create |
 | Customers | GET / PATCH / DELETE `/customers/{id}` | Detail / update / delete unreferenced record |
 | Employees | GET / POST `/employees` | List / create |

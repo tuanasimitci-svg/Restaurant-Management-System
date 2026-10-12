@@ -26,7 +26,7 @@ PAYMENT = {"order_id": integer, "employee_id": integer, "amount": money,
 @api.get("/health")
 @transaction
 def health(c):
-    row = one(c, "SELECT DATABASE() AS database_name, VERSION() AS server_version, @@session.tx_isolation AS isolation_level")
+    row = one(c, "SELECT DATABASE() AS database_name, VERSION() AS server_version")
     return jsonify(data={"status": "ok", **row})
 
 
