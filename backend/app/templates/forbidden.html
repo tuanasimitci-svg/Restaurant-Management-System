@@ -1,1 +1,18 @@
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Erişim izni yok</title><link rel="stylesheet" href="{{ url_for('static',filename='css/dashboard.css') }}"></head><body class="login-page"><main class="login-card"><h1>Bu sayfa için yetkiniz yok.</h1><p>Çalışma ekranınıza geri dönebilirsiniz.</p><a class="button primary" href="/">Çalışma Ekranı</a></main></body></html>
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TURQUOISE · Erişim izni yok</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static',filename='img/turquoise-favicon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/dashboard.css') }}">
+</head>
+<body class="login-page">
+  <main class="login-card forbidden-card">
+    <img class="auth-emblem" src="{{ url_for('static',filename='img/turquoise-emblem.png') }}" alt="">
+    <h1>Bu sayfa için yetkiniz yok.</h1>
+    <p>Çalışma ekranınıza geri dönebilirsiniz.</p>
+    <a class="button primary" href="/">Çalışma Ekranı</a>
+  </main>
+</body>
+</html>

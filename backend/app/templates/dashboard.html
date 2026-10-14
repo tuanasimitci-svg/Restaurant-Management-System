@@ -1,7 +1,45 @@
-<!doctype html><html lang="tr"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="csrf-token" content="{{ csrf }}"><meta name="account-role" content="{{ user.role }}"><meta name="employee-id" content="{{ user.employee_id or '' }}"><title>Restoran Yönetimi</title><link rel="stylesheet" href="{{ url_for('static',filename='css/dashboard.css') }}"><script type="module" src="{{ url_for('static',filename='js/dashboard.js') }}"></script>
-</head><body>
-<aside class="sidebar" id="sidebar" aria-label="Ana menü"><div class="brand"><span class="brand-mark">R</span><span>Restoran<span class="brand-subtitle">{{ 'Yönetim' if user.role == 'ADMIN' else 'Servis' }}</span></span></div><button class="icon-button nav-close" id="nav-close" aria-label="Menüyü kapat">×</button><nav id="navigation">{% for page,label in navigation %}<a href="/{{ page }}" data-page="{{ page }}">{{ label }}</a>{% endfor %}</nav><div class="sidebar-footer">Restoran Yönetim Sistemi</div></aside>
-<div id="mobile-shade" class="mobile-shade" hidden></div><div class="main-shell"><header class="topbar"><button class="icon-button mobile-toggle" id="mobile-toggle" aria-label="Menüyü aç" aria-controls="sidebar" aria-expanded="false">☰</button><div id="breadcrumb-page">Restoran</div><div class="topbar-right"><span id="connection-status" class="connection">Bağlanıyor…</span><span>{{ user.display_name }}</span><a class="button" href="/change-password">Şifremi Değiştir</a><button class="button" id="logout">Çıkış Yap</button></div></header>
-<main id="content" tabindex="-1"><div class="page-heading"><div><h1 id="page-title">Restoran</h1><p id="page-description"></p></div><div id="page-actions" class="page-actions"></div></div><section id="page-body" aria-label="Sayfa içeriği" aria-busy="true"></section></main></div>
-<div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div><dialog id="editor-dialog" aria-labelledby="dialog-title"><div class="dialog-heading"><h2 id="dialog-title">Kayıt</h2><button class="icon-button" id="dialog-close" aria-label="Pencereyi kapat">×</button></div><div id="dialog-body"></div></dialog><noscript><p>İşlemler için JavaScript’i etkinleştirin.</p></noscript></body></html>
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf }}">
+  <meta name="account-role" content="{{ user.role }}">
+  <meta name="employee-id" content="{{ user.employee_id or '' }}">
+  <title>TURQUOISE · Yönetim</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static',filename='img/turquoise-favicon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/dashboard.css') }}">
+  <script type="module" src="{{ url_for('static',filename='js/dashboard.js') }}"></script>
+</head>
+<body>
+  <aside class="sidebar" id="sidebar" aria-label="Ana menü">
+    <a class="brand" href="/" aria-label="TURQUOISE ana sayfa">
+      <img class="brand-wordmark" src="{{ url_for('static',filename='img/turquoise-full-wordmark.png') }}" alt="TURQUOISE Turkish Restaurant">
+    </a>
+    <button class="icon-button nav-close" id="nav-close" aria-label="Menüyü kapat">×</button>
+    <nav id="navigation">{% for page,label in navigation %}<a href="/{{ page }}" data-page="{{ page }}">{{ label }}</a>{% endfor %}</nav>
+    <div class="sidebar-footer"><strong>TURQUOISE</strong><span>Turkish Restaurant</span></div>
+  </aside>
+  <div id="mobile-shade" class="mobile-shade" hidden></div>
+  <div class="main-shell">
+    <header class="topbar">
+      <button class="icon-button mobile-toggle" id="mobile-toggle" aria-label="Menüyü aç" aria-controls="sidebar" aria-expanded="false">☰</button>
+      <img class="topbar-emblem" src="{{ url_for('static',filename='img/turquoise-emblem.png') }}" alt="">
+      <div id="breadcrumb-page">TURQUOISE</div>
+      <div class="topbar-right">
+        <span id="connection-status" class="connection">Bağlanıyor…</span>
+        <span>{{ user.display_name }}</span>
+        <a class="button" href="/change-password">Şifremi Değiştir</a>
+        <button class="button" id="logout">Çıkış Yap</button>
+      </div>
+    </header>
+    <main id="content" tabindex="-1">
+      <div class="page-heading"><div><h1 id="page-title">TURQUOISE</h1><p id="page-description"></p></div><div id="page-actions" class="page-actions"></div></div>
+      <section id="page-body" aria-label="Sayfa içeriği" aria-busy="true"></section>
+    </main>
+  </div>
+  <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+  <dialog id="editor-dialog" aria-labelledby="dialog-title"><div class="dialog-heading"><h2 id="dialog-title">Kayıt</h2><button class="icon-button" id="dialog-close" aria-label="Pencereyi kapat">×</button></div><div id="dialog-body"></div></dialog>
+  <noscript><p>İşlemler için JavaScript’i etkinleştirin.</p></noscript>
+</body>
+</html>
