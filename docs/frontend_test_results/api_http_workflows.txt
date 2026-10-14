@@ -4,6 +4,6 @@ test_order_items_and_trigger_totals (__main__.HTTPWorkflows.test_order_items_and
 test_payment_partial_overpay_idempotency_and_closure (__main__.HTTPWorkflows.test_payment_partial_overpay_idempotency_and_closure) ... ok
 
 ----------------------------------------------------------------------
-Ran 4 tests in 5.656s
+Ran 4 tests in 6.851s
 
 OK

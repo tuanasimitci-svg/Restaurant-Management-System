@@ -1,236 +1,89 @@
-import {el,icon,svg,money,cents,today,addDays,timeLabel,status,request,all,button,empty,panel,table,toast,field,values,formDialog,confirmDialog,closeDialog,dialogIsBusy,revenueChart} from './core.js';
+import {el,money,cents,today,addDays,timeLabel,status,request,all,button,empty,panel,table,toast,field,values,formDialog,confirmDialog,closeDialog,dialogIsBusy,revenueChart} from './core.js';
+const admin=document.querySelector('meta[name="account-role"]').content==='ADMIN';
+const employeeId=Number(document.querySelector('meta[name="employee-id"]').content)||null;
+const titles={dashboard:'Genel Bakış',reports:'Satış Raporları',menu:'Menü Yönetimi',employees:'Çalışanlar',tables:'Masalar',reservations:'Rezervasyonlar',orders:'Siparişler',payments:'Ödemeler',customers:'Müşteriler'};
+const state={order:null,paymentOrder:null,generation:0};
+const name=r=>`${r.first_name} ${r.last_name}`;
+const label=(text,value)=>el('div',{className:'bill-row'},text,value);
+const options=(rows,key,display)=>[['','Seçin'],...rows.map(r=>[r[key],display(r)])];
+const select=(key,title,rows,id,display,nullable=false)=>({name:key,label:title,options:options(rows,id,display),numeric:true,nullable,required:!nullable});
+const numeric=(key,title,min=1,max=999)=>({name:key,label:title,type:'number',numeric:true,min,maximum:max,required:true,step:'1'});
+const text=(key,title,max,required=true)=>({name:key,label:title,max,required});
+const date=(key,title)=>({name:key,label:title,type:'date',required:true});
+const checkbox=(key,title)=>({name:key,label:title,type:'checkbox'});
+const go=(page,title)=>el('a',{href:`/${page}`,className:'button'},title||titles[page]);
+async function mutate(path,method,body,message='İşlem kaydedildi.'){await request(path,{method,body});toast(message);await render();}
+const names=rows=>new Map(rows.map(r=>[r.employee_id,name(r)]));
+const job={MANAGER:'Yönetici',WAITER:'Garson',CASHIER:'Kasiyer',CHEF:'Aşçı'};
+function errors(error){return el('div',{className:'error-state',role:'alert'},el('h3',{},'İşlem tamamlanamadı'),el('p',{},error.message),button('Yeniden Dene',render,'primary'));}
+function stepper(value,onChange){const input=el('input',{type:'number',min:1,max:999,value,'aria-label':'Ürün adedi'});const minus=button('−',()=>change(-1));const plus=button('+',()=>change(1));minus.setAttribute('aria-label','Adedi azalt');plus.setAttribute('aria-label','Adedi artır');let busy=false;
+ async function save(){if(busy||!input.reportValidity())return;busy=true;minus.disabled=plus.disabled=input.disabled=true;try{await onChange(Number(input.value));}catch(e){toast(e.message,true);input.value=value;}finally{busy=false;minus.disabled=plus.disabled=input.disabled=false;}}
+ function change(delta){input.value=Math.min(999,Math.max(1,Number(input.value)+delta));save();}input.addEventListener('change',save);return el('div',{className:'quantity-stepper'},minus,input,plus);}
+const customerSpecs=[text('first_name','Ad',80),text('last_name','Soyad',80),{...text('phone','Telefon',25,false),nullable:true},{...text('email','E-posta',254,false),type:'email',nullable:true}];
+function newCustomer(after=render){formDialog('Yeni Müşteri',customerSpecs,{},async data=>{await request('/customers',{method:'POST',body:data});toast('Müşteri eklendi.');await after();});}
+async function overview(){const day=today(),end=addDays(day,1),query=`start=${day}T00:00:00&end=${end}T00:00:00`;const [revenue,orders,payments,tables,reservations,top]=await Promise.all([request(`/reports/revenue?${query}`),all('/orders'),all('/payments'),all('/tables'),all('/reservations'),all(`/reports/top-items?${query}`)]);
+ const dailyPaid=payments.filter(p=>p.paid_at.slice(0,10)===day).reduce((n,p)=>n+cents(p.amount),0n);const metrics=[['Günlük Ciro',money(revenue.total_revenue)],['Toplam Sipariş',orders.length],['Günlük Ödeme Tutarı',money(`${dailyPaid/100n}.${String(dailyPaid%100n).padStart(2,'0')}`)],['Aktif Masa',tables.filter(t=>t.is_active).length],['Bugünkü Rezervasyon',reservations.filter(r=>r.starts_at.slice(0,10)===day&&r.status!=='CANCELLED').length]];
+ return {actions:[],body:el('div',{},el('p',{className:'notice'},'Ciro kapanan hesaplara, ödeme tutarı tahsilat tarihine göre hesaplanır.'),el('div',{className:'stats'},metrics.map(([title,value])=>el('div',{className:'stat'},el('div',{className:'stat-label'},title),el('div',{className:'stat-value'},value)))),panel('En Çok Satılan Ürünler','Bugün tamamlanan siparişler',table(['Ürün','Adet','Ciro'],top.map(r=>[r.item_name,r.quantity_sold,money(r.item_revenue)]))))};}
+async function entities(kind){const endpoint={menu:'/menu-items',employees:'/employees',customers:'/customers'}[kind],rows=await all(endpoint);let specs,key,headers,cells;
+ if(kind==='customers'){key='customer_id';specs=customerSpecs;headers=['Ad Soyad','Telefon','E-posta'];cells=r=>[name(r),r.phone||'—',r.email||'—'];}
+ if(kind==='employees'){key='employee_id';specs=[text('employee_code','Çalışan Kodu',30),...customerSpecs.filter(s=>s.name!=='phone'),{name:'role',label:'Görev',options:Object.entries(job)},date('hired_on','İşe Başlama'),checkbox('is_active','Aktif')];headers=['Ad Soyad','Görev','Durum'];cells=r=>[name(r),job[r.role],r.is_active?'Aktif':'Pasif'];}
+ if(kind==='menu'){key='menu_item_id';const categories=[...new Set(rows.map(r=>r.category))];specs=[text('item_code','Ürün Kodu',30),text('item_name','Ürün Adı',120),text('category','Kategori',60),{...text('current_price','Fiyat (TL)',20),inputmode:'decimal'},checkbox('is_available','Satışta')];headers=['Ürün','Kategori','Fiyat','Durum'];cells=r=>[r.item_name,r.category,money(r.current_price),r.is_available?'Satışta':'Pasif'];}
+ const edit=row=>formDialog(row?'Düzenle':'Yeni Kayıt',specs,row||{is_active:true,is_available:true,hired_on:today()},data=>mutate(row?`${endpoint}/${row[key]}`:endpoint,row?'PATCH':'POST',data));
+ const body=table([...headers,'İşlemler'],rows.map(r=>[...cells(r),el('div',{className:'row-actions'},button('Düzenle',()=>edit(r)),kind!=='customers'?button((r.is_active??r.is_available)?'Pasif Yap':'Aktif Yap',()=>confirmDialog('Durumu Değiştir','Bu kaydın durumunu değiştirmek istiyor musunuz?',()=>mutate(`${endpoint}/${r[key]}`,'PATCH',{[kind==='menu'?'is_available':'is_active']:!(r.is_active??r.is_available)}))):null,button('Sil',()=>confirmDialog('Kaydı Sil','Geçmiş işlemlerde kullanılan kayıtlar silinemez. Silmek istiyor musunuz?',()=>mutate(`${endpoint}/${r[key]}`,'DELETE'))))]));
+ const search=el('input',{type:'search',placeholder:'Ara…','aria-label':'Kayıtlarda ara',oninput:e=>body.querySelectorAll?.('tbody tr').forEach(tr=>{tr.hidden=!tr.textContent.toLocaleLowerCase('tr-TR').includes(e.target.value.toLocaleLowerCase('tr-TR'));})});
+ return {actions:[button('Yeni Kayıt',()=>edit(null),'primary')],body:el('div',{},search,body)};}
+async function floor(){const [tables,reservations]=await Promise.all([all('/tables'),all('/reservations')]);const now=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date()).replace(' ','T');
+ const cards=tables.map(t=>{const bookings=reservations.filter(r=>r.table_id===t.table_id&&['CONFIRMED','SEATED'].includes(r.status));const current=bookings.some(r=>r.starts_at<=now&&r.ends_at>now);const occupied=t.is_occupied||t.has_seated_party;const statusText=!t.is_active?'Kullanım Dışı':occupied?'Dolu':current?'Rezerve':'Boş';return el('article',{className:'table-card'},el('h3',{},`Masa ${t.table_number}`),label('Kapasite',`${t.capacity} kişi`),label('Durum',statusText),bookings.length?el('details',{},el('summary',{},'Rezervasyonlar'),bookings.map(r=>el('p',{},`${timeLabel(r.starts_at)} · ${r.party_size} kişi`))):null,t.is_active?button(occupied?'Hesabı Aç':'Sipariş Aç',async()=>{if(occupied){const orders=await all('/orders');state.order=orders.find(o=>o.table_id===t.table_id&&['OPEN','BILLED'].includes(o.status))?.order_id;location.hash='';history.pushState({},'','/orders');await render();}else await createOrder(t.table_id);},'primary'):null,admin?button('Masa Ayarları',()=>formDialog('Masa Ayarları',[numeric('capacity','Kapasite',1,100),checkbox('is_active','Aktif')],t,data=>mutate(`/tables/${t.table_id}`,'PATCH',data))):null);});
+ return {actions:[go('reservations')],body:el('div',{className:'floor-grid'},cards)};}
+async function bookings(){const [rows,customers,tables]=await Promise.all([all('/reservations'),all('/customers'),all('/tables')]);const customerNames=new Map(customers.map(c=>[c.customer_id,name(c)]));const tableNames=new Map(tables.map(t=>[t.table_id,t.table_number]));
+ function edit(row){const start=row?.starts_at||`${today()}T18:00:00`,end=row?.ends_at||`${today()}T20:00:00`;const specs=[select('customer_id','Müşteri',customers,'customer_id',name),date('day','Tarih'),{name:'start',label:'Başlangıç Saati',type:'time',required:true},date('endday','Bitiş Tarihi'),{name:'end',label:'Bitiş Saati',type:'time',required:true},numeric('party_size','Kişi Sayısı',1,100),select('table_id','Masa',tables.filter(t=>t.is_active),'table_id',t=>`Masa ${t.table_number} · ${t.capacity} kişi`)];
+ formDialog(row?'Rezervasyonu Düzenle':'Rezervasyon Oluştur',specs,{...row,day:start.slice(0,10),endday:end.slice(0,10),start:start.slice(11,16),end:end.slice(11,16),party_size:row?.party_size||2},async data=>{const {day,endday,start,end,...rest}=data;const starts_at=`${day}T${start}:00`,ends_at=`${endday}T${end}:00`;if(ends_at<=starts_at)throw new Error('Bitiş zamanı başlangıçtan sonra olmalı.');await mutate(row?`/reservations/${row.reservation_id}`:'/reservations',row?'PATCH':'POST',{...rest,starts_at,ends_at});});
+ const dialog=document.getElementById('dialog-body');let generation=0;async function availability(){const token=++generation,day=dialog.querySelector('[name=day]').value,endday=dialog.querySelector('[name=endday]').value,start=dialog.querySelector('[name=start]').value,end=dialog.querySelector('[name=end]').value,party=Number(dialog.querySelector('[name=party_size]').value),selection=dialog.querySelector('[name=table_id]');if(!day||!endday||!start||!end)return;
+ try{const results=await Promise.all(tables.filter(t=>t.is_active).map(async t=>[t,await request(`/tables/${t.table_id}/availability?starts_at=${day}T${start}:00&ends_at=${endday}T${end}:00`)]));if(token!==generation)return;for(const [t,a] of results){const option=[...selection.options].find(o=>Number(o.value)===t.table_id);if(!option)continue;const ownOnly=row&&a.conflicting_reservations.every(r=>r.reservation_id===row.reservation_id);option.disabled=t.capacity<party||(!a.available&&!ownOnly);option.textContent=`Masa ${t.table_number} · ${t.capacity} kişi${option.disabled?' · Uygun değil':''}`;}if(selection.selectedOptions[0]?.disabled)selection.value='';}catch(e){toast(e.message,true);}}
+ for(const key of ['day','endday','start','end','party_size'])dialog.querySelector(`[name=${key}]`).addEventListener('change',availability);availability();}
+ return {actions:[button('Rezervasyon Oluştur',()=>edit(null),'primary'),button('Yeni Müşteri',()=>newCustomer()),admin?go('customers'):null].filter(Boolean),body:table(['Müşteri','Masa','Saat','Kişi','Durum','İşlemler'],rows.map(r=>[customerNames.get(r.customer_id)||'Müşteri',`Masa ${tableNames.get(r.table_id)||r.table_id}`,`${timeLabel(r.starts_at)} – ${timeLabel(r.ends_at)}`,r.party_size,status(r.status),r.status==='CONFIRMED'?el('div',{className:'row-actions'},button('Düzenle',()=>edit(r)),button('İptal',()=>confirmDialog('Rezervasyon İptali','Bu rezervasyonu iptal etmek istiyor musunuz?',()=>mutate(`/reservations/${r.reservation_id}/cancel`,'POST',{})))):'—']))};}
+async function createOrder(tableId=null){const [tables,employees,customers,reservations]=await Promise.all([all('/tables'),request('/employee-options'),all('/customers'),all('/reservations')]);const specs=[{name:'order_type',label:'Sipariş Türü',options:[['DINE_IN','Masada'],['TAKEAWAY','Paket']]},select('table_id','Masa',tables.filter(t=>t.is_active&&!t.is_occupied&&!t.has_seated_party),'table_id',t=>`Masa ${t.table_number}`,true),select('customer_id','Müşteri (isteğe bağlı)',customers,'customer_id',name,true),select('reservation_id','Rezervasyon (isteğe bağlı)',reservations.filter(r=>r.status==='CONFIRMED'),'reservation_id',r=>`#${r.reservation_id} · ${timeLabel(r.starts_at)}`,true),select('employee_id','Siparişi Alan',employees,'employee_id',e=>`${name(e)} · ${job[e.role]}`)];
+ formDialog('Sipariş Aç',specs,{table_id:tableId,employee_id:employeeId||employees[0]?.employee_id},async data=>{if(data.order_type==='DINE_IN'&&!data.table_id)throw new Error('Masa seçin.');if(data.order_type==='TAKEAWAY'){data.table_id=null;data.reservation_id=null;}const order=await request('/orders',{method:'POST',body:data});state.order=order.order_id;history.pushState({},'','/orders');toast('Sipariş açıldı.');await render();});if(!admin)document.getElementById('field-employee_id').disabled=true;}
+async function ordersPage(){const [orders,menu]=await Promise.all([all('/orders'),all('/menu-items')]);if(!orders.some(o=>o.order_id===state.order))state.order=orders.find(o=>['OPEN','BILLED'].includes(o.status))?.order_id||orders[0]?.order_id||null;
+ const picker=el('select',{'aria-label':'Sipariş seç',onchange:e=>{state.order=Number(e.target.value)||null;render();}},...options(orders,'order_id',o=>`#${o.order_id} · ${money(o.total_amount)}`).map(([v,t])=>el('option',{value:v},t)));picker.value=state.order||'';
+ if(!state.order)return {actions:[button('Sipariş Aç',()=>createOrder(),'primary')],body:empty('Sipariş yok')};const row=await request(`/orders/${state.order}`);const detail=el('div',{},label('Sipariş',`#${row.order_id}`),label('Durum',status(row.status)),label('Toplam',money(row.total_amount)),label('Kalan',money(row.balance_due)),table(['Ürün','Adet','Birim Fiyat','İşlem'],row.items.map(i=>[i.item_name||menu.find(m=>m.menu_item_id===i.menu_item_id)?.item_name||'Ürün',row.status==='OPEN'?stepper(i.quantity,q=>mutate(`/orders/${row.order_id}/items/${i.line_number}`,'PATCH',{quantity:q})):i.quantity,money(i.unit_price),row.status==='OPEN'?button('Çıkar',()=>confirmDialog('Ürünü Çıkar','Bu ürünü siparişten çıkarmak istiyor musunuz?',()=>mutate(`/orders/${row.order_id}/items/${i.line_number}`,'DELETE'))):'—'])));
+ if(row.status==='OPEN'){const available=menu.filter(m=>m.is_available),categories=[...new Set(available.map(m=>m.category))];const grid=el('div',{className:'menu-grid'});const category=el('select',{'aria-label':'Menü kategorisi'},el('option',{value:''},'Tüm Kategoriler'),categories.map(c=>el('option',{value:c},c)));
+ const show=()=>grid.replaceChildren(...available.filter(m=>!category.value||m.category===category.value).map(m=>button(`${m.item_name} · ${money(m.current_price)}`,()=>formDialog(m.item_name,[numeric('quantity','Adet')],{quantity:1},data=>mutate(`/orders/${row.order_id}/items`,'POST',{menu_item_id:m.menu_item_id,...data})),'menu-product')));category.addEventListener('change',show);show();detail.append(panel('Ürün Seç','Kategori seçin, ürüne dokunun ve adet belirleyin.',el('div',{},category,grid)),button('Hesabı Hazırla',()=>confirmDialog('Hesabı Hazırla','Ürünler artık değiştirilemeyecek. Devam edilsin mi?',()=>mutate(`/orders/${row.order_id}/bill`,'POST',{})),'primary'));}
+ if(['OPEN','BILLED'].includes(row.status)&&cents(row.paid_amount)===0n)detail.append(button('Siparişi İptal Et',()=>confirmDialog('Sipariş İptali','Ödenmemiş siparişi iptal etmek istiyor musunuz?',()=>mutate(`/orders/${row.order_id}/cancel`,'POST',{}))));if(row.status==='BILLED')detail.append(go('payments','Ödeme Al'));
+ return {actions:[button('Sipariş Aç',()=>createOrder(),'primary')],body:el('div',{},picker,panel('Sipariş Detayı','Toplamlar veritabanı trigger’ları tarafından hesaplanır.',detail))};}
+async function paymentsPage(){const [orders,employees]=await Promise.all([all('/orders'),request('/employee-options')]);const bills=orders.filter(o=>['BILLED','CLOSED'].includes(o.status)).sort((a,b)=>(a.status==='BILLED'?-1:1)-(b.status==='BILLED'?-1:1));if(!bills.some(o=>o.order_id===state.paymentOrder))state.paymentOrder=bills[0]?.order_id||null;
+ const picker=el('select',{'aria-label':'Ödeme için sipariş seç',onchange:e=>{state.paymentOrder=Number(e.target.value)||null;render();}},...options(bills,'order_id',o=>`#${o.order_id} · ${money(o.balance_due)} kalan`).map(([v,t])=>el('option',{value:v},t)));picker.value=state.paymentOrder||'';
+ const content=el('div',{},picker);if(state.paymentOrder){const row=await request(`/orders/${state.paymentOrder}`),history=await all(`/payments?order_id=${state.paymentOrder}`);const attrs=await Promise.all(history.map(p=>request(`/payments/${p.payment_id}/attribution`)));const specs=[select('employee_id','Ödemeyi Alan Çalışan',employees,'employee_id',e=>`${name(e)} · ${job[e.role]}`),{...text('amount','Tutar (TL)',24),inputmode:'decimal'},{name:'method',label:'Ödeme Türü',options:[['CASH','Nakit'],['CARD','Kart']]}];const fields=specs.map(s=>field(s,s.name==='employee_id'?employeeId||employees[0]?.employee_id:s.name==='amount'?row.balance_due:undefined));if(!admin)fields[0].input.disabled=true;const error=el('p',{className:'form-error',role:'alert'}),submit=el('button',{type:'submit',className:'button primary'},'Ödemeyi Tamamla');const reference=`POS-${crypto.randomUUID()}`;let busy=false;
+ const form=el('form',{},fields.map(f=>f.wrapper),error,submit);form.addEventListener('submit',async e=>{e.preventDefault();if(busy||!form.reportValidity())return;error.textContent='';try{const data=values(fields);if(cents(data.amount)<=0n||cents(data.amount)>cents(row.balance_due))throw new Error('Ödeme tutarı kalan borcu aşamaz.');busy=true;submit.disabled=true;picker.disabled=true;await mutate('/payments','POST',{...data,order_id:row.order_id,payment_reference:reference},'Ödeme kaydedildi.');}catch(e){error.textContent=e.message;}finally{busy=false;submit.disabled=false;picker.disabled=false;}});
+ content.append(label('Toplam',money(row.total_amount)),label('Ödenen',money(row.paid_amount)),label('Kalan',money(row.balance_due)),row.status==='BILLED'?form:el('p',{className:'notice'},'Bu hesap tamamlandı. Ödeme geçmişi aşağıdadır.'),table(['Ödeme','Tür','Tutar','Alan Çalışan',...(admin?['İşlemi Yapan Hesap']:[])],history.map((p,i)=>[p.payment_reference,p.method==='CASH'?'Nakit':p.method==='CARD'?'Kart':'Havale',money(p.amount),`${attrs[i].first_name} ${attrs[i].last_name}`,...(admin?[attrs[i].username||'Eski kayıt · hesap bilgisi yok']:[])])));}
+ else content.append(empty('Ödeme bekleyen hesap yok','Siparişler ekranında önce hesabı hazırlayın.'));if(admin){const allPayments=await all('/payments');const attrs=await Promise.all(allPayments.map(p=>request(`/payments/${p.payment_id}/attribution`)));content.append(panel('Ödeme Geçmişi','Eski kayıtların çalışan bilgisi korunur.',table(['Sipariş','Tutar','Alan Çalışan','İşlemi Yapan Hesap','Tarih'],allPayments.map((p,i)=>[`#${p.order_id}`,money(p.amount),`${attrs[i].first_name} ${attrs[i].last_name}`,attrs[i].username||'Eski kayıt · hesap bilgisi yok',timeLabel(p.paid_at)]))));}
+ return {actions:[go('orders')],body:panel('Ödeme Al','Yalnızca hazırlanmış hesaplar ödeme kabul eder. İade desteklenmiyor.',content)};}
+async function reportsPage(){const filters=[field(date('start','Başlangıç'),state.start||today()),field(date('end','Bitiş'),state.end||today())];const form=el('form',{className:'report-filters'},filters.map(f=>f.wrapper),el('button',{type:'submit',className:'button primary'},'Göster'));const error=el('p',{role:'alert',className:'form-error'});form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;const d=values(filters);if(d.end<d.start||d.end==='9999-12-31'){error.textContent='Geçerli bir tarih aralığı seçin.';return;}state.start=d.start;state.end=d.end;render();});const query=`start=${state.start||today()}T00:00:00&end=${addDays(state.end||today(),1)}T00:00:00`;const [sales,top]=await Promise.all([all(`/reports/daily-sales?${query}`),all(`/reports/top-items?${query}`)]);return {actions:[],body:el('div',{},form,error,panel('Günlük Ciro','Tamamlanmış siparişler',revenueChart(sales)),panel('En Çok Satılan Ürünler','Seçilen dönem',table(['Ürün','Adet','Ciro'],top.map(r=>[r.item_name,r.quantity_sold,money(r.item_revenue)]))))};}
+async function render(){const generation=++state.generation,page=location.pathname.slice(1)|| (admin?'dashboard':'tables');if(!titles[page])return;document.title=`${titles[page]} · Restoran`;document.getElementById('page-title').textContent=titles[page];document.getElementById('breadcrumb-page').textContent=titles[page];document.querySelectorAll('#navigation a').forEach(a=>{const active=a.dataset.page===page;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});const body=document.getElementById('page-body');body.setAttribute('aria-busy','true');body.replaceChildren(el('p',{role:'status'},'Yükleniyor…'));document.getElementById('page-actions').replaceChildren();try{const loader={dashboard:overview,customers:()=>entities('customers'),menu:()=>entities('menu'),employees:employeesPage,tables:floor,reservations:bookings,orders:ordersPage,payments:paymentsPage,reports:reportsPage}[page];const view=await loader();if(generation!==state.generation)return;body.replaceChildren(view.body);document.getElementById('page-actions').replaceChildren(...view.actions);}catch(e){if(generation===state.generation)body.replaceChildren(errors(e));}finally{if(generation===state.generation)body.setAttribute('aria-busy','false');}}
+const mobile=window.matchMedia('(max-width: 700px)');function closeNav(){document.getElementById('sidebar').classList.remove('is-open');document.getElementById('mobile-shade').hidden=true;document.getElementById('mobile-toggle').setAttribute('aria-expanded','false');document.getElementById('sidebar').inert=mobile.matches;document.querySelector('.main-shell').inert=false;}
+document.getElementById('mobile-toggle').addEventListener('click',()=>{document.getElementById('sidebar').classList.add('is-open');document.getElementById('sidebar').inert=false;document.querySelector('.main-shell').inert=mobile.matches;document.getElementById('mobile-shade').hidden=false;document.getElementById('mobile-toggle').setAttribute('aria-expanded','true');document.querySelector('#navigation a')?.focus();});document.getElementById('nav-close').addEventListener('click',()=>{closeNav();document.getElementById('mobile-toggle').focus();});document.getElementById('mobile-shade').addEventListener('click',closeNav);mobile.addEventListener('change',closeNav);closeNav();document.addEventListener('keydown',e=>{if(e.key==='Escape'){const wasOpen=document.getElementById('sidebar').classList.contains('is-open');closeNav();if(wasOpen)document.getElementById('mobile-toggle').focus();}});
+document.getElementById('dialog-close').addEventListener('click',closeDialog);document.getElementById('editor-dialog').addEventListener('cancel',e=>{if(dialogIsBusy())e.preventDefault();});document.getElementById('logout').addEventListener('click',async e=>{e.target.disabled=true;try{await request('/auth/logout',{method:'POST',body:{}});location.assign('/login');}catch(err){toast(err.message,true);e.target.disabled=false;}});
+document.addEventListener('click',e=>{const a=e.target.closest('a');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;const url=new URL(a.href);if(url.origin!==location.origin||!titles[url.pathname.slice(1)])return;e.preventDefault();if(dialogIsBusy())return;closeDialog();history.pushState({},'',url.pathname);closeNav();render();document.getElementById('content').focus();});window.addEventListener('popstate',render);
+request('/health').then(()=>document.getElementById('connection-status').textContent='Bağlı').catch(()=>document.getElementById('connection-status').textContent='Bağlantı yok');render();
 
-const pages = {
-  dashboard:['Service overview','YOUR RESTAURANT, AT A GLANCE',"A clear view of today's service and restaurant activity."],
-  customers:['Your customers','GOOD SERVICE STARTS WITH PEOPLE','Manage guest details and keep their history connected.'],
-  tables:['The restaurant floor','A PLACE FOR EVERY GUEST','Table capacity, live occupancy and reservation commitments.'],
-  reservations:['Reservations','MAKE ROOM FOR THE NEXT VISIT','Plan the service with capacity-aware, conflict-free bookings.'],
-  menu:['Menu collection','MADE FOR THE MENU','Manage dishes, prices and what is available for service.'],
-  orders:['Order workspace','FROM THE KITCHEN TO THE BILL','Build an order and follow every line through to settlement.'],
-  payments:['Payments','A CLEAR VIEW OF EVERY BILL','Record payments, track balances and preserve receipt history.'],
-  employees:['The team','THE PEOPLE BEHIND THE SERVICE','Manage employee details and active business roles.'],
-  reports:['Sales reports','THE NUMBERS BEHIND THE SERVICE','Explore actual closed-bill revenue and best-selling dishes.'],
-};
-const state = {page:'dashboard', generation:0, order:null, paymentOrder:null, reportStart:addDays(today(),-6), reportEnd:today()};
-const customerName = r => `${r.first_name} ${r.last_name}`;
-const lookup = (rows,key) => new Map(rows.map(r => [r[key],r]));
-const nameFor = (map,id,fallback='Walk-in guest') => id == null ? fallback : map.has(id) ? customerName(map.get(id)) : `Customer #${id}`;
-const caption = (primary,secondary) => el('div',{},el('strong',{},primary),el('small',{},secondary));
-const rowActions = (...actions) => el('div',{className:'row-actions'},actions);
-const notice = text => el('p',{className:'notice'},text);
-const getPage = () => location.pathname.split('/')[1] || 'dashboard';
-const navLink = (label, page, extra='') => el('a',{className:'button quiet',href:`/${page}${extra}`},label,icon('arrow'));
-const options = (rows,key,label,includeNull=false) => [...(includeNull ? [['','None / walk-in']] : [['','Select an option']]),...rows.map(r => [r[key],label(r)])];
-const idSpec = (name,label,rows,key,labeler,nullable=false) => ({name,label,options:options(rows,key,labeler,nullable),numeric:true,nullable,required:!nullable});
-const nameSpecs = [ {name:'first_name',label:'First name',required:true,max:80}, {name:'last_name',label:'Last name',required:true,max:80} ];
-const customerSpecs = [...nameSpecs,{name:'phone',label:'Phone',type:'tel',max:25,nullable:true},{name:'email',label:'Email',type:'email',max:254,nullable:true}];
-const menuSpecs = [{name:'item_code',label:'Item code',required:true,max:30},{name:'item_name',label:'Item name',required:true,max:120},{name:'category',label:'Category',required:true,max:60},
-  {name:'current_price',label:'Price (TRY)',required:true,inputmode:'decimal',help:'Exact amount, for example 120.00'}, {name:'description',label:'Description',type:'textarea',max:500,nullable:true,full:true}, {name:'is_available',label:'Available for new orders',type:'checkbox',default:true}];
-const employeeSpecs = [{name:'employee_code',label:'Employee code',required:true,max:30},...nameSpecs,{name:'role',label:'Role',options:['MANAGER','WAITER','CASHIER','CHEF'].map(r=>[r,r])},
-  {name:'hired_on',label:'Hired on',type:'date',required:true},{name:'email',label:'Email',type:'email',max:254,nullable:true},{name:'is_active',label:'Active employee',type:'checkbox',default:true}];
 
-async function changed(path,method,data,message) {
-  const result=await request(path,{method,...(data!==undefined?{body:data}:{})});
-  toast(message); await render(); return result;
+async function employeesPage(){
+ const rows=await request('/staff-accounts');
+ const basics=[text('full_name','Ad Soyad',161),{name:'role',label:'Görev',options:[['WAITER','Garson'],['CASHIER','Kasiyer']]}];
+ const accountFields=[text('username','Kullanıcı Adı',80),{name:'temporary_password',label:'Geçici Şifre (en az 12 karakter)',type:'password',minLength:12,max:256,required:true},
+ {name:'is_active',label:'Durum',options:[['1','Aktif'],['0','Pasif']]}];
+ const normalize=data=>({...data,is_active:data.is_active==='1'});
+ const create=()=>formDialog('Yeni Çalışan', [...basics,...accountFields],{},data=>mutate('/staff-accounts','POST',normalize(data),'Çalışan ve hesabı oluşturuldu.'));
+ const attach=row=>formDialog(`${name(row)} için Hesap Oluştur`,accountFields,{},data=>mutate('/staff-accounts','POST',{...normalize(data),employee_id:row.employee_id},'Hesap oluşturuldu.'));
+ const edit=row=>formDialog('Çalışanı Düzenle',[...basics,...(row.user_id?[text('username','Kullanıcı Adı',80)]:[]),accountFields[2]],
+  {full_name:name(row),role:row.role,username:row.username,is_active:row.is_active&&row.account_active!==0?'1':'0'},
+  data=>mutate(`/staff-accounts/${row.employee_id}`,'PATCH',normalize(data)));
+ const reset=row=>formDialog('Geçici Şifre Belirle',[accountFields[1]],{},data=>mutate(`/staff-accounts/${row.employee_id}/password`,'POST',data,'Şifre sıfırlandı. Eski oturumlar kapatıldı.'));
+ const body=table(['Ad Soyad','Görev','Kullanıcı Adı','Durum','Şifre Durumu','İşlemler'],rows.map(row=>[
+ name(row),job[row.role],row.username||'Hesap yok',row.is_active&&(row.account_active??1)?'Aktif':'Pasif',
+ row.user_id?(row.must_change_password?'İlk girişte değişecek':'Kişisel şifre'):'—',
+ el('div',{className:'row-actions'},button('Düzenle',()=>edit(row)),row.user_id?button('Şifre Sıfırla',()=>reset(row)):button('Hesap Oluştur',()=>attach(row)),
+ button(row.is_active&&(row.account_active??1)?'Pasif Yap':'Aktif Yap',()=>confirmDialog('Hesap Durumu','Pasifleştirme mevcut oturumları kapatır. Geçmiş sipariş ve ödemeler korunur.',
+ ()=>mutate(`/staff-accounts/${row.employee_id}`,'PATCH',{is_active:!(row.is_active&&(row.account_active??1))}))))]));
+ return {actions:[button('Yeni Çalışan',create,'primary')],body:el('div',{},el('p',{},'Her garson ve kasiyer için ayrı hesap oluşturun. Eski çalışanları silmek yerine pasifleştirin.'),body)};
 }
-async function loadDialog(open) { try { await open(); } catch(error) { toast(error.message,true); } }
-function searchBar(placeholder,onSearch,extra=null) {
-  const input=el('input',{type:'search','aria-label':placeholder,placeholder,oninput:event=>onSearch(event.target.value.toLocaleLowerCase())});
-  return el('div',{className:'toolbar'},el('div',{className:'search-control'},icon('search'),input),extra);
-}
-function filterMatches(row,query,keys) { return keys.some(key=>String(row[key]??'').toLocaleLowerCase().includes(query)); }
-function statCard(label,value,note,symbol) {
-  return el('div',{className:'stat'},el('div',{className:'stat-top'},label,el('span',{className:'stat-icon'},icon(symbol))),el('div',{className:'stat-value'},value),el('div',{className:'stat-note'},note));
-}
-
-async function overview() {
-  const date=today(), start=addDays(date,-6);
-  const [orders,reservations,tables,customers,sales,top,revenue]=await Promise.all([all('/orders'),all('/reservations'),all('/tables'),all('/customers'),
-    all(`/reports/daily-sales?start=${start}T00:00:00&end=${addDays(date,1)}T00:00:00`),all('/reports/top-items'),request(`/reports/revenue?start=${date}T00:00:00&end=${addDays(date,1)}T00:00:00`)]);
-  const names=lookup(customers,'customer_id'), tableNames=lookup(tables,'table_id');
-  const now=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date()).replace(' ','T');
-  const blocking=reservations.filter(r=>['CONFIRMED','SEATED'].includes(r.status));
-  const available=tables.filter(t=>t.is_active&&!t.is_occupied&&!t.has_seated_party&&!blocking.some(r=>r.table_id===t.table_id&&r.starts_at<=now&&r.ends_at>now)).length;
-  const todayBookings=blocking.filter(r=>r.starts_at.slice(0,10)===date);
-  const byDay=new Map(sales.map(r=>[r.sales_date,r]));
-  const chartDays=Array.from({length:7},(_,i)=>{const day=addDays(start,i);return byDay.get(day)||{sales_date:day,order_count:0,sales_amount:'0.00'};});
-  const best=top.slice(0,4);
-  const upcoming=blocking.filter(r=>r.ends_at>now).sort((a,b)=>a.starts_at.localeCompare(b.starts_at)).slice(0,5);
-  const live=orders.filter(o=>['OPEN','BILLED'].includes(o.status)).slice(0,5);
-  const bestRows=best.length?el('div',{},best.map((r,i)=>el('div',{className:'list-row'},el('div',{className:'rank-tile'},String(i+1).padStart(2,'0')),el('div',{className:'list-main'},el('strong',{},r.item_name),el('small',{},`${r.quantity_sold} portions served`)),el('div',{className:'list-end'},money(r.item_revenue))))):empty('No product sales yet');
-  const reservationRows=upcoming.length?el('div',{},upcoming.map(r=>el('div',{className:'list-row'},el('div',{className:'rank-tile'},icon('calendar')),el('div',{className:'list-main'},el('strong',{},nameFor(names,r.customer_id)),el('small',{},`${timeLabel(r.starts_at)} · Table ${tableNames.get(r.table_id)?.table_number??r.table_id} · ${r.party_size} guests`)),status(r.status)))):empty('No upcoming reservations');
-  return {actions:[button('Refresh',render,'','refresh'),navLink('New order','orders')],body:el('div',{},
-    el('div',{className:'hero'},el('div',{},el('div',{className:'hero-title'},'A thoughtful service starts here.'),el('p',{},'Your floor, guests and sales — together in one workspace.')),el('span',{className:'hero-tag'},date)),
-    el('div',{className:'stats'},statCard('Total orders',orders.length,`${live.length === 5 ? orders.filter(o=>['OPEN','BILLED'].includes(o.status)).length : live.length} currently open or billed`,'receipt'),statCard('Revenue today',money(revenue.total_revenue),`${revenue.order_count} closed bills · ${date}`,'wallet'),statCard('Reservations today',todayBookings.length,'Confirmed or seated bookings','calendar'),statCard('Available tables',`${available} / ${tables.filter(t=>t.is_active).length}`,'Current floor availability','table')),
-    el('div',{className:'dashboard-grid'},panel('The week in sales','Last 7 days · closed bills',revenueChart(chartDays),navLink('Reports','reports')),panel('Guest arrivals','Upcoming confirmed and seated bookings',reservationRows,navLink('All bookings','reservations')),
-      panel('Live orders','Open and billed orders',table(['Order','Guest','Status','Total',''],live.map(o=>[`#${o.order_id}`,nameFor(names,o.customer_id),status(o.status),money(o.total_amount),navLink('Open','orders',`?order=${o.order_id}`)]))),panel('Guest favorites','Best sellers across all closed orders',bestRows,navLink('Menu','menu'))))};
-}
-
-async function entities(kind) {
-  const settings={customers:{path:'/customers',key:'customer_id',title:'customer',specs:customerSpecs},employees:{path:'/employees',key:'employee_id',title:'employee',specs:employeeSpecs},menu:{path:'/menu-items',key:'menu_item_id',title:'menu item',specs:menuSpecs}}[kind];
-  const rows=await all(settings.path);
-  const edit=row=>loadDialog(async()=>{
-    const details=await request(`${settings.path}/${row[settings.key]}`);
-    formDialog(`Edit ${settings.title}`,settings.specs,details,data=>changed(`${settings.path}/${row[settings.key]}`,'PATCH',data,'Changes saved.'),kind==='menu'?validateMenu:null);
-  });
-  const remove=row=>confirmDialog(`Delete ${settings.title}?`,'This permanently deletes an unreferenced record. Records used in restaurant history are protected and will be rejected.',()=>changed(`${settings.path}/${row[settings.key]}`,'DELETE',undefined,'Record deleted.'));
-  const create=()=>formDialog(`Add ${settings.title}`,settings.specs,{},data=>changed(settings.path,'POST',data,'Record created.'),kind==='menu'?validateMenu:null);
-  const content=el('div'); let query='',category='';
-  const count=el('span',{className:'record-count'});
-  function draw() {
-    const found=rows.filter(r=>filterMatches(r,query,kind==='menu'?['item_name','item_code','category']:['first_name','last_name','email','phone','employee_code','role'])&&(!category||r.category===category));
-    count.textContent=`${found.length} ${kind==='menu'?'items':'records'}`;
-    if(kind==='menu') content.replaceChildren(found.length?el('div',{className:'menu-grid'},found.map(r=>el('article',{className:'menu-card'},el('div',{className:'floor-card-top'},el('div',{className:'menu-art'},icon('menu')),status(r.is_available?'AVAILABLE':'UNAVAILABLE')),el('div',{className:'eyebrow'},r.category),el('h3',{},r.item_name),el('small',{},r.item_code),el('p',{className:'description'},r.description||'No description provided.'),el('div',{className:'menu-card-footer'},el('span',{className:'menu-card-price'},money(r.current_price)),rowActions(button('Edit',()=>edit(r),'quiet'),button('Delete',()=>remove(r),'quiet')))))):empty('No menu items match'));
-    else content.replaceChildren(el('section',{className:'panel'},table(kind==='customers'?['Customer','Contact','Added','Actions']:['Employee','Role','Hired','Status','Actions'],found.map(r=>kind==='customers'?[caption(customerName(r),`Customer #${r.customer_id}`),caption(r.email||'No email',r.phone||'No phone'),timeLabel(r.created_at),rowActions(button('Edit',()=>edit(r),'quiet'),button('Delete',()=>remove(r),'quiet'))]:[caption(customerName(r),r.employee_code),r.role,r.hired_on,status(r.is_active?'AVAILABLE':'INACTIVE'),rowActions(button('Details / edit',()=>edit(r),'quiet'),button('Delete',()=>remove(r),'quiet'))]),`${kind} records`)));
-  }
-  let categories=null;
-  if(kind==='menu') categories=el('select',{'aria-label':'Filter category',onchange:event=>{category=event.target.value;draw();}},el('option',{value:''},'All categories'),[...new Set(rows.map(r=>r.category))].sort().map(c=>el('option',{value:c},c)));
-  const toolbar=searchBar(`Search ${kind==='menu'?'menu items':kind}`,value=>{query=value;draw();},categories);
-  toolbar.append(count);draw();
-  return {actions:[button(`Add ${settings.title}`,create,'primary','plus')],body:el('div',{},toolbar,content)};
-}
-function validateMenu(data) { if(cents(data.current_price)<=0n||cents(data.current_price)>9999999999n)throw new Error('Price must be between 0.01 and 99,999,999.99 TRY.'); }
-
-async function floor() {
-  const [tables,reservations,customers]=await Promise.all([all('/tables'),all('/reservations'),all('/customers')]);
-  const names=lookup(customers,'customer_id');
-  const cards=tables.map(t=>{
-    const bookings=reservations.filter(r=>r.table_id===t.table_id&&['CONFIRMED','SEATED'].includes(r.status)).sort((a,b)=>a.starts_at.localeCompare(b.starts_at));
-    const current=t.is_occupied||t.has_seated_party?'OCCUPIED':!t.is_active?'INACTIVE':bookings.length?'RESERVED':'AVAILABLE';
-    const drawing=svg('svg',{viewBox:'0 0 100 80','aria-hidden':'true'},svg('rect',{x:24,y:18,width:52,height:44,rx:10}),svg('rect',{x:34,y:6,width:32,height:6,rx:3}),svg('rect',{x:34,y:68,width:32,height:6,rx:3}),svg('rect',{x:10,y:27,width:6,height:26,rx:3}),svg('rect',{x:84,y:27,width:6,height:26,rx:3}));
-    const edit=()=>formDialog(`Manage table ${t.table_number}`,[{name:'capacity',label:'Seat capacity',type:'number',numeric:true,min:1,maximum:100,required:true},{name:'is_active',label:'Active for service',type:'checkbox'}],t,data=>changed(`/tables/${t.table_id}`,'PATCH',data,'Table updated.'));
-    const availability=()=>formDialog(`Availability · table ${t.table_number}`,[{name:'starts_at',label:'Start',type:'datetime-local',required:true},{name:'ends_at',label:'End',type:'datetime-local',required:true}],{},async data=>{
-      const query=new URLSearchParams(data);const result=await request(`/tables/${t.table_id}/availability?${query}`);
-      toast(result.available?'No booking conflict for this interval. Availability is advisory.':`Unavailable for this interval (${result.conflicting_reservations.length} conflicting bookings or inactive table).`,!result.available);
-    },validateInterval,'Check reservation-window availability. Current occupancy is shown separately on the floor.');
-    return el('article',{className:`floor-card ${t.is_active?'':'inactive'}`},el('div',{className:'floor-card-top'},el('h3',{},`Table ${t.table_number}`),status(current)),el('div',{className:'table-illustration'},drawing),el('p',{className:'capacity'},`${t.capacity} seats · ${t.is_active?'Active':'Out of service'}`),el('div',{className:'floor-reservation'},bookings.length?el('details',{},el('summary',{},`${bookings.length} active booking${bookings.length===1?'':'s'}`),bookings.map(r=>el('p',{},`${nameFor(names,r.customer_id)} · ${timeLabel(r.starts_at)}–${r.ends_at.slice(11,16)} · ${r.party_size} guests · ${r.status}`))):'No active reservation commitments'),el('div',{className:'card-actions'},button('Availability',availability,'quiet'),button('Manage',edit,'quiet')));
-  });
-  return {actions:[navLink('Make a reservation','reservations')],body:el('div',{},notice('Reserved indicates a confirmed or seated booking commitment, including future bookings. Occupied indicates a live order or seated party. Check an interval before booking.'),el('div',{className:'floor-grid'},cards.length?cards:empty('No tables configured')))};
-}
-function validateInterval(data) { if(data.ends_at<=data.starts_at)throw new Error('End time must be later than start time.'); }
-
-async function bookings() {
-  const [rows,customers,tables]=await Promise.all([all('/reservations'),all('/customers'),all('/tables')]);
-  const names=lookup(customers,'customer_id'),tNames=lookup(tables,'table_id');
-  const specs=[idSpec('customer_id','Customer',customers,'customer_id',customerName),idSpec('table_id','Table',tables,'table_id',t=>`Table ${t.table_number} · ${t.capacity} seats${t.is_active?'':' · inactive'}`),
-    {name:'starts_at',label:'Start date & time',type:'datetime-local',required:true},{name:'ends_at',label:'End date & time',type:'datetime-local',required:true},{name:'party_size',label:'Number of guests',type:'number',numeric:true,min:1,maximum:100,required:true},
-    {name:'notes',label:'Notes',type:'textarea',nullable:true,max:500,full:true}];
-  const validate=data=>{validateInterval(data);const t=tNames.get(data.table_id);if(t&&data.party_size>t.capacity)throw new Error(`This table accommodates at most ${t.capacity} guests.`);};
-  const create=()=>formDialog('New reservation',specs,{party_size:2},data=>changed('/reservations','POST',data,'Reservation confirmed.'),validate,'All times use Europe/Istanbul. Conflicts are checked again by the server.');
-  const content=el('div');let query='',filter='';
-  const draw=()=>{const found=rows.filter(r=>(!filter||r.status===filter)&&(`${nameFor(names,r.customer_id)} ${r.reservation_id} ${r.status}`.toLowerCase().includes(query)));content.replaceChildren(el('section',{className:'panel'},table(['Guest','Table / party','Arrival','Departure','Status','Actions'],found.map(r=>[
-    caption(nameFor(names,r.customer_id),`Reservation #${r.reservation_id}`),`Table ${tNames.get(r.table_id)?.table_number??r.table_id} · ${r.party_size} guests`,timeLabel(r.starts_at),timeLabel(r.ends_at),status(r.status),
-    r.status==='CONFIRMED'?rowActions(button('Edit',()=>formDialog('Edit reservation',specs,r,data=>changed(`/reservations/${r.reservation_id}`,'PATCH',data,'Reservation updated.'),validate),'quiet'),button('Cancel',()=>confirmDialog('Cancel reservation?','The booking will stop blocking this time window.',()=>changed(`/reservations/${r.reservation_id}/cancel`,'POST',{},'Reservation cancelled.')),'quiet')):el('small',{},r.status==='SEATED'?'Managed through linked order':'History retained')]),'Reservations')));};
-  const filterSelect=el('select',{'aria-label':'Reservation status',onchange:event=>{filter=event.target.value;draw();}},el('option',{value:''},'All statuses'),['CONFIRMED','SEATED','COMPLETED','CANCELLED','NO_SHOW'].map(v=>el('option',{value:v},v)));
-  draw();return {actions:[button('New reservation',create,'primary','plus')],body:el('div',{},searchBar('Search guest or reservation',value=>{query=value;draw();},filterSelect),content)};
-}
-
-async function ordersPage() {
-  const [orders,customers,tables,employees,menu,reservations]=await Promise.all([all('/orders'),all('/customers'),all('/tables'),all('/employees'),all('/menu-items'),all('/reservations')]);
-  const names=lookup(customers,'customer_id'),tNames=lookup(tables,'table_id');
-  const create=()=>{
-    const specs=[{name:'order_type',label:'Service type',options:[['DINE_IN','Dine in'],['TAKEAWAY','Takeaway']]},idSpec('table_id','Restaurant table',tables,'table_id',t=>`Table ${t.table_number} · ${t.capacity} seats${t.is_occupied?' · occupied':''}${t.is_active?'':' · inactive'}`,true),
-      idSpec('customer_id','Customer',customers,'customer_id',customerName,true),idSpec('employee_id','Handling employee',employees.filter(e=>e.is_active&&['WAITER','MANAGER'].includes(e.role)),'employee_id',e=>`${customerName(e)} · ${e.role}`),
-      idSpec('reservation_id','Optional reservation',reservations.filter(r=>r.status==='CONFIRMED'),'reservation_id',r=>`#${r.reservation_id} · ${nameFor(names,r.customer_id)} · Table ${tNames.get(r.table_id)?.table_number??r.table_id}`,true)];
-    formDialog('Create an order',specs,{},async data=>{const order=await request('/orders',{method:'POST',body:data});state.order=order.order_id;history.replaceState({},'',`/orders?order=${order.order_id}`);toast('Order created. Add menu items to begin the bill.');await render();},data=>{
-      if(data.order_type==='DINE_IN'&&!data.table_id)throw new Error('Choose a table for dine-in service.');
-      if(data.order_type==='TAKEAWAY'&&(data.table_id||data.reservation_id))throw new Error('Takeaway orders cannot have a table or reservation.');
-    });
-  };
-  const selected=new URLSearchParams(location.search).get('order');
-  if(selected&&orders.some(o=>String(o.order_id)===selected))state.order=Number(selected);
-  if(!orders.some(o=>o.order_id===state.order))state.order=orders.find(o=>o.status==='OPEN')?.order_id??orders[0]?.order_id??null;
-  const detail=el('div');const list=el('div',{className:'order-list'});let query='',selection=0;
-  function drawList(){list.replaceChildren(...orders.filter(o=>`${o.order_id} ${o.status} ${nameFor(names,o.customer_id)}`.toLowerCase().includes(query)).map(o=>el('button',{className:`order-button ${o.order_id===state.order?'selected':''}`,type:'button',onclick:()=>{state.order=o.order_id;history.replaceState({},'',`/orders?order=${o.order_id}`);drawList();loadDetail();}},el('div',{},el('strong',{},`Order #${o.order_id}`),el('small',{},nameFor(names,o.customer_id))),el('div',{},status(o.status),el('small',{},money(o.total_amount))))));if(!list.children.length)list.append(empty('No matching orders'));}
-  async function loadDetail(){const token=++selection;detail.replaceChildren(el('div',{className:'loading-state',role:'status'},el('span',{className:'spinner'}),'Loading order…'));if(!state.order){detail.replaceChildren(empty('Create your first order'));return;}
-    try{const row=await request(`/orders/${state.order}`);if(token!==selection)return;
-      const lineRows=row.items.map(line=>{
-        let controls=el('span',{},line.quantity);
-        if(row.status==='OPEN'){
-          const qty=el('input',{type:'number',min:1,max:999,value:line.quantity,required:true,'aria-label':`Quantity for ${line.item_name}`});
-          const save=button('Update',async()=>{if(!qty.reportValidity())return;await act(save,()=>changed(`/orders/${row.order_id}/items/${line.line_number}`,'PATCH',{quantity:Number(qty.value)},'Quantity updated.'));},'small');
-          const remove=button('Remove',()=>confirmDialog('Remove order item?',line.item_name,()=>changed(`/orders/${row.order_id}/items/${line.line_number}`,'DELETE',undefined,'Item removed.')),'quiet');
-          controls=el('div',{className:'line-editor'},qty,save,remove);
-        }
-        return [caption(line.item_name,line.notes||`Line ${line.line_number}`),money(line.unit_price),controls,money(line.line_total)];
-      });
-      const content=el('div',{},el('div',{className:'order-detail-top'},el('h2',{},`Order #${row.order_id}`),status(row.status)),el('div',{className:'detail-meta'},row.order_type,`Guest: ${nameFor(names,row.customer_id)}`,row.table_id?`Table ${tNames.get(row.table_id)?.table_number??row.table_id}`:null,timeLabel(row.ordered_at)),table(['Item','Unit price','Quantity','Line total'],lineRows,'Order lines'),
-        el('div',{className:'bill-summary'},el('div',{className:'bill-row'},'Paid',money(row.paid_amount)),el('div',{className:'bill-row'},'Remaining balance',money(row.balance_due)),el('div',{className:'bill-row total'},'Order total',el('span',{'data-testid':'order-total'},money(row.total_amount)))));
-      if(row.status==='OPEN'){
-        const fields=[field(idSpec('menu_item_id','Menu item',menu.filter(m=>m.is_available),'menu_item_id',m=>`${m.item_name} · ${money(m.current_price)}`)),field({name:'quantity',label:'Quantity',type:'number',numeric:true,min:1,maximum:999,required:true},1)];
-        const add=el('button',{type:'submit',className:'button primary'},'Add item');let busy=false;const error=el('div',{className:'form-error',role:'alert'});
-        const form=el('form',{className:'inline-form'},fields.map(f=>f.wrapper),add);form.addEventListener('submit',async event=>{event.preventDefault();if(busy||!form.reportValidity())return;busy=true;add.disabled=true;error.textContent='';try{await changed(`/orders/${row.order_id}/items`,'POST',values(fields),'Item added.');}catch(err){error.textContent=err.message;}finally{busy=false;add.disabled=false;}});content.append(form,error);
-      }
-      const actions=el('div',{className:'bill-actions'});
-      if(row.status==='OPEN')actions.append(button('Bill order',()=>confirmDialog('Bill this order?','Billing freezes item edits. Confirm only when the order is complete.',()=>changed(`/orders/${row.order_id}/bill`,'POST',{},'Order billed. Ready for payment.')),'dark'));
-      if(['OPEN','BILLED'].includes(row.status)&&cents(row.paid_amount)===0n)actions.append(button('Cancel order',()=>confirmDialog('Cancel this order?','An unpaid order and its linked reservation will be cancelled.',()=>changed(`/orders/${row.order_id}/cancel`,'POST',{},'Order cancelled.')),'danger'));
-      if(row.status==='BILLED')actions.append(navLink('Record payment','payments',`?order=${row.order_id}`));
-      content.append(actions);detail.replaceChildren(panel('Order detail','Totals come from the database',content));
-    }catch(error){if(token===selection)detail.replaceChildren(errorView(error,loadDetail));}}
-  drawList();await loadDetail();
-  return {actions:[button('Create order',create,'primary','plus')],body:el('div',{className:'split-layout'},panel('Orders','Choose an order to manage',el('div',{},searchBar('Search order or guest',value=>{query=value;drawList();}),list)),detail)};
-}
-async function act(btn,operation){if(btn.disabled)return;btn.disabled=true;try{await operation();}catch(error){toast(error.message,true);}finally{btn.disabled=false;}}
-
-async function paymentsPage() {
-  const [orders,employees,payments]=await Promise.all([all('/orders'),all('/employees'),all('/payments')]);
-  const candidates=orders.filter(o=>o.status==='BILLED');const cashiers=employees.filter(e=>e.is_active&&['CASHIER','MANAGER'].includes(e.role));
-  const requested=new URLSearchParams(location.search).get('order');if(requested&&candidates.some(o=>String(o.order_id)===requested))state.paymentOrder=Number(requested);
-  if(!candidates.some(o=>o.order_id===state.paymentOrder))state.paymentOrder=candidates[0]?.order_id??null;
-  const target=el('div');const employeeNames=lookup(employees,'employee_id');let selection=0;
-  const selector=el('select',{id:'payment-order','aria-label':'Select billed order',onchange:event=>{state.paymentOrder=event.target.value?Number(event.target.value):null;loadBill();}},el('option',{value:''},'Select a billed order'),candidates.map(o=>el('option',{value:o.order_id},`Order #${o.order_id} · ${money(o.balance_due)} due`)));selector.value=state.paymentOrder??'';
-  async function loadBill(){const token=++selection;target.replaceChildren();if(!state.paymentOrder){target.append(empty('No bill selected','Choose a BILLED order. OPEN orders must be billed in the order workspace first.'));return;}
-    target.append(el('div',{className:'loading-state',role:'status'},el('span',{className:'spinner'}),'Loading bill…'));
-    try{const [row,history]=await Promise.all([request(`/orders/${state.paymentOrder}`),all(`/payments?order_id=${state.paymentOrder}`)]);if(token!==selection)return;
-      const specs=[idSpec('employee_id','Recording employee',cashiers,'employee_id',e=>`${customerName(e)} · ${e.role}`),{name:'amount',label:'Amount (TRY)',required:true,inputmode:'decimal'},
-        {name:'method',label:'Payment method',options:[['CASH','Cash'],['CARD','Card'],['BANK_TRANSFER','Bank transfer']]},{name:'payment_reference',label:'Unique receipt reference',required:true,max:80,help:'Keep this reference if a connection error requires a retry.'}];
-      const fields=specs.map(spec=>field(spec,spec.name==='amount'?row.balance_due:spec.name==='payment_reference'?`POS-${crypto.randomUUID()}`:undefined));
-      const submit=el('button',{type:'submit',className:'button primary'},'Record payment');const error=el('div',{className:'form-error',role:'alert'});let busy=false;
-      const form=el('form',{},el('div',{className:'form-grid'},fields.map(f=>f.wrapper)),error,el('div',{className:'form-actions'},submit));
-      form.addEventListener('submit',async event=>{event.preventDefault();if(busy||!form.reportValidity())return;error.textContent='';try{const data=values(fields);const amount=cents(data.amount);if(amount<=0n||amount>cents(row.balance_due))throw new Error('Amount must be positive and cannot exceed the remaining balance.');busy=true;submit.disabled=true;selector.disabled=true;await changed('/payments','POST',{order_id:row.order_id,...data},'Payment recorded.');}catch(err){error.textContent=err.message;}finally{busy=false;submit.disabled=false;selector.disabled=false;}});
-      target.replaceChildren(el('div',{className:'bill-summary'},el('div',{className:'bill-row'},'Order total',money(row.total_amount)),el('div',{className:'bill-row'},'Previously paid',money(row.paid_amount)),el('div',{className:'bill-row total'},'Balance due',el('span',{'data-testid':'payment-balance'},money(row.balance_due)))),notice('Payments are append-only. A fully paid bill closes automatically. Refunds are not supported.'),row.status==='BILLED'?form:notice('This order is no longer billed. Refresh the page to select a current bill.'),el('h3',{style:'margin-top:24px'},'This bill’s receipts'),table(['Reference','Method','Amount'],history.map(p=>[p.payment_reference,p.method,money(p.amount)]),'Selected bill payments'));
-    }catch(error){if(token===selection)target.replaceChildren(errorView(error,loadBill));}}
-  await loadBill();
-  return {actions:[navLink('Order workspace','orders')],body:el('div',{},el('div',{className:'split-layout'},panel('Record a payment','Only billed orders accept payments',el('div',{},el('div',{className:'field'},el('label',{for:'payment-order'},'Billed order'),selector),target)),panel('Payment history','All recorded receipts',table(['Receipt','Order / employee','Method','Amount','Recorded'],payments.map(p=>[p.payment_reference,caption(`#${p.order_id}`,nameFor(employeeNames,p.employee_id,'Employee')),p.method,money(p.amount),timeLabel(p.paid_at)]),'Payment history'))))};
-}
-
-async function reportsPage() {
-  const filters=[field({name:'start',label:'From date',type:'date',required:true},state.reportStart),field({name:'end',label:'Through date',type:'date',required:true},state.reportEnd)];
-  const submit=el('button',{className:'button primary',type:'submit'},'Apply range');
-  const error=el('div',{className:'form-error',role:'alert'});
-  const filterForm=el('form',{className:'report-filters'},filters.map(f=>f.wrapper),submit);
-  filterForm.addEventListener('submit',event=>{event.preventDefault();if(!filterForm.reportValidity())return;const data=values(filters);if(data.end<data.start){error.textContent='Through date must be on or after the start date.';return;}if(data.end==='9999-12-31'){error.textContent='The maximum supported through date is 9999-12-30.';return;}state.reportStart=data.start;state.reportEnd=data.end;render();});
-  const query=`start=${state.reportStart}T00:00:00&end=${addDays(state.reportEnd,1)}T00:00:00`;
-  const [sales,revenue,top]=await Promise.all([all(`/reports/daily-sales?${query}`),request(`/reports/revenue?${query}`),all(`/reports/top-items?${query}`)]);
-  const portions=top.reduce((sum,r)=>sum+Number(r.quantity_sold),0);
-  return {actions:[button('Refresh',render,'','refresh')],body:el('div',{},filterForm,error,
-    el('div',{className:'stats'},statCard('Closed revenue',money(revenue.total_revenue),'Recognized on bill closing date','wallet'),statCard('Closed orders',revenue.order_count,'Open and cancelled orders excluded','receipt'),statCard('Sales days',sales.length,'Days with at least one closed bill','calendar'),statCard('Portions served',portions,'From items on closed orders','menu')),
-    el('div',{className:'dashboard-grid'},panel('Revenue by day',`${state.reportStart} through ${state.reportEnd}`,revenueChart(sales)),panel('Top-selling dishes','Actual quantity and historical price',table(['Product','Portions','Revenue'],top.map(r=>[r.item_name,r.quantity_sold,money(r.item_revenue)]),'Top-selling items')),panel('Daily order statistics','Closing date determines the reporting period',table(['Date','Closed orders','Revenue'],sales.map(r=>[r.sales_date,r.order_count,money(r.sales_amount)]),'Daily report'))))};
-}
-
-function errorView(error,retry=render){return el('div',{className:'error-state',role:'alert'},icon('refresh'),el('h3',{},'We couldn’t load this view'),el('p',{},error.message),button('Try again',retry,'primary'));}
-async function render() {
-  const generation=++state.generation;state.page=getPage();const page=state.page;
-  const [title,eyebrow,description]=pages[page]||pages.dashboard;
-  document.title=`${title} · Restaurant OS`;document.getElementById('page-title').textContent=title;document.getElementById('page-eyebrow').textContent=eyebrow;document.getElementById('page-description').textContent=description;document.getElementById('breadcrumb-page').textContent=page==='dashboard'?'Overview':title;
-  document.querySelectorAll('#navigation a').forEach(a=>{const active=a.dataset.page===page;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
-  document.getElementById('page-actions').replaceChildren();const body=document.getElementById('page-body');body.setAttribute('aria-busy','true');body.replaceChildren(el('div',{className:'stats'},Array.from({length:4},()=>el('div',{className:'skeleton','aria-hidden':'true'}))),el('div',{className:'loading-state',role:'status'},el('span',{className:'spinner'}),'Loading restaurant data…'));
-  try{const loaders={dashboard:overview,customers:()=>entities('customers'),employees:()=>entities('employees'),menu:()=>entities('menu'),tables:floor,reservations:bookings,orders:ordersPage,payments:paymentsPage,reports:reportsPage};const view=await (loaders[page]||overview)();if(generation!==state.generation)return;body.replaceChildren(view.body);document.getElementById('page-actions').replaceChildren(...view.actions);}
-  catch(error){if(generation===state.generation)body.replaceChildren(errorView(error));}
-  finally{if(generation===state.generation)body.setAttribute('aria-busy','false');}
-}
-const mobileMedia=window.matchMedia('(max-width: 700px)');
-function syncNavigation(){const open=document.getElementById('sidebar').classList.contains('is-open');document.getElementById('sidebar').inert=mobileMedia.matches&&!open;document.querySelector('.main-shell').inert=mobileMedia.matches&&open;}
-function mobileClose(){const wasOpen=document.getElementById('sidebar').classList.contains('is-open');document.getElementById('sidebar').classList.remove('is-open');document.getElementById('mobile-shade').hidden=true;document.getElementById('mobile-toggle').setAttribute('aria-expanded','false');syncNavigation();if(wasOpen)document.getElementById('mobile-toggle').focus();}
-document.getElementById('mobile-toggle').addEventListener('click',()=>{const open=document.getElementById('sidebar').classList.toggle('is-open');document.getElementById('mobile-shade').hidden=!open;document.getElementById('mobile-toggle').setAttribute('aria-expanded',String(open));syncNavigation();if(open)document.querySelector('#navigation a.active')?.focus();});
-document.getElementById('nav-close').addEventListener('click',mobileClose);
-mobileMedia.addEventListener('change',mobileClose);syncNavigation();
-document.getElementById('mobile-shade').addEventListener('click',mobileClose);
-document.addEventListener('keydown',event=>{if(event.key==='Escape'){mobileClose();}});
-document.getElementById('dialog-close').addEventListener('click',closeDialog);
-document.getElementById('editor-dialog').addEventListener('cancel',event=>{if(dialogIsBusy())event.preventDefault();});
-document.querySelectorAll('[data-icon]').forEach(span=>span.append(icon(span.dataset.icon)));
-document.addEventListener('click',event=>{const link=event.target.closest('a');if(!link||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return;const url=new URL(link.href);if(url.origin!==location.origin||!pages[url.pathname.slice(1)])return;event.preventDefault();if(dialogIsBusy())return;closeDialog();history.pushState({},'',url.pathname+url.search);state.order=null;state.paymentOrder=null;mobileClose();render();document.getElementById('content').focus();});
-window.addEventListener('popstate',()=>{mobileClose();render();});
-async function checkConnection(){const node=document.getElementById('connection-status');try{await request('/health');node.classList.remove('offline');node.replaceChildren(el('span',{className:'service-dot'}),'Connected');}catch{node.classList.add('offline');node.replaceChildren(el('span',{className:'service-dot'}),'Disconnected');}}
-checkConnection();setInterval(checkConnection,60000);render();

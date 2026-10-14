@@ -4,19 +4,35 @@ import json
 import sys
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.request import urlopen
+from urllib.request import Request, build_opener, HTTPCookieProcessor
+from http.cookiejar import CookieJar
+import argparse
+import getpass
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 from app import create_app
 from app.db import connect, one
 
+parser = argparse.ArgumentParser(description="Read-only ADMIN HTTP smoke; password prompted privately")
+parser.add_argument('--username', required=True)
+args = parser.parse_args()
+password = getpass.getpass('Local ADMIN password: ')
+opener = build_opener(HTTPCookieProcessor(CookieJar()))
+with opener.open('http://127.0.0.1:5000/api/auth/csrf') as response:
+    csrf = json.loads(response.read())['data']['csrf_token']
+login = Request('http://127.0.0.1:5000/api/auth/login', method='POST',
+    data=json.dumps({'username':args.username,'password':password,'role':'ADMIN'}).encode(),
+    headers={'Content-Type':'application/json','X-CSRF-Token':csrf})
+with opener.open(login) as response:
+    assert response.status == 200
+password = None
 checks = []
 for path, status in [("/health", 200), ("/customers", 200), ("/tables", 200),
                      ("/reports/daily-sales", 200), ("/reports/revenue", 200),
                      ("/reports/top-items", 200), ("/missing", 404), ("/customers?limit=-1", 422)]:
     try:
-        response = urlopen("http://127.0.0.1:5000/api" + path, timeout=10)
+        response = opener.open("http://127.0.0.1:5000/api" + path, timeout=10)
     except HTTPError as error:
         response = error
     data = json.loads(response.read())
@@ -53,4 +69,4 @@ target.mkdir(exist_ok=True)
 (target / "http_smoke.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 print(json.dumps(report, indent=2))
 sys.exit(0 if all(c["passed"] for c in checks) and hashes == expected and metadata ==
-         {"tables": 9, "views": 3, "triggers": 7, "foreign_keys": 11, "total_mismatches": 0} else 1)
+         {"tables": 11, "views": 3, "triggers": 7, "foreign_keys": 14, "total_mismatches": 0} else 1)

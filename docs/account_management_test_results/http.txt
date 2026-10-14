@@ -1,0 +1,8 @@
+test_http_account_lifecycle (__main__.AccountHTTPTests.test_http_account_lifecycle) ... ok
+test_unique_username_rolls_back_employee_creation (__main__.AccountHTTPTests.test_unique_username_rolls_back_employee_creation) ... ok
+test_existing_employee_binding_and_edit_atomicity (__main__.AccountHTTPTests.test_existing_employee_binding_and_edit_atomicity) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 6.192s
+
+OK

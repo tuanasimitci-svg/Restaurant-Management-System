@@ -36,15 +36,15 @@ export function icon(name) {
   return svg('svg', {class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true'}, (paths[name] || paths.grid).map(d => svg('path', {d})));
 }
 export function cents(value) {
-  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(value));
-  if (!match) throw new Error('Enter a positive amount with at most two decimal places.');
+  const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(String(value));
+  if (!match) throw new Error('En fazla iki ondalık basamaklı, pozitif bir tutar girin.');
   return BigInt(match[1]) * 100n + BigInt((match[2] || '').padEnd(2, '0'));
 }
 export function money(value) {
   const raw = String(value ?? '0');
   const negative = raw.startsWith('-');
   const amount = cents(negative ? raw.slice(1) : raw);
-  return `${negative ? '−' : ''}₺ ${(amount / 100n).toLocaleString('en-GB')}.${String(amount % 100n).padStart(2, '0')}`;
+  return `${negative ? '−' : ''}₺ ${(amount / 100n).toLocaleString('tr-TR')},${String(amount % 100n).padStart(2, '0')}`;
 }
 export function today() {
   const parts = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(new Date());
@@ -63,26 +63,30 @@ export function timeLabel(value) {
 export function status(value) {
   const text = String(value);
   const allowed = ['OPEN','BILLED','CLOSED','CANCELLED','CONFIRMED','SEATED','COMPLETED','NO_SHOW','AVAILABLE','OCCUPIED','RESERVED','INACTIVE','UNAVAILABLE'];
-  return el('span', {className: `badge ${allowed.includes(text) ? text.toLowerCase() : ''}`}, text.replaceAll('_', ' '));
+  const labels={OPEN:'Açık',BILLED:'Ödeme Bekliyor',CLOSED:'Tamamlandı',CANCELLED:'İptal',CONFIRMED:'Onaylı',SEATED:'Oturan',COMPLETED:'Tamamlandı',NO_SHOW:'Gelmedi',AVAILABLE:'Boş',OCCUPIED:'Dolu',RESERVED:'Rezerve'};
+  return el('span', {className: `badge ${allowed.includes(text) ? text.toLowerCase() : ''}`}, labels[text]||text);
 }
 export async function request(path, {method = 'GET', body} = {}) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15000);
   try {
-    const response = await fetch(`/api${path}`, {method, headers: {'Accept': 'application/json', ...(body !== undefined ? {'Content-Type':'application/json'} : {})},
+    const csrf = globalThis.document?.querySelector?.('meta[name="csrf-token"]')?.content;
+    const response = await fetch(`/api${path}`, {method, headers: {'Accept': 'application/json', ...(csrf && method !== 'GET' ? {'X-CSRF-Token':csrf} : {}), ...(body !== undefined ? {'Content-Type':'application/json'} : {})},
       ...(body !== undefined ? {body: JSON.stringify(body)} : {}), signal: controller.signal, cache: 'no-store', credentials: 'same-origin'});
     if (response.status === 204) return null;
     let payload;
-    try { payload = await response.json(); } catch { throw new Error('The server returned an unexpected response.'); }
+    try { payload = await response.json(); } catch { throw new Error('Sunucudan beklenmeyen yanıt alındı.'); }
     if (!response.ok) {
-      const error = new Error(payload.error?.message || `Request failed (${response.status}).`);
+      if(payload.error?.code==='password_change_required'&&globalThis.location)globalThis.location.assign('/change-password');
+      if(response.status===401&&!path.startsWith('/auth/')&&globalThis.location)globalThis.location.assign('/login');
+      const error = new Error(payload.error?.message || `İstek başarısız (${response.status}).`);
       error.status = response.status;
       throw error;
     }
     return payload.data;
   } catch (error) {
     if (error.name === 'AbortError' || error instanceof TypeError) {
-      throw new Error(method === 'GET' ? 'Cannot reach the server. Check your connection and try again.' : 'Connection interrupted. The operation may have completed; refresh to verify before retrying. Keep the same reference for payment retries.');
+      throw new Error(method === 'GET' ? 'Sunucuya erişilemiyor. Bağlantınızı kontrol edin.' : 'Bağlantı kesildi. İşlem tamamlanmış olabilir; tekrar denemeden önce yenileyip kontrol edin. Ödeme referansını değiştirmeyin.');
     }
     throw error;
   } finally { clearTimeout(timeout); }
@@ -91,27 +95,27 @@ export async function all(path) {
   const result = [];
   for (let offset = 0; offset <= 1000000; offset += 500) {
     const rows = await request(`${path}${path.includes('?') ? '&' : '?'}limit=500&offset=${offset}`);
-    if (!Array.isArray(rows)) throw new Error('Expected a list from the server.');
+    if (!Array.isArray(rows)) throw new Error('Sunucu liste döndürmedi.');
     result.push(...rows);
     if (rows.length < 500) return result;
   }
-  throw new Error('The collection exceeds the supported pagination range.');
+  throw new Error('Kayıt listesi desteklenen sınırı aşıyor.');
 }
 export function button(label, action, variant = '', symbol = null) {
   return el('button', {type: 'button', className: `button ${variant}`, onclick: action}, symbol ? icon(symbol) : null, label);
 }
-export function empty(title, description = 'New records will appear here as you use the workspace.') {
+export function empty(title, description = 'Yeni kayıtlar burada görünecek.') {
   return el('div', {className: 'empty-state'}, icon('receipt'), el('h3', {}, title), el('p', {}, description));
 }
 export function panel(title, description, content, action = null) {
   return el('section', {className:'panel'}, el('div', {className:'panel-header'}, el('div', {}, el('h3', {}, title), description ? el('p', {}, description) : null), action), el('div', {className:'panel-body'}, content));
 }
-export function table(headers, rows, label = 'Restaurant records') {
-  if (!rows.length) return empty('Nothing to show', 'No records match this view.');
+export function table(headers, rows, label = 'Restoran kayıtları') {
+  if (!rows.length) return empty('Kayıt yok', 'Bu görünümde kayıt bulunamadı.');
   return el('div', {className:'table-wrap'}, el('table', {className:'data-table', 'aria-label':label}, el('thead', {}, el('tr', {}, headers.map(h => el('th', {scope:'col'}, h)))), el('tbody', {}, rows.map(row => el('tr', {}, row.map(cell => el('td', {}, cell)))))));
 }
 export function toast(message, isError = false) {
-  const node = el('div', {className:`toast ${isError ? 'error' : ''}`, role:isError ? 'alert' : 'status'}, message, el('button', {'aria-label':'Dismiss notification', onclick:() => node.remove()}, '×'));
+  const node = el('div', {className:`toast ${isError ? 'error' : ''}`, role:isError ? 'alert' : 'status'}, message, el('button', {'aria-label':'Bildirimi kapat', onclick:() => node.remove()}, '×'));
   document.getElementById('toasts').append(node);
   setTimeout(() => node.remove(), isError ? 12000 : 6000);
 }
@@ -126,17 +130,20 @@ export function field(spec, value) {
   else if (spec.type === 'textarea') input = el('textarea', attrs, value ?? '');
   else input = el('input', {...attrs, type:spec.type || 'text', step:spec.step || (spec.type === 'number' ? '1' : undefined), value:spec.type === 'datetime-local' ? String(value ?? '').slice(0,16) : value ?? spec.default ?? ''});
   if (spec.inputmode) input.setAttribute('inputmode', spec.inputmode);
+  if (spec.type === 'password') input.setAttribute('autocomplete', 'new-password');
+  if (spec.minLength) input.setAttribute('minlength', spec.minLength);
   const wrapper = spec.type === 'checkbox' ? el('div', {className:'checkbox-field'}, input, el('label', {for:id}, spec.label)) : el('div', {className:`field ${spec.full ? 'full' : ''}`}, el('label', {for:id}, spec.label), input, spec.help ? el('small', {}, spec.help) : null);
   return {wrapper, input, spec};
 }
 export function values(fields) {
   const result = {};
   for (const {spec, input} of fields) {
-    let value = input.value.trim();
+    let value = spec.type === 'password' ? input.value : input.value.trim();
     if (spec.type === 'checkbox') value = input.checked;
     else if (spec.numeric) value = value === '' && spec.nullable ? null : Number(value);
     else if (spec.type === 'datetime-local') value = value.length === 16 ? `${value}:00` : value;
     else if (spec.nullable && value === '') value = null;
+    if (spec.name === 'amount' || spec.name === 'current_price') value = value.replace(',', '.');
     result[spec.name] = value;
   }
   return result;
@@ -148,8 +155,8 @@ export function formDialog(title, specs, initial, onSave, validate = null, descr
   document.getElementById('dialog-title').textContent = title;
   const fields = specs.map(spec => field(spec, initial?.[spec.name]));
   const error = el('div', {className:'form-error', role:'alert'});
-  const save = el('button', {type:'submit', className:'button primary'}, 'Save changes');
-  const cancel = button('Cancel', closeDialog);
+  const save = el('button', {type:'submit', className:'button primary'}, 'Kaydet');
+  const cancel = button('Vazgeç', closeDialog);
   const form = el('form', {}, description ? el('p', {className:'notice'}, description) : null, el('div', {className:'form-grid'}, fields.map(f => f.wrapper)), error, el('div', {className:'form-actions'}, cancel, save));
   form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -160,22 +167,22 @@ export function formDialog(title, specs, initial, onSave, validate = null, descr
       if (validate) validate(data);
       dialogBusy = true; save.disabled = true; cancel.disabled = true;
       document.getElementById('dialog-close').disabled = true;
-      save.textContent = 'Saving…';
+      save.textContent = 'Kaydediliyor…';
       await onSave(data);
       dialogBusy = false; dialog.close();
     } catch (err) { error.textContent = err.message; }
-    finally { dialogBusy = false; save.disabled = false; cancel.disabled = false; document.getElementById('dialog-close').disabled = false; save.textContent = 'Save changes'; }
+    finally { dialogBusy = false; save.disabled = false; cancel.disabled = false; document.getElementById('dialog-close').disabled = false; save.textContent = 'Kaydet'; }
   });
   document.getElementById('dialog-body').replaceChildren(form);
   if (!dialog.open) dialog.showModal();
 }
 export function confirmDialog(title, description, onConfirm) {
   formDialog(title, [], {}, onConfirm, null, description);
-  document.querySelector('#dialog-body button[type="submit"]').textContent = 'Confirm';
+  document.querySelector('#dialog-body button[type="submit"]').textContent = 'Onayla';
 }
 export function dialogIsBusy() { return dialogBusy; }
-export function revenueChart(rows, title = 'Daily sales') {
-  if (!rows.length) return empty('No closed sales in this period', 'Choose a date range with completed, paid orders.');
+export function revenueChart(rows, title = 'Günlük satış') {
+  if (!rows.length) return empty('Bu dönemde satış yok', 'Tamamlanmış siparişlerin olduğu bir dönem seçin.');
   // Chart coordinates use Number only for visualization; no financial writes/calculations use it.
   const maximum = Math.max(...rows.map(r => Number(r.sales_amount)), 1);
   const width = 600, height = 180, padding = 32, inner = width - padding * 2;
@@ -185,8 +192,8 @@ export function revenueChart(rows, title = 'Daily sales') {
   rows.forEach((row, index) => {
     const barHeight = Number(row.sales_amount) / maximum * 115;
     const x = padding + index * step + step * .2;
-    chart.append(svg('rect', {class:'chart-bar', x,y:140-barHeight,width:Math.max(step*.6,1),height:barHeight,rx:4}, svg('title', {}, `${row.sales_date}: ${money(row.sales_amount)}, ${row.order_count} orders`)));
+    chart.append(svg('rect', {class:'chart-bar', x,y:140-barHeight,width:Math.max(step*.6,1),height:barHeight,rx:4}, svg('title', {}, `${row.sales_date}: ${money(row.sales_amount)}, ${row.order_count} sipariş`)));
     if (rows.length <= 10 || index % Math.ceil(rows.length/8) === 0) chart.append(svg('text', {class:'chart-label',x:padding+index*step+step/2,y:163,'text-anchor':'middle'}, row.sales_date.slice(5)));
   });
-  return el('div', {}, chart, el('div', {className:'chart-legend'}, el('i'), 'Closed-bill sales · TRY'), el('details', {}, el('summary', {}, 'View chart data'), table(['Date','Orders','Revenue'],rows.map(r => [r.sales_date,r.order_count,money(r.sales_amount)]),'Daily sales chart data')));
+  return el('div', {}, chart, el('details', {}, el('summary', {}, 'Tabloyu göster'), table(['Tarih','Sipariş','Ciro'],rows.map(r => [r.sales_date,r.order_count,money(r.sales_amount)]),'Günlük satış verileri')));
 }

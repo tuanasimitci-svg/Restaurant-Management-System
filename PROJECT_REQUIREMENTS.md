@@ -188,3 +188,23 @@ User approved frontend development. Nine pages now use the existing 36 API opera
 Customer/menu/employee CRUD, reservation forms/cancel, table capacity/availability, order/line/billing/cancellation, payment forms/history and date-filtered reports have API-connected call sites. Statistics and charts use actual retrieved data. Search/status/category filters apply to complete paginated API collections. No unsupported account/table-creation/refund functions are presented as working buttons. Existing database architecture and API contracts were preserved.
 
 G17 evidence: 23 backend regression tests, 5 HTTP delivery/contract checks, 9 offline JS units, 4 real HTTP API workflows and 8 read-only HTTP smoke checks passed. These are separate scopes, not a claim of browser end-to-end success. Browser access was denied; responsive rendering, keyboard/DOM interactions and screenshots have not run. See VALIDATION.md and FRONTEND_GUIDE.md for the remaining acceptance gate. No Phase 5 work started.
+
+## Role-based extension checkpoint (2026-10-12)
+
+Implemented: additive User_Accounts/Payment_Actors migration, hashed passwords,
+session/CSRF enforcement, ADMIN/STAFF server authorization, Turkish role navigation,
+identity-bound order/payment actors and private CLI provisioning. Original schema
+and seed files are preserved; live MariaDB now has 11 tables and 14 foreign keys.
+Migration status/preflight/verification and existing/fresh team installation are
+documented in DATABASE_SETUP.md. MySQL 8 live tests and browser acceptance remain
+pending; no commit, push, PR or technical report phase is authorized yet.
+
+## Employee identity management (2026-10-14)
+
+Implemented ADMIN-only employee/account create/edit/deactivate and temporary reset,
+first-login mandatory password change, voluntary change, inactive identity denial
+and session-version revocation. STAFF payment employee derives from authentication.
+Existing employee histories and original 59 rows are preserved. Migration 002 was
+approved/applied with a private backup. Real initial ADMIN provisioning requires
+the owner's private terminal inputs; no default account was created. MySQL live
+and browser acceptance remain pending. No commit/push performed.

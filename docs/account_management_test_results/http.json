@@ -1,0 +1,9 @@
+{
+  "tests": 3,
+  "failures": 0,
+  "errors": 0,
+  "before_sha256": "631e245f27bdefc854efb7f59ac77773366e6f30c40d35cf69b73bd7618def7f",
+  "after_sha256": "631e245f27bdefc854efb7f59ac77773366e6f30c40d35cf69b73bd7618def7f",
+  "original_dataset_preserved": true,
+  "browser_forms_tested": false
+}

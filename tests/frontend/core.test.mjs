@@ -4,14 +4,23 @@ import {test} from 'node:test';
 import {cents,money,addDays,timeLabel,request,all,values} from '../../backend/app/static/js/core.js';
 
 test('exact money formatting preserves maximum DECIMAL precision',()=>{
-  assert.equal(money('9999999999999999.99'),'₺ 9,999,999,999,999,999.99');
-  assert.equal(money('-490.00'),'−₺ 490.00');
-  assert.equal(money('0'),'₺ 0.00');
+  assert.equal(money('9999999999999999.99'),'₺ 9.999.999.999.999.999,99');
+  assert.equal(money('-490.00'),'−₺ 490,00');
+  assert.equal(money('0'),'₺ 0,00');
 });
 test('payment comparison uses exact cents',()=>{
   assert.equal(cents('12.5'),1250n);
   assert.ok(cents('490.01')>cents('490.00'));
   assert.equal(cents('0.01'),1n);
+  assert.equal(cents('12,50'),1250n);
+});
+
+test('mutation requests carry the rendered CSRF token',async()=>{
+  const originalFetch=globalThis.fetch,originalDocument=globalThis.document;
+  try{globalThis.document={querySelector:()=>({content:'test-csrf-token'})};
+    globalThis.fetch=async(url,options)=>{assert.equal(options.headers['X-CSRF-Token'],'test-csrf-token');return {status:204};};
+    assert.equal(await request('/auth/logout',{method:'POST',body:{}}),null);
+  }finally{globalThis.fetch=originalFetch;globalThis.document=originalDocument;}
 });
 test('invalid monetary input is rejected',()=>{
   for(const value of ['NaN','Infinity','12.001','-1','1e3',''])assert.throws(()=>cents(value));
@@ -49,8 +58,8 @@ test('API business rejection retains server message',async()=>{
 test('connection failure does not silently retry mutations',async()=>{
   const original=globalThis.fetch;let calls=0;
   try{globalThis.fetch=async()=>{calls++;throw new TypeError('Network failed');};
-    await assert.rejects(request('/payments',{method:'POST',body:{}}),/may have completed/);assert.equal(calls,1);
-    await assert.rejects(request('/customers'),/Cannot reach the server/);
+    await assert.rejects(request('/payments',{method:'POST',body:{}}),/tamamlanmış olabilir/);assert.equal(calls,1);
+    await assert.rejects(request('/customers'),/Sunucuya erişilemiyor/);
   }finally{globalThis.fetch=original;}
 });
 test('list loading reads every API page instead of treating one page as all data',async()=>{
@@ -58,4 +67,9 @@ test('list loading reads every API page instead of treating one page as all data
   try{globalThis.fetch=async url=>{calls++;assert.equal(url,`/api/customers?limit=500&offset=${(calls-1)*500}`);return {status:200,ok:true,json:async()=>({data:calls===1?Array.from({length:500},(_,i)=>({id:i})): [{id:500}]})};};
     const rows=await all('/customers');assert.equal(rows.length,501);assert.equal(calls,2);
   }finally{globalThis.fetch=original;}
+});
+
+
+test('password form conversion preserves leading and trailing spaces',()=>{
+  assert.deepEqual(values([{spec:{name:'temporary_password',type:'password'},input:{value:'  secret with spaces  '}}]),{temporary_password:'  secret with spaces  '});
 });

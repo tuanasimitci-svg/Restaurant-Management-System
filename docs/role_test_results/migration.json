@@ -1,0 +1,42 @@
+{
+  "date": "2026-10-12",
+  "engine": "10.4.32-MariaDB",
+  "before": {
+    "row_counts": {
+      "Customers": 6,
+      "Restaurant_Tables": 5,
+      "Employees": 6,
+      "Menu_Items": 11,
+      "Reservations": 6,
+      "Orders": 6,
+      "Order_Items": 12,
+      "Payments": 5,
+      "Reservation_Orders": 2
+    },
+    "sha256": "38019f64859c5a0339fdff7af15cacab6e6c1d8c67107399786ab6b9b2d9cadd"
+  },
+  "after": {
+    "row_counts": {
+      "Customers": 6,
+      "Restaurant_Tables": 5,
+      "Employees": 6,
+      "Menu_Items": 11,
+      "Reservations": 6,
+      "Orders": 6,
+      "Order_Items": 12,
+      "Payments": 5,
+      "Reservation_Orders": 2
+    },
+    "sha256": "38019f64859c5a0339fdff7af15cacab6e6c1d8c67107399786ab6b9b2d9cadd"
+  },
+  "existing_rows_preserved": true,
+  "metadata": {
+    "tables": 11,
+    "fks": 14,
+    "views": 3,
+    "triggers": 7
+  },
+  "migration_sha256": "a33e2bba33e0fabeb6794a16b8f9ce97ebd76140f5f4da0387f68f65d107fe16",
+  "backup": "Ignored project-only private backup; no credentials displayed",
+  "mysql8_live_tested": false
+}

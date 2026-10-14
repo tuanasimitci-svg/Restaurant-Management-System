@@ -1,4 +1,4 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, g
 
 from . import services as s
 from .db import all_rows, one, transaction
@@ -27,6 +27,8 @@ PAYMENT = {"order_id": integer, "employee_id": integer, "amount": money,
 @transaction
 def health(c):
     row = one(c, "SELECT DATABASE() AS database_name, VERSION() AS server_version")
+    if g.principal["account_role"] == "STAFF":
+        return jsonify(data={"status": "ok"})
     return jsonify(data={"status": "ok", **row})
 
 
@@ -51,6 +53,10 @@ def register_entity(entity, fields, required, defaults):
     @transaction
     def change(c, identifier):
         data = body(fields, partial=True)
+        if entity == 'employees':
+            account = one(c, 'SELECT user_id FROM User_Accounts WHERE employee_id=%s FOR UPDATE', (identifier,))
+            if account and ('is_active' in data or 'role' in data):
+                c.execute('UPDATE User_Accounts SET session_version=session_version+1 WHERE user_id=%s', (account['user_id'],))
         s.entity_get(c, entity, identifier, True)
         s.update(c, table, key, identifier, data)
         return jsonify(data=s.entity_get(c, entity, identifier))
@@ -162,6 +168,8 @@ def order_create(c):
     fields = {"customer_id": nullable_id, "table_id": nullable_id, "employee_id": integer,
               "order_type": choice("DINE_IN", "TAKEAWAY"), "reservation_id": nullable_id, "items": item_list}
     data = body(fields, ("employee_id", "order_type"), {"customer_id": None, "table_id": None, "items": []})
+    from .auth import attributed_employee
+    attributed_employee(data["employee_id"])
     return jsonify(data=s.create_order(c, data)), 201
 
 
@@ -208,7 +216,22 @@ def order_cancel(c, identifier):
 @api.post("/payments")
 @transaction
 def payment_create(c):
-    row, created = s.record_payment(c, body(PAYMENT, tuple(PAYMENT)))
+    from .auth import attributed_employee
+    staff = g.principal['account_role'] == 'STAFF'
+    data = body(PAYMENT, tuple(k for k in PAYMENT if k != 'employee_id') if staff else tuple(PAYMENT))
+    if staff:
+        if 'employee_id' in data:
+            attributed_employee(data['employee_id'])
+        data['employee_id'] = g.principal['employee_id']
+    if g.principal["account_role"] == "STAFF" and data["method"] not in ("CASH", "CARD"):
+        raise APIError("Nakit veya kart ödeme seçin.", 403, "forbidden")
+    row, created = s.record_payment(c, data)
+    if created:
+        c.execute("INSERT INTO Payment_Actors (payment_id,user_id) VALUES (%s,%s)", (row["payment_id"], g.principal["user_id"]))
+    elif g.principal["account_role"] == "STAFF":
+        actor = one(c, "SELECT user_id FROM Payment_Actors WHERE payment_id=%s", (row["payment_id"],))
+        if not actor or actor["user_id"] != g.principal["user_id"]:
+            raise APIError("Bu ödeme referansı başka bir hesaba ait.", 409, "business_conflict")
     return jsonify(data=row, idempotent_replay=not created), 201 if created else 200
 
 
@@ -217,6 +240,8 @@ def payment_create(c):
 def payments(c):
     limit, offset = page()
     identifier = request.args.get("order_id")
+    if g.principal["account_role"] == "STAFF" and identifier is None:
+        raise APIError("Ödeme geçmişi için sipariş seçin.", 403, "forbidden")
     if identifier is not None:
         try:
             identifier = integer(int(identifier))
@@ -224,6 +249,29 @@ def payments(c):
             raise APIError("Invalid order_id") from error
         return jsonify(data=all_rows(c, "SELECT * FROM Payments WHERE order_id=%s ORDER BY payment_id LIMIT %s OFFSET %s", (identifier, limit, offset)))
     return jsonify(data=all_rows(c, "SELECT * FROM Payments ORDER BY payment_id DESC LIMIT %s OFFSET %s", (limit, offset)))
+
+
+@api.get("/employee-options")
+@transaction
+def employee_options(c):
+    sql = "SELECT employee_id,first_name,last_name,role FROM Employees WHERE is_active=1 AND role IN ('MANAGER','WAITER','CASHIER')"
+    params = ()
+    if g.principal["account_role"] == "STAFF":
+        sql += " AND employee_id=%s"
+        params = (g.principal["employee_id"],)
+    return jsonify(data=all_rows(c, sql + " ORDER BY employee_id", params))
+
+
+@api.get("/payments/<int:identifier>/attribution")
+@transaction
+def payment_attribution(c, identifier):
+    row = s.require(one(c, """SELECT p.payment_id,p.employee_id,e.first_name,e.last_name,a.user_id,u.username
+      FROM Payments p JOIN Employees e ON e.employee_id=p.employee_id
+      LEFT JOIN Payment_Actors a ON a.payment_id=p.payment_id
+      LEFT JOIN User_Accounts u ON u.user_id=a.user_id WHERE p.payment_id=%s""", (identifier,)), "Payment")
+    if g.principal["account_role"] == "STAFF":
+        row.pop("user_id"); row.pop("username")
+    return jsonify(data=row)
 
 
 def report_range():
@@ -264,3 +312,7 @@ def top_items(c):
         JOIN Orders o ON o.order_id=i.order_id JOIN Menu_Items m ON m.menu_item_id=i.menu_item_id
         WHERE o.status='CLOSED' AND o.closed_at >= %s AND o.closed_at < %s
         GROUP BY m.menu_item_id,m.item_name ORDER BY quantity_sold DESC,m.menu_item_id LIMIT %s OFFSET %s""", (start, end, limit, offset)))
+
+
+from .account_management import register_account_routes
+register_account_routes(api)

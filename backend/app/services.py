@@ -123,7 +123,7 @@ def create_order(c, data):
             conflict("Table already has a seated reservation")
     elif table_id is not None or reservation_id is not None:
         raise APIError("TAKEAWAY cannot have a table or reservation")
-    employee(c, data["employee_id"], ("MANAGER", "WAITER"))
+    employee(c, data["employee_id"], ("MANAGER", "WAITER", "CASHIER"))
     if data.get("customer_id") is not None:
         require(one(c, "SELECT customer_id FROM Customers WHERE customer_id=%s LOCK IN SHARE MODE", (data["customer_id"],)), "Customer")
     if reservation_id is not None:
@@ -217,7 +217,7 @@ def record_payment(c, data):
         conflict("Payment reference was used with a different payload")
     if row["status"] != "BILLED":
         conflict("Payments require a BILLED order")
-    employee(c, data["employee_id"], ("MANAGER", "CASHIER"))
+    employee(c, data["employee_id"], ("MANAGER", "WAITER", "CASHIER"))
     payments = all_rows(c, "SELECT amount FROM Payments WHERE order_id=%s FOR UPDATE", (data["order_id"],))
     paid = sum((p["amount"] for p in payments), Decimal("0.00"))
     if data["amount"] > row["total_amount"] - paid:

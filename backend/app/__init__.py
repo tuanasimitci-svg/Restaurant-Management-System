@@ -32,6 +32,12 @@ def create_app(config=None):
         DB_CONNECT_TIMEOUT=int(os.getenv("DB_CONNECT_TIMEOUT", "5")),
         DB_LOCK_TIMEOUT=int(os.getenv("DB_LOCK_TIMEOUT", "5")),
         MAX_CONTENT_LENGTH=64 * 1024,
+        SECRET_KEY=os.getenv("SECRET_KEY", ""),
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true",
+        SESSION_LIFETIME_SECONDS=1800,
+        LOGIN_IP_LIMIT=30,
     )
     if config:
         app.config.update(config)
@@ -41,9 +47,13 @@ def create_app(config=None):
         raise ValueError("Set DB_USER in backend/.env")
     if app.config["DB_USER"] == "root" and not app.config["ALLOW_ROOT_DB"]:
         raise ValueError("Root requires explicit local ALLOW_ROOT_DB=true")
+    if not isinstance(app.config["SECRET_KEY"], str) or len(app.config["SECRET_KEY"]) < 32:
+        raise ValueError("Set a private random SECRET_KEY (at least 32 characters) in backend/.env")
     from .errors import register_errors
     from .routes import api
     register_errors(app)
+    from .auth import register_security
+    register_security(app)
     app.register_blueprint(api, url_prefix="/api")
     from .ui import ui
     app.register_blueprint(ui)

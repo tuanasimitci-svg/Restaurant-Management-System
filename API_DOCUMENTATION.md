@@ -101,3 +101,24 @@ Examples with seed IDs are documentation only; do not run mutations against seed
 ## Integrity boundary
 
 No endpoint drops/reseeds schemas, changes accounts, rewrites computed totals, deletes orders/reservations/payments, or reopens terminal orders. Referenced entity deletion is rejected by RESTRICT; retire menu/staff with flags. API business rules require cooperating writers to follow the parent-lock protocol. Administrative phpMyAdmin/root SQL can still bypass cross-row rules: schema/accounts were unchanged. READ COMMITTED does not imply universal serializability. See docs/TRANSACTIONS.md and docs/VALIDATION.md for tested schedules and remaining limits.
+
+## Role-based branch extension (2026-10-12)
+
+This section supersedes earlier statements that authentication is unimplemented.
+The original 36 business operations remain; GET /api/employee-options and
+GET /api/payments/<id>/attribution are additional role-filtered reads.
+GET /api/auth/csrf, POST /api/auth/login, GET /api/auth/me and
+POST /api/auth/logout provide session authentication. Login JSON fields are
+username, password, role (ADMIN or STAFF); mutations require X-CSRF-Token.
+Use the freshly returned token after login. Anonymous access: 401; unauthorized
+role or invalid CSRF: 403. Role policy and bootstrap: docs/ROLE_AUTH_GUIDE.md.
+
+## Employee account lifecycle extension (2026-10-14)
+
+Five operations added: GET/POST /api/staff-accounts, PATCH
+/api/staff-accounts/<employee_id>, POST /api/staff-accounts/<employee_id>/password,
+and POST /api/auth/change-password. Exact fields/role rules and response behavior
+are in docs/ACCOUNT_MANAGEMENT.md. All original 36 operations remain. STAFF
+payments may omit employee_id; the server derives it from the login and rejects
+a different supplied employee. Temporary-password identities cannot use business
+APIs until a successful password change followed by new login.

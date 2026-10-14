@@ -1,0 +1,27 @@
+{
+  "date": "2026-10-14",
+  "service_restarted_by_owner": true,
+  "exact_uuid_allowlist_checked": true,
+  "creation_window_checked": true,
+  "original_data_verified_before_delete": true,
+  "deleted_owned_fixtures": {
+    "accounts": 6,
+    "customers": 6
+  },
+  "before_original_sha256": "631e245f27bdefc854efb7f59ac77773366e6f30c40d35cf69b73bd7618def7f",
+  "after_sha256": "631e245f27bdefc854efb7f59ac77773366e6f30c40d35cf69b73bd7618def7f",
+  "original_data_preserved": true,
+  "real_account_public_fields_preserved": true,
+  "real_password_hashes_read": false,
+  "post_regression_original_data_preserved": true,
+  "post_regression_real_identity_fields_preserved": true,
+  "temporary_records_remaining": 0,
+  "post_restart_suites": {
+    "accounts": 11,
+    "backend": 23,
+    "roles": 18,
+    "account_http": 3,
+    "restaurant_http": 4
+  },
+  "all_post_restart_suites_passed": true
+}

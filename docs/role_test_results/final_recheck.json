@@ -1,0 +1,21 @@
+{
+  "suites": [
+    {
+      "suite": "http_delivery_final",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "suite": "role_added_and_expanded",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0
+    }
+  ],
+  "before_sha256": "38019f64859c5a0339fdff7af15cacab6e6c1d8c67107399786ab6b9b2d9cadd",
+  "after_sha256": "38019f64859c5a0339fdff7af15cacab6e6c1d8c67107399786ab6b9b2d9cadd",
+  "dataset_preserved": true,
+  "mysql8_live_tested": false,
+  "browser_tested": false
+}
