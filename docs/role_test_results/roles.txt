@@ -1,0 +1,23 @@
+test_anonymous_api_matrix_and_page_redirects (__main__.RoleTests.test_anonymous_api_matrix_and_page_redirects) ... ok
+test_policy_covers_all_operation_endpoints (__main__.RoleTests.test_policy_covers_all_operation_endpoints) ... ok
+test_staff_admin_denials_and_turkish_navigation (__main__.RoleTests.test_staff_admin_denials_and_turkish_navigation) ... ok
+test_csrf_login_logout_and_mutation (__main__.RoleTests.test_csrf_login_logout_and_mutation) ... ok
+test_wrong_role_and_password_hash (__main__.RoleTests.test_wrong_role_and_password_hash) ... ok
+test_failed_login_lockout_persisted (__main__.RoleTests.test_failed_login_lockout_persisted) ... ok
+test_logout_revokes_copied_session (__main__.RoleTests.test_logout_revokes_copied_session) ... ok
+test_session_expiry_and_cookie_tamper (__main__.RoleTests.test_session_expiry_and_cookie_tamper) ... ok
+test_inactive_employee_revokes_staff (__main__.RoleTests.test_inactive_employee_revokes_staff) ... ok
+test_staff_orders_booking_cash_card_and_actor (__main__.RoleTests.test_staff_orders_booking_cash_card_and_actor) ... ok
+test_staff_cannot_forge_employee_or_transfer (__main__.RoleTests.test_staff_cannot_forge_employee_or_transfer) ... ok
+test_staff_unpaid_cancel_and_paid_cancel_rejected (__main__.RoleTests.test_staff_unpaid_cancel_and_paid_cancel_rejected) ... ok
+test_admin_actor_and_legacy_history (__main__.RoleTests.test_admin_actor_and_legacy_history) ... ok
+test_cashier_staff_can_open_order_and_receive_payment (__main__.RoleTests.test_cashier_staff_can_open_order_and_receive_payment) ... ok
+test_account_constraints_on_real_database (__main__.RoleTests.test_account_constraints_on_real_database) ... ok
+test_failed_actor_insert_rolls_back_payment_and_closure (__main__.RoleTests.test_failed_actor_insert_rolls_back_payment_and_closure) ... ok
+test_staff_receipt_replay_cannot_replace_admin_actor (__main__.RoleTests.test_staff_receipt_replay_cannot_replace_admin_actor) ... ok
+test_all_role_page_shells_and_escaped_identity (__main__.RoleTests.test_all_role_page_shells_and_escaped_identity) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 36.244s
+
+OK

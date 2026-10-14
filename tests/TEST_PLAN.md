@@ -66,3 +66,12 @@ The real MariaDB suite tests/integration/test_backend.py executed 23 passing tes
 API tests now cover T02–T09 totals/snapshots/payments/rollback; customer/employee/menu CRUD and structural rejection responses; T21 empty billing; T22 back-to-back windows; T23 interval/capacity/activity; T24 matching fulfillment/mismatch; T25 concurrent overlap; T27 competing payments; T28 concurrent lines/billing; T29 receipt replay/payload mismatch; T30 paid cancellation/terminal edit; T31 commitment administration; and T33 literal SQL-like input. T26 duplicate live occupancy is rejected in a sequential test, but a two-session live-order-creation race was not run. T32 full rollback is tested, but a forced deadlock/retry-exhaustion schedule was not run. Restricted account/authentication testing remains pending. Direct admin SQL protections have not changed.
 
 Read-only tests/integration/http_smoke.py executed eight checks against the running loopback server. Tests use standard-library unittest and real PyMySQL connections, not SQLite or mocked SQL. Concurrency tests use independent request connections and an externally held parent lock; scenarios and response statuses are recorded.
+
+## Account management regression suite
+
+Run tests/integration/test_account_management.py with the explicit
+--allow-fixture-commit-and-cleanup opt-in only after migration 002 and fixture
+approval. Covers ADMIN private bootstrap/reset, separate waiter/cashier accounts,
+username uniqueness/atomic rollback, first-login change, reset/deactivation session
+revocation, role denial and authenticated payment attribution. Only UUID-owned
+new fixtures are cleaned. Browser UI and live MySQL acceptance are separate.

@@ -1,0 +1,23 @@
+-- Read-only rerun gate. Presence is not proof of matching definitions.
+USE restaurant_management_db;
+SELECT DATABASE() AS target_database, VERSION() AS server_version;
+SELECT CASE
+ WHEN COUNT(*) = 0 THEN 'NOT_APPLIED: run preflight before first execution'
+ WHEN COUNT(*) = 2 AND SUM(TABLE_TYPE = 'BASE TABLE' AND ENGINE = 'InnoDB') = 2
+ THEN 'OBJECTS_PRESENT: skip migration and inspect 001_verify.sql definitions'
+ ELSE 'PARTIAL_OR_MISMATCH: stop and review, do not reset or rerun'
+ END AS migration_001_status
+FROM information_schema.TABLES
+WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('User_Accounts','Payment_Actors');
+SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, EXTRA
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('User_Accounts','Payment_Actors')
+ORDER BY TABLE_NAME, ORDINAL_POSITION;
+SELECT TABLE_NAME, CONSTRAINT_NAME, CONSTRAINT_TYPE
+FROM information_schema.TABLE_CONSTRAINTS
+WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME IN ('User_Accounts','Payment_Actors')
+ORDER BY TABLE_NAME, CONSTRAINT_NAME;
+SELECT TABLE_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME
+FROM information_schema.KEY_COLUMN_USAGE
+WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME IN ('User_Accounts','Payment_Actors')
+AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY TABLE_NAME, COLUMN_NAME;

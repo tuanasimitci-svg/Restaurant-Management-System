@@ -46,6 +46,8 @@ def transaction(function):
             try:
                 connection.begin()
                 with connection.cursor() as cursor:
+                    from .auth import authorize
+                    authorize(cursor)
                     result = function(cursor, *args, **kwargs)
                 connection.commit()
                 return result

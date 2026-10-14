@@ -255,3 +255,189 @@ Local Git state: unborn `master`, no commits, zero tracked/staged files and no c
 New team documents: `DATABASE_SETUP.md`, `CONTRIBUTING.md`, `GITHUB_UPLOAD_CHECKLIST.md` and `MANUAL_FRONTEND_TESTS.md`. Windows MariaDB setup is based on actual recorded execution; Mac installation instructions are not runtime certification. The original MySQL schema targets `restaurant_management`, while the application/seed require `restaurant_management_db`. The health query uses the removed MySQL 8 `tx_isolation` alias. These blockers are documented without changing the working MariaDB implementation or original schemas. MySQL 8 import, account authentication, constraints/triggers and backend tests must be verified before declaring Mac support.
 
 Outstanding: manual browser acceptance and screenshots, approved initial GitHub integration/upload after obtaining its URL, and separately reviewed MySQL compatibility work. No technical report or presentation was started.
+
+## Role-based redesign planning — 2026-10-10
+
+Planning branch: `feature/role-based-dashboard`, based on `14a242e`. Before branching, a remote fetch showed main aligned with origin/main and the working tree was clean. This section records a later planning stage; prior Git preparation/upload status above is historical.
+
+Created analysis, a complete 36-operation access matrix, additive migration/data-preservation plan and Turkish UI plan in `ROLE_BASED_REDESIGN_PLAN.md`, `ROLE_ACCESS_MATRIX.md`, `ROLE_MIGRATION_PLAN.md` and `ROLE_UI_PLAN.md`. The proposed two new tables and authentication/CSRF rules are **not implemented or applied**.
+
+Executed one offline planning consistency check: constructing the existing Flask app without issuing any database request produced exactly the same 36 method/path operations as the stored endpoint inventory; the draft access matrix contains entries 1–36. Git inspection confirmed no backend, database or test-source changes. No package installation, database connection/mutation, fixture creation, migration execution or browser test occurred. No login/RBAC security tests can be reported as passed because that implementation does not yet exist.
+
+The existing Payments.employee_id FK already represents the receiving employee. The plan reuses it, adds account linkage and separate authenticated actor attribution, and preserves legacy payments without fabricated login actors. Current waiter/cashier service eligibility differs from the proposed common STAFF workflow and is explicitly identified for approval/testing. Original schema/seed/trigger definitions and existing records are unchanged by this documentation stage.
+
+Implementation, live migration execution, new account provisioning and fixture tests remain behind the owner's approval gate. No feature commit/push or technical report/presentation work was performed.
+
+## PR #1 pre-merge validation — 2026-10-12
+
+PR head `72dc3d997c1427c06b5582c602309f6064f6415a` was tested in an ignored isolated source snapshot, without replacing the feature/role-based-dashboard worktree. MariaDB 10.4.32 was running and reachable; PR health returned HTTP 200. Separate READ COMMITTED regression passed on two live application connections. It uses engine-specific session variables selected independently of the health response. Three selection unit tests passed; a MySQL selector unit test is not MySQL live validation.
+
+Actual executed suites: 23 backend integration tests, 4 HTTP workflows, 5 frontend HTTP checks, 8 HTTP smoke checks, 9 JavaScript units and static schema validation all passed. Only previously approved new UUID fixtures were written/cleaned. The run-start and post-run dataset hashes matched exactly. **The existing dataset contained 59 rows at run start, including 11 menu items**, unlike the historical 58-row checkpoint. The additional pre-existing menu item was retained; no historical-match claim is made. Original schema hashes, nine tables/eleven FKs/three views/seven triggers and zero total-audit differences were verified by the smoke suite.
+
+Evidence and limitations: [PR #1 validation record](pr1_validation/README.md) and its JSON/text artifacts. The standalone isolation test exists locally at tests/integration/test_transaction_isolation.py; it has not been committed/pushed into PR #1. It should be included before closing the remote test-coverage gap. MySQL 8 live tests and browser rendering were not run. No merge, commit, push, schema reset, other-database operation or ADMIN/STAFF application-source replacement occurred. Owner merge approval remains pending.
+
+## Role-based delivery and migration review — 2026-10-12
+
+Approved migration 001 executed on MariaDB 10.4.32 only: 11 tables, 14 FKs,
+3 views, 7 triggers. Original nine-table dataset has 59 rows (fresh seed has 58);
+before/after ordered-content SHA256 is unchanged:
+38019f64859c5a0339fdff7af15cacab6e6c1d8c67107399786ab6b9b2d9cadd.
+Private backup remains ignored under database/local; no existing row was removed.
+Evidence: role_test_results/migration.json and final_recheck.json.
+
+Executed results: 23 backend integration cases passed; 4 isolation cases passed;
+18 distinct role/security cases passed (17-case suite plus added case/expanded
+case rerun); 4 authenticated HTTP workflow cases passed; 5 HTML/asset/contract
+cases passed; 10 JavaScript core tests passed. Only UUID-owned temporary fixtures
+were committed/cleaned. Initial HTTP contract inventory expected only two added
+operations and failed once; expectation was corrected to include four auth
+operations and the final five-case rerun passed. Evidence is retained under
+role_test_results, backend_test_results and the test source.
+
+Migration uses common SQL for MariaDB 10.4.32 and MySQL 8.0.16+. Shared syntax
+review is not a MySQL live pass. Read-only migration status distinguishes absent,
+present-needing-definition-review and partial/mismatched objects; it never resets
+or silently recreates objects. See DATABASE_SETUP.md for exact execution order.
+
+Not executed: live MySQL 8 migration/constraint/application tests; browser DOM,
+visual, responsive and keyboard acceptance (local browser policy blocks access);
+new authenticated interactive http_smoke CLI. No browser screenshots are claimed.
+No commit, push or PR performed. Existing role work and main integration preserved.
+
+Migration follow-up: all three read-only status/preflight/verify scripts executed
+successfully on existing MariaDB after migration. CHECK enforcement=1; accounts=0,
+actors=0 after test cleanup. Evidence: role_test_results/migration_readonly_review.json.
+Preflight's absence expectation intentionally does not hold on this already-applied
+installation; its SELECTs were tested, not permission to rerun DDL. The absent and
+partial-object status branches were not live-tested by removing any objects.
+The first query-runner attempt split a semicolon inside a string literal and failed
+with 1064; the message was changed to avoid that runner limitation and the rerun
+passed. No database object or existing data was changed by these checks.
+
+## Employee account lifecycle — 2026-10-14
+
+Initial account read: zero User_Accounts, so there is no existing ADMIN username
+or real employee login yet. No accounts were generated automatically. The owner
+must create the first ADMIN through hidden local terminal input (ACCOUNT_MANAGEMENT.md).
+The database service initially refused 127.0.0.1:3306; the owner started XAMPP,
+then actual database checks succeeded. Flask was restarted with current code and
+serves /login on loopback port 5000.
+
+The owner separately approved migration 002 after a private ignored project-only
+backup. Only must_change_password/default FALSE and a 0/1 CHECK were added to
+User_Accounts. Existing accounts were absent; original 59 rows were preserved.
+Final metadata: 11 tables, 14 FKs, 3 views, 7 triggers. Status SQL ran successfully
+and reports COLUMN_PRESENT: skip ALTER. Do not rerun/reset/reseed this database.
+
+| Executed suite | Result |
+|---|---|
+| Account lifecycle with real MariaDB | 10/10 passed |
+| New account form payloads over actual HTTP | 3/3 passed |
+| Existing backend integration/concurrency | 23/23 passed |
+| Role/security regression | 18/18 passed on final rerun |
+| Existing real HTTP restaurant workflows | 4/4 passed |
+| HTTP pages/assets/contract inventory | 5/5 passed |
+| Transaction isolation selector/live MariaDB | 4/4 passed |
+| Offline JavaScript helpers | 11/11 passed |
+
+The initial role regression had one expectation failure: deactivation now revokes
+session_version and returns 401, whereas the prior test expected 403 for inactive
+binding. The expectation was updated to revoked-session behavior and all 18 cases
+passed. The initial result is retained in account_management_test_results/role_initial_failure.*.
+Expected negative constraint tests emit 1062/1452 warnings; these are deliberate
+rejections, not unexpected suite failures. UUID-owned fixtures only were cleaned.
+Original dataset SHA256 remained unchanged through all runs:
+38019f64859c5a0339fdff7af15cacab6e6c1d8c67107399786ab6b9b2d9cadd.
+Final User_Accounts and Payment_Actors both contain zero records, matching the
+pre-test account/actor state. No original employee/payment history was changed.
+
+Implemented: ADMIN employee/account creation/edit/deactivate/reset, scrypt hashes,
+forced first-login/voluntary password change, session revocation on reset and
+activity/job changes, backend role denial and automatic authenticated STAFF payment
+employee_id (different supplied IDs rejected). Turkish employee form uses full
+name, job select, username, masked temporary password and status select; no delete
+button. Existing Turkish JS text encoding defects were corrected. New API routes
+keep the original 36 contracts; there are 47 operations including extensions.
+
+Not tested: live MySQL 8, browser rendering/keyboard/responsive/form clicks. Saved
+browser policy remains blocked; HTTP/source tests do not certify browser UX.
+No real ADMIN/password was provisioned; private user terminal input remains.
+No commit, push or PR performed. Evidence: account_management_test_results,
+role_test_results/migration_002.json, backend_test_results and frontend_test_results.
+
+## Final account/team handoff review — 2026-10-14
+
+The owner now has two real active accounts (one ADMIN, one STAFF). Safe identity
+fields and employee binding were inspected; real passwords/hashes were not read,
+changed or exported. Real-account password login was not exercised by the agent;
+temporary UUID-owned ADMIN/STAFF accounts tested the same login code instead.
+
+Completed suites after provisioning: 11 account lifecycle tests, 18 role/security
+regressions, 23 backend integration/concurrency tests, 3 actual HTTP account form
+payload tests, 4 actual HTTP restaurant workflows, 5 HTTP page/asset/contract
+checks and 11 offline JavaScript tests. All passed. Username validation accepts
+orhan123456789.-_ (the underscore has no literal backslash); an isolated prefixed
+username using those characters was created and authenticated. No production
+code bug was found in this final test run; a focused username regression was added.
+
+Final live preservation check after these tests: current original-table dataset
+contains 62 rows (the owner's additions are retained, not reset to the historical
+59-row checkpoint). Before/after content SHA256 is identical:
+631e245f27bdefc854efb7f59ac77773366e6f30c40d35cf69b73bd7618def7f.
+Real account public fields, employee identity fields and Payment_Actors rows match
+the private pre-test snapshot. Two accounts remain; all temporary accounts were
+cleaned. Metadata remains 11 tables / 14 FKs / 3 views / 7 triggers, and migration
+002's column is present. No DDL, real account reset or restaurant mutation was
+performed in this final review. Evidence: account_management_test_results/final_preservation.json.
+
+The final connection check initially returned 2003/WinError 10061 because the
+service was off; the owner started MariaDB, then the read-only checks succeeded.
+An initial preservation harness compared an empty JSON list with an empty SQL
+tuple and falsely flagged the actor comparison; normalizing both to lists passed.
+This was a comparison-tool issue, not changed payment data.
+
+Migrations 001/002 and their read-only gates reviewed for sharing. Windows/MariaDB
+and Mac/MySQL 8.0.16+ setup now specifies schema -> seed once -> 001 -> 002 ->
+private environment/secret/account provisioning. Existing installations use only
+missing approved migrations and never reseed/reset. No separate engine migration
+is necessary based on syntax review; MySQL live remains NOT TESTED. Browser
+visual/keyboard/form-click acceptance remains NOT TESTED due saved access policy.
+
+Source, migrations, tests and redacted evidence are prepared on the feature branch.
+No real account rows, password hashes, .env, virtual environment, private backup
+or reference PDF/DOCX are included. No commit, push, merge or PR performed.
+
+Final upload selection: 74 changed/new files staged on feature/role-based-dashboard.
+The full manifest is ROLE_RELEASE_FILES.md. Repository safety scan returned no
+findings, ignore checks passed, template password/secret are blank, and candidate
+files contain no real owner usernames or stored password-hash literals. Scope is
+source/migrations/docs/tests/redacted evidence only. Older PR1 artifacts remain
+outside this selection; private local snapshots/backups and actual .env remain
+ignored. Flask was initially stopped (loopback HTTP connection refused); the same
+application was started without code/database changes and /login then returned
+HTTP 200. No new test rerun was needed after docs-only
+handoff changes; previous actual suite evidence was reviewed and a fresh live
+read-only preservation comparison was performed. No commit/push/PR/merge.
+
+## Authorized publication recheck — 2026-10-14
+
+Fetch succeeded; feature HEAD and origin/main both started at merged PR1 commit
+8a5d30d0fb336294c72581670b111430c950a495. MySQL 8 compatibility changes are retained;
+no main integration conflict exists. The reviewed 74-file selection excludes real
+credentials/accounts, backups and reference files; the safety scan is clean.
+
+Fresh offline JavaScript tests passed 11/11 and isolation tests passed 4/4.
+The attempted account-suite rerun did NOT complete: INSERTs into Employees remained
+in server Update state and client requests failed with database error code 0.
+The suite was stopped rather than reported as passed. Six UUID-owned test
+connections were cancelled, but MariaDB retained them in Killed/Update state;
+fixture cleanup returned lock timeout 1205. The owner was asked to restart the
+service normally so only this run's temporary accounts/customers can be cleaned.
+This does not erase the earlier full successful suites, but it is an unresolved
+local server/recheck blocker until a clean rerun. Do not certify MySQL live or
+browser acceptance, or silently treat this publication recheck as all-pass.
+
+GitHub CLI is not authenticated. The owner explicitly selected Git transport
+commit/push plus a web compare link, with PR/merge performed manually if necessary.
+No automatic main merge should be claimed. Friends may fetch the feature branch
+before manual merge; git pull origin main gains these changes only after merge.

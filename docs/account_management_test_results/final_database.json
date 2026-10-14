@@ -1,0 +1,37 @@
+{
+  "migration_002_readonly_status": [
+    [],
+    [
+      {
+        "migration_002_status": "COLUMN_PRESENT: skip ALTER and inspect SHOW CREATE TABLE"
+      }
+    ],
+    [
+      {
+        "Table": "User_Accounts",
+        "Create Table": "CREATE TABLE `user_accounts` (\n  `user_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,\n  `username` varchar(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n  `password_hash` varchar(512) NOT NULL,\n  `account_role` varchar(10) NOT NULL,\n  `employee_id` bigint(20) unsigned DEFAULT NULL,\n  `is_active` tinyint(1) NOT NULL DEFAULT 1,\n  `session_version` bigint(20) unsigned NOT NULL DEFAULT 1,\n  `failed_login_attempts` smallint(5) unsigned NOT NULL DEFAULT 0,\n  `locked_until` datetime DEFAULT NULL,\n  `created_at` datetime NOT NULL DEFAULT current_timestamp(),\n  `must_change_password` tinyint(1) NOT NULL DEFAULT 0,\n  PRIMARY KEY (`user_id`),\n  UNIQUE KEY `uq_user_accounts_username` (`username`),\n  UNIQUE KEY `uq_user_accounts_employee` (`employee_id`),\n  CONSTRAINT `fk_user_accounts_employee` FOREIGN KEY (`employee_id`) REFERENCES `employees` (`employee_id`),\n  CONSTRAINT `ck_user_accounts_username` CHECK (char_length(trim(`username`)) between 3 and 80),\n  CONSTRAINT `ck_user_accounts_password` CHECK (char_length(`password_hash`) > 0),\n  CONSTRAINT `ck_user_accounts_role` CHECK (`account_role` in ('ADMIN','STAFF')),\n  CONSTRAINT `ck_user_accounts_staff_employee` CHECK (`account_role` <> 'STAFF' or `employee_id` is not null),\n  CONSTRAINT `ck_user_accounts_active` CHECK (`is_active` in (0,1)),\n  CONSTRAINT `ck_user_accounts_session` CHECK (`session_version` > 0),\n  CONSTRAINT `ck_user_accounts_password_change` CHECK (`must_change_password` in (0,1))\n) ENGINE=InnoDB AUTO_INCREMENT=190 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+      }
+    ]
+  ],
+  "accounts": [],
+  "payment_actors": 0,
+  "row_counts": {
+    "Customers": 6,
+    "Restaurant_Tables": 5,
+    "Employees": 6,
+    "Menu_Items": 11,
+    "Reservations": 6,
+    "Orders": 6,
+    "Order_Items": 12,
+    "Payments": 5,
+    "Reservation_Orders": 2
+  },
+  "tables": 11,
+  "foreign_keys": 14,
+  "views": 3,
+  "triggers": 7,
+  "original_sha256": "38019f64859c5a0339fdff7af15cacab6e6c1d8c67107399786ab6b9b2d9cadd",
+  "date": "2026-10-14",
+  "mysql8_live_tested": false,
+  "browser_tested": false
+}

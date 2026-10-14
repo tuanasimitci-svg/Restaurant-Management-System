@@ -1,0 +1,7 @@
+test_all_role_page_shells_and_escaped_identity (test_roles.RoleTests.test_all_role_page_shells_and_escaped_identity) ... ok
+test_staff_admin_denials_and_turkish_navigation (test_roles.RoleTests.test_staff_admin_denials_and_turkish_navigation) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 43.615s
+
+OK

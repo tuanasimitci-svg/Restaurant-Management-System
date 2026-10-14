@@ -6,3 +6,16 @@
 @media(max-width:700px){.sidebar{transform:translateX(-100%);transition:transform .2s;width:238px}.sidebar.is-open{transform:translateX(0)}.mobile-shade:not([hidden]){position:fixed;inset:0;background:#21180d66;z-index:25}.main-shell{margin-left:0}.mobile-toggle{display:grid}.topbar{height:66px;padding:0 18px}.breadcrumb{margin-right:auto}.breadcrumb span{margin-left:8px}.topbar-divider,.operator{display:none}main{padding:24px 18px 15px}h1{font-size:30px}.page-heading{flex-direction:column;gap:18px;margin-bottom:22px}.page-actions{width:100%}.hero{padding:20px}.hero-title{font-size:22px}.stat{padding:16px}.stat-value{font-size:26px}.stat-note{font-size:9px}.stats{gap:12px}.panel-header{padding:20px 18px 12px}.panel-body{padding:4px 18px 20px}.data-table th,.data-table td{padding:12px 15px}.page-footer{flex-direction:column;gap:6px}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}dialog{padding:22px}.skip-link{left:16px}.noscript{left:0}.floor-grid,.menu-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}.toolbar .record-count{margin-left:0}.report-filters .field{flex:1;min-width:140px}.chart{height:170px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 .nav-close{display:none}@media(max-width:700px){.nav-close{display:grid;position:absolute;right:12px;top:12px;background:#453228;color:#eee;border-color:#655040}}
+
+/* Role-based service layout: larger controls and restrained decoration. */
+.login-page{display:grid;place-items:center;min-height:100dvh;padding:24px}
+.login-card{width:min(480px,100%);background:white;border:1px solid var(--line);padding:32px;border-radius:18px}
+.login-card h1{font-size:30px;margin:18px 0}.login-card .field{margin:16px 0}
+.role-choices{border:0;padding:0;display:grid;gap:12px;margin:24px 0}.role-choices label{padding:14px;border:1px solid var(--line);border-radius:10px;cursor:pointer}.role-choices input{width:18px;min-height:18px;accent-color:var(--orange)}
+.quantity-stepper{display:flex;gap:6px;align-items:center}.quantity-stepper input{width:65px;text-align:center}.quantity-stepper button{min-width:42px}
+.menu-product{min-height:70px;text-align:left;border:1px solid var(--line);padding:16px;background:white;border-radius:12px;cursor:pointer;color:var(--ink)}
+.table-card button{margin:8px 8px 0 0}.button{min-height:42px}.login-card .button{width:100%}
+.stats{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}.sidebar-footer{margin-top:auto;color:#e4d5c3;padding:18px 0;font-size:12px}
+.topbar-right{flex-wrap:wrap}.login-card fieldset legend{margin-bottom:10px}
+.table-card{background:white;border:1px solid var(--line);border-radius:14px;padding:20px}.table-card h3{margin-bottom:12px}
+.table-card details{margin:12px 0}.role-choices input{vertical-align:middle;margin-right:8px}

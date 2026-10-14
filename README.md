@@ -239,3 +239,21 @@ The resumed read-only review passed 5 frontend HTTP tests, 8 HTTP smoke checks, 
 The first implementation was committed and pushed to [the team's repository](https://github.com/tuanasimitci-svg/Restaurant-Management-System) on branch `main`, tracking `origin/main`. Initial commit: `e19dd43aaacd0c3fb0b57aaf6b8e049b089ac0a1`. Remote retrieval confirmed 223 files and matching commit identity. The owner confirmed private visibility. [The preparation record](docs/GITHUB_PREPARATION.md) describes the earlier pre-commit stage.
 
 `.gitignore` excludes real environment files, virtual environments, references and local secrets. The focused repository safety checker complements a manual staged-diff review and does not guarantee detection of every secret. This subsequent README clarification has not been committed or pushed.
+
+## Current feature branch: ADMIN/STAFF accounts
+
+Migration 001 and Turkish role-aware Flask UI are implemented on
+feature/role-based-dashboard. Existing installations must not reimport schema or
+seed. Follow DATABASE_SETUP.md's read-only status gate, reviewed additive migration
+and private SECRET_KEY/account bootstrap. See docs/ROLE_AUTH_GUIDE.md.
+Protected /api/health now requires login; HTTP smoke uses --username and a hidden
+password prompt. MySQL 8 runtime and browser acceptance remain pending.
+
+## Employee accounts and first ADMIN (2026-10-14)
+
+See docs/ACCOUNT_MANAGEMENT.md for private terminal bootstrap/recovery, simple
+Turkish employee/account forms, first-login password change and session revocation.
+After migration 001, migration 002 is required before new account management.
+The owner's approved migration is already applied; never rerun it. Real accounts
+are not seeded. Run `python backend/manage.py create-account --role ADMIN` using
+your virtual environment and enter your own username/password privately.

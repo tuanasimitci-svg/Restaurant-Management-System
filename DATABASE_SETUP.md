@@ -2,7 +2,7 @@
 
 ## Verified environment and limits
 
-The existing Windows installation uses XAMPP MariaDB 10.4.32, Python 3.13 and Flask. Its database is `restaurant_management_db`: 9 tables, 11 foreign keys, 3 views, 7 triggers and 58 preserved sample rows. Do not initialize or seed this already running installation again. Every command below that creates objects is for a teammate's **fresh local installation**, after checking that the target database does not exist.
+The verified Windows installation uses XAMPP MariaDB 10.4.32, Python 3.13 and Flask. Its database is `restaurant_management_db`: after migrations 001 and 002 it has 11 tables, 14 foreign keys, 3 views and 7 triggers. Fresh seed.sql contains 58 rows; the owner's additional live records and real accounts are local data and are not shipped. Do not initialize or seed this existing installation again. Base schema/seed commands below are for fresh local installations only; existing databases follow the reviewed additive migration procedure.
 
 Never drop, reset, import over, or change another database. If the target already exists, stop and inspect it with the team; do not rerun schema or seed scripts. Do not disable foreign keys or constraints to resolve an import error. Backups and recovery require a separate reviewed procedure.
 
@@ -90,17 +90,138 @@ python3 -m venv .venv
 test -e backend/.env || cp backend/.env.example backend/.env
 ```
 
-Edit `backend/.env` privately: local host/port/account/password, `DB_NAME=restaurant_management_db`, and loopback Flask host. The example has an empty password and an explicit local root exception; configure your own account. The app rejects root unless `ALLOW_ROOT_DB=true`. Restricted database grants and HTTP authentication are not implemented by this setup. Never expose the development server publicly.
+Edit `backend/.env` privately: local host/port/account/password, `DB_NAME=restaurant_management_db`, and loopback Flask host. The example has an empty password and an explicit local root exception; configure your own account. The app rejects root unless `ALLOW_ROOT_DB=true`. Restricted database grants are not provisioned by this setup. HTTP session authentication now requires migration 001, a private SECRET_KEY and a locally provisioned account. Never expose the development server publicly.
 
 Start on Windows with `.venv/Scripts/python.exe backend/run.py`; on Mac use `.venv/bin/python backend/run.py` **after resolving and validating the MySQL blockers**. Do not start another process if port 5000 already serves this application. Open `http://127.0.0.1:5000/` and `/api/health`. Node is optional for offline JavaScript tests, not required to run the UI.
 
 Read-only checks on the verified MariaDB installation:
 
 ```powershell
-.venv/Scripts/python.exe tests/integration/http_smoke.py
+.venv/Scripts/python.exe tests/integration/http_smoke.py --username YOUR_ADMIN_USERNAME
 .venv/Scripts/python.exe tests/integration/test_frontend_http.py
 .venv/Scripts/python.exe tests/static_schema_check.py
 .venv/Scripts/python.exe tests/check_repository_safety.py
 ```
 
 Replace the Python executable path on Mac, but expect the current MariaDB-specific assertions to require review. Mutating integration suites require explicit fixture approval and their `--allow-fixture-commit-and-cleanup` flag. They are not a setup/reset command. See `docs/VALIDATION.md` for actual results and `docs/MANUAL_FRONTEND_TESTS.md` for the pending browser checks.
+
+## Account migration 001: existing and fresh installations
+
+The same `database/migrations/001_user_accounts_payment_actors.sql` targets MariaDB
+10.4.32 and MySQL **8.0.16+**. It uses shared InnoDB, explicit foreign keys, CHECK,
+BOOLEAN, DATETIME and `utf8mb4_unicode_ci` syntax. No separate engine migration is
+necessary. MySQL before 8.0.16 does not enforce these CHECK constraints and is not
+supported for this migration. MySQL live execution remains **not tested**; Mac
+teammates must record their own creation/constraint/application results. See
+[MySQL CHECK enforcement](https://dev.mysql.com/blog-archive/mysql-8-0-16-introducing-check-constraint/).
+Do not disable CHECK or foreign-key enforcement. On MariaDB confirm
+`SELECT @@SESSION.check_constraint_checks;` returns 1 before applying/testing.
+
+For a **fresh** installation, run the appropriate reviewed base schema first
+(Windows: schema_mariadb.sql; Mac: the name-adjusted local copy of schema.sql
+explained above), then seed.sql once, then follow the migration procedure below.
+The base checkpoint remains 9 tables / 11 FKs / 3 views / 7 triggers. Do not seed
+accounts or invent actors for historical payments.
+
+For an **existing** installation, never run base schema or seed again. Use your
+own SQL client connection and only the existing restaurant_management_db:
+
+1. Preserve a private project-only backup outside Git and record original-table
+   row counts/content hashes. Verify the target name, server version and backup.
+2. Execute `database/migrations/001_status.sql` (read-only). NOT_APPLIED permits
+   preflight; OBJECTS_PRESENT means **skip migration DDL** and verify definitions;
+   PARTIAL_OR_MISMATCH means stop for reviewed recovery. Existence alone is not
+   success: inspect metadata and SHOW CREATE output against the migration source.
+3. If not applied, execute `001_preflight.sql`. Expect both new names absent,
+   nine original InnoDB tables, 11 FKs, 7 triggers, no order-total differences.
+   Employees.employee_id and Payments.payment_id must be BIGINT UNSIGNED.
+4. Execute `001_user_accounts_payment_actors.sql` **once**, stopping on the first
+   error. It creates User_Accounts before Payment_Actors. DDL is not one atomic
+   rollback-safe transaction. Never use force/continue-on-error, reset, DROP,
+   reseed, or blind retries. Partial creation needs inspection, not a rerun.
+5. Execute `001_status.sql` and `001_verify.sql`. Compare SHOW CREATE against the
+   reviewed source: User_Accounts has 10 columns, two UNIQUE constraints, six
+   CHECK constraints and one FK; Payment_Actors has two columns, one PK and two
+   FKs. Total expected objects: 11 tables / 14 FKs / 3 views / 7 triggers.
+   Recompare the original row hashes and order-total audit. Historical payments
+   with NULL actor are expected; do not backfill them with guessed identities.
+
+Client example (use your absolute local path; same SOURCE order on both systems):
+
+```sql
+SOURCE C:/path/to/project/database/migrations/001_status.sql;
+-- Only after manually reviewing NOT_APPLIED and preserving a backup:
+SOURCE C:/path/to/project/database/migrations/001_preflight.sql;
+SOURCE C:/path/to/project/database/migrations/001_user_accounts_payment_actors.sql;
+SOURCE C:/path/to/project/database/migrations/001_verify.sql;
+```
+
+On Mac replace the SOURCE paths with `/path/to/project/...`. These commands do not
+install/reset a database. Do not run the migration again on the owner's Windows
+installation: it has already been applied and verified.
+
+## Private account bootstrap after migration
+
+After completing migrations 001 and 002 and filling your ignored backend/.env, generate a machine-specific secret and
+create an ADMIN account through hidden password prompts:
+
+```powershell
+.venv/Scripts/python.exe backend/manage.py generate-secret
+.venv/Scripts/python.exe backend/manage.py create-account --role ADMIN
+```
+
+On Mac use `.venv/bin/python` with the same arguments. Choose your own username
+and 12–256 character password locally. Neither passwords nor hashes are printed
+or shipped in seed/example files. STAFF provisioning additionally requires
+`--employee-id` referring to an active WAITER/CASHIER employee. Never reuse another
+machine's .env or SECRET_KEY. Keep SESSION_COOKIE_SECURE=false only for local
+loopback HTTP; HTTPS deployments require true. Login is at `/login`; protected
+API requests require a session and mutation requests require the CSRF header.
+See docs/ROLE_AUTH_GUIDE.md. Do not expose Flask's development server publicly.
+
+## Migration 002: required password change
+
+Follow migration 001 with `database/migrations/002_status.sql`. If the column is
+absent, preserve a private project-only backup and obtain approval before applying
+`002_required_password_change.sql` once. If present, skip ALTER and compare SHOW
+CREATE TABLE. Only User_Accounts gains must_change_password (default FALSE) and
+a CHECK; old rows/hashes are preserved. The owner's MariaDB has already applied
+it after explicit approval; do not repeat. User_Accounts now has 11 columns and
+7 CHECK constraints (the preceding 001 checkpoint had 10 and 6). Total objects
+remain 11 tables, 14 FKs, 3 views, 7 triggers. Fresh installations run their proper
+base schema, seed once, migration 001, then 002, then secret/account bootstrap.
+Shared syntax targets MariaDB 10.4.32/MySQL 8.0.16+; MySQL live is untested.
+Full account instructions and private recovery: docs/ACCOUNT_MANAGEMENT.md.
+
+## Team handoff checklist (2026-10-14)
+
+| Installation | Exact order |
+|---|---|
+| Fresh Windows/XAMPP MariaDB | Version/target absence check -> schema_mariadb.sql -> seed.sql once -> 001 status/preflight -> 001 migration/verify -> 002 status -> 002 migration/definition review -> private environment/secret -> your own ADMIN |
+| Fresh Mac/MySQL 8.0.16+ | Version/target absence check -> ignored name-adjusted copy of schema.sql -> seed.sql once -> the same reviewed 001 and 002 sequence -> private environment/secret -> your own ADMIN -> record real MySQL results |
+| Existing team database | Backup -> status/definition checks -> only missing, approved migrations in 001 then 002 order; never schema/seed reimport |
+| Owner installation | Both migrations already applied; inspect read-only status only, retain real accounts and restaurant history |
+
+SQL client paths differ by OS. After 001 succeeds, use the following 002 gate:
+
+```sql
+SOURCE /absolute/project/path/database/migrations/002_status.sql;
+-- Only if absent, with a reviewed private backup and approval:
+SOURCE /absolute/project/path/database/migrations/002_required_password_change.sql;
+SOURCE /absolute/project/path/database/migrations/002_status.sql;
+```
+
+Use forward-slash Windows paths such as C:/project/... instead on Windows.
+COLUMN_PRESENT means skip ALTER, compare SHOW CREATE with both migrations and
+confirm the named ck_user_accounts_password_change constraint. Partial/mismatched
+objects require review; do not suppress errors, remove constraints or reset.
+
+Each teammate configures backend/.env privately: DB_HOST, DB_PORT, DB_NAME
+(restaurant_management_db), DB_USER, DB_PASSWORD, ALLOW_ROOT_DB, local FLASK_HOST/
+FLASK_PORT and generated SECRET_KEY. The shareable example has blank password and
+secret. No owner's username, account row, password hash, session key or database
+dump is distributed. Create local accounts yourself; do not copy the owner's
+User_Accounts or Payment_Actors data. Windows remains runtime-tested; Mac/MySQL 8
+setup, authentication plugin, CHECK enforcement and workflows remain unverified
+until a teammate records a real MySQL execution. See docs/ACCOUNT_MANAGEMENT.md
+and docs/VALIDATION.md for account behavior and honest verification limits.

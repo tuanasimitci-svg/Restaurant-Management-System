@@ -1,0 +1,76 @@
+TAP version 13
+# Subtest: exact money formatting preserves maximum DECIMAL precision
+ok 1 - exact money formatting preserves maximum DECIMAL precision
+  ---
+  duration_ms: 16.3479
+  type: 'test'
+  ...
+# Subtest: payment comparison uses exact cents
+ok 2 - payment comparison uses exact cents
+  ---
+  duration_ms: 0.184
+  type: 'test'
+  ...
+# Subtest: mutation requests carry the rendered CSRF token
+ok 3 - mutation requests carry the rendered CSRF token
+  ---
+  duration_ms: 0.3698
+  type: 'test'
+  ...
+# Subtest: invalid monetary input is rejected
+ok 4 - invalid monetary input is rejected
+  ---
+  duration_ms: 0.2676
+  type: 'test'
+  ...
+# Subtest: date range includes the through-date using next-day boundary
+ok 5 - date range includes the through-date using next-day boundary
+  ---
+  duration_ms: 0.7732
+  type: 'test'
+  ...
+# Subtest: form conversion keeps price strings and types API IDs/flags correctly
+ok 6 - form conversion keeps price strings and types API IDs/flags correctly
+  ---
+  duration_ms: 0.6295
+  type: 'test'
+  ...
+# Subtest: API wrapper sends mutation as same-origin JSON and handles 204
+ok 7 - API wrapper sends mutation as same-origin JSON and handles 204
+  ---
+  duration_ms: 0.3205
+  type: 'test'
+  ...
+# Subtest: API business rejection retains server message
+ok 8 - API business rejection retains server message
+  ---
+  duration_ms: 0.3587
+  type: 'test'
+  ...
+# Subtest: connection failure does not silently retry mutations
+ok 9 - connection failure does not silently retry mutations
+  ---
+  duration_ms: 0.4616
+  type: 'test'
+  ...
+# Subtest: list loading reads every API page instead of treating one page as all data
+ok 10 - list loading reads every API page instead of treating one page as all data
+  ---
+  duration_ms: 0.5222
+  type: 'test'
+  ...
+# Subtest: password form conversion preserves leading and trailing spaces
+ok 11 - password form conversion preserves leading and trailing spaces
+  ---
+  duration_ms: 0.1352
+  type: 'test'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 195.0006

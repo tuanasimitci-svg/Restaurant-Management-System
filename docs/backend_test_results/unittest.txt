@@ -23,6 +23,6 @@ test_reservation_update_failure_rollback (__main__.BackendTests.test_reservation
 test_rollback_multi_line_creation (__main__.BackendTests.test_rollback_multi_line_creation) ... ok
 
 ----------------------------------------------------------------------
-Ran 23 tests in 31.022s
+Ran 23 tests in 40.864s
 
 OK

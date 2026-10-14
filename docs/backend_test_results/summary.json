@@ -3,8 +3,8 @@
   "tests_run": 23,
   "failures": 0,
   "errors": 0,
-  "before_sha256": "d8d2909316a680f08e1697e2d4265e2a5df94376ba0a485af278af460928b157",
-  "after_sha256": "d8d2909316a680f08e1697e2d4265e2a5df94376ba0a485af278af460928b157",
+  "before_sha256": "631e245f27bdefc854efb7f59ac77773366e6f30c40d35cf69b73bd7618def7f",
+  "after_sha256": "631e245f27bdefc854efb7f59ac77773366e6f30c40d35cf69b73bd7618def7f",
   "dataset_preserved": true,
   "results": [
     {
@@ -106,7 +106,7 @@
       "requests_waited_for_parent_lock": true,
       "status_codes": [
         200,
-        409
+        200
       ]
     },
     {
@@ -137,8 +137,8 @@
       "test": "test_concurrent_reservations",
       "requests_waited_for_parent_lock": true,
       "status_codes": [
-        409,
-        201
+        201,
+        409
       ]
     }
   ]

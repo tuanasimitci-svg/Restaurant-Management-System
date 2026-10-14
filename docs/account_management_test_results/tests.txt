@@ -1,0 +1,16 @@
+test_username_allowed_characters_and_rejected_input (__main__.AccountTests.test_username_allowed_characters_and_rejected_input) ... ok
+test_admin_login_and_private_cli_bootstrap_reset (__main__.AccountTests.test_admin_login_and_private_cli_bootstrap_reset) ... ok
+test_separate_waiter_cashier_accounts_and_safe_listing (__main__.AccountTests.test_separate_waiter_cashier_accounts_and_safe_listing) ... ok
+test_unique_username_rolls_back_employee_creation (__main__.AccountTests.test_unique_username_rolls_back_employee_creation) ... ok
+test_first_login_gate_wrong_current_reuse_and_change (__main__.AccountTests.test_first_login_gate_wrong_current_reuse_and_change) ... ok
+test_admin_reset_revokes_session_and_requires_change (__main__.AccountTests.test_admin_reset_revokes_session_and_requires_change) ... ok
+test_deactivation_login_denial_and_old_session_stays_revoked (__main__.AccountTests.test_deactivation_login_denial_and_old_session_stays_revoked) ... ok
+test_existing_employee_binding_and_edit_atomicity (__main__.AccountTests.test_existing_employee_binding_and_edit_atomicity) ... ok
+test_staff_denied_account_management_and_admin_features (__main__.AccountTests.test_staff_denied_account_management_and_admin_features) ... ok
+test_payment_automatically_uses_authenticated_employee (__main__.AccountTests.test_payment_automatically_uses_authenticated_employee) ... ok
+test_legacy_employee_deactivation_revokes_session_version (__main__.AccountTests.test_legacy_employee_deactivation_revokes_session_version) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 21.662s
+
+OK

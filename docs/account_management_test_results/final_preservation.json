@@ -1,0 +1,34 @@
+{
+  "date": "2026-10-14",
+  "restaurant_data_unchanged": true,
+  "account_public_fields_unchanged": true,
+  "employee_identity_fields_unchanged": true,
+  "payment_actor_records_unchanged": true,
+  "before_sha256": "631e245f27bdefc854efb7f59ac77773366e6f30c40d35cf69b73bd7618def7f",
+  "after_sha256": "631e245f27bdefc854efb7f59ac77773366e6f30c40d35cf69b73bd7618def7f",
+  "row_counts": {
+    "Customers": 6,
+    "Restaurant_Tables": 5,
+    "Employees": 7,
+    "Menu_Items": 11,
+    "Reservations": 6,
+    "Orders": 7,
+    "Order_Items": 13,
+    "Payments": 5,
+    "Reservation_Orders": 2
+  },
+  "account_count": 2,
+  "staff_count": 1,
+  "all_staff_bindings_active": true,
+  "migration002_column_present": true,
+  "metadata": {
+    "tables": 11,
+    "fks": 14,
+    "views": 3,
+    "triggers": 7
+  },
+  "password_hashes_read_or_exported_for_real_accounts": false,
+  "mysql8_live_tested": false,
+  "browser_tested": false,
+  "comparison_note": "Empty SQL rowsets normalized to lists before JSON-snapshot comparison; initial tuple/list mismatch was not a database change."
+}

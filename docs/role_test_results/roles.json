@@ -1,0 +1,9 @@
+{
+  "tests_run": 18,
+  "failures": 0,
+  "errors": 0,
+  "before_sha256": "631e245f27bdefc854efb7f59ac77773366e6f30c40d35cf69b73bd7618def7f",
+  "after_sha256": "631e245f27bdefc854efb7f59ac77773366e6f30c40d35cf69b73bd7618def7f",
+  "dataset_preserved": true,
+  "mysql8_live_tested": false
+}

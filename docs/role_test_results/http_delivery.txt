@@ -1,0 +1,23 @@
+test_anonymous_nine_pages_and_root_redirect_to_login (test_frontend_http.FrontendDelivery.test_anonymous_nine_pages_and_root_redirect_to_login) ... ok
+test_existing_36_api_contracts_preserved (test_frontend_http.FrontendDelivery.test_existing_36_api_contracts_preserved) ... FAIL
+test_local_frontend_assets_served (test_frontend_http.FrontendDelivery.test_local_frontend_assets_served) ... ok
+test_safe_rendering_and_responsive_source (test_frontend_http.FrontendDelivery.test_safe_rendering_and_responsive_source) ... ok
+test_schema_and_seed_fingerprints_unchanged (test_frontend_http.FrontendDelivery.test_schema_and_seed_fingerprints_unchanged) ... ok
+
+======================================================================
+FAIL: test_existing_36_api_contracts_preserved (test_frontend_http.FrontendDelivery.test_existing_36_api_contracts_preserved)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\w-11\OneDrive\Belgeler\ChatGPT\Restorant_Management_System\tests\integration\test_frontend_http.py", line 42, in test_existing_36_api_contracts_preserved
+    self.assertEqual(set(actual)-set(expected),{('GET','/api/employee-options'),('GET','/api/payments/<int:identifier>/attribution')})
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Items in the first set but not the second:
+('POST', '/api/auth/login')
+('POST', '/api/auth/logout')
+('GET', '/api/auth/csrf')
+('GET', '/api/auth/me')
+
+----------------------------------------------------------------------
+Ran 5 tests in 1.086s
+
+FAILED (failures=1)

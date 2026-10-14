@@ -1,0 +1,9 @@
+{
+  "date": "2026-10-14",
+  "engine": "MariaDB 10.4.32",
+  "applied": true,
+  "before_sha256": "38019f64859c5a0339fdff7af15cacab6e6c1d8c67107399786ab6b9b2d9cadd",
+  "after_sha256": "38019f64859c5a0339fdff7af15cacab6e6c1d8c67107399786ab6b9b2d9cadd",
+  "original_records_preserved": true,
+  "mysql8_live_tested": false
+}

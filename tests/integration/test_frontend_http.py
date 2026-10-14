@@ -14,30 +14,35 @@ PAGES=['dashboard','customers','tables','reservations','menu','orders','payments
 
 
 class FrontendDelivery(unittest.TestCase):
-    def test_nine_pages_and_root_served_over_real_http(self):
+    def test_anonymous_nine_pages_and_root_redirect_to_login(self):
         for page in ['',*PAGES]:
             with self.subTest(page=page), urlopen('http://127.0.0.1:5000/'+page,timeout=10) as response:
                 self.assertEqual(response.status,200)
                 html=response.read().decode()
-                self.assertIn('<html lang="en">',html)
-                self.assertIn('/static/js/dashboard.js',html)
-                self.assertIn('aria-labelledby="dialog-title"',html)
-                for name in PAGES:self.assertIn(f'href="/{name}"',html)
+                self.assertTrue(response.url.endswith('/login'))
+                self.assertIn('<html lang="tr">',html)
+                self.assertIn('/static/js/login.js',html)
+                self.assertIn('Yönetici Girişi',html)
+                self.assertIn('Garson / Kasiyer Girişi',html)
                 self.assertNotIn('DB_PASSWORD',html)
 
     def test_local_frontend_assets_served(self):
-        for file in ['css/dashboard.css','js/core.js','js/dashboard.js']:
+        for file in ['css/dashboard.css','js/core.js','js/dashboard.js','js/login.js','js/change_password.js']:
             with self.subTest(file=file),urlopen('http://127.0.0.1:5000/static/'+file,timeout=10) as response:
                 self.assertEqual(response.status,200)
-                self.assertGreater(len(response.read()),1000)
+                self.assertGreater(len(response.read()),100)
 
     def test_existing_36_api_contracts_preserved(self):
         app=create_app()
         actual=sorted((m,r.rule) for r in app.url_map.iter_rules() if r.rule.startswith('/api/') for m in r.methods-{'HEAD','OPTIONS'})
         baseline=json.loads((ROOT/'docs/backend_test_results/endpoint_inventory.json').read_text())
         expected=sorted((r['method'],r['path']) for r in baseline)
-        self.assertEqual(len(actual),36)
-        self.assertEqual(actual,expected)
+        self.assertEqual(len(expected),36)
+        self.assertTrue(set(expected)<=set(actual))
+        self.assertEqual(set(actual)-set(expected),{('GET','/api/employee-options'),('GET','/api/payments/<int:identifier>/attribution'),
+            ('GET','/api/auth/csrf'),('GET','/api/auth/me'),('POST','/api/auth/login'),('POST','/api/auth/logout'),('POST','/api/auth/change-password'),
+            ('GET','/api/staff-accounts'),('POST','/api/staff-accounts'),
+            ('PATCH','/api/staff-accounts/<int:employee_id>'),('POST','/api/staff-accounts/<int:employee_id>/password')})
 
     def test_schema_and_seed_fingerprints_unchanged(self):
         expected={'schema.sql':'E483090304D1BE49448473ACA7C4E746A7F3E9327AA85A6C5BDD138455832300',

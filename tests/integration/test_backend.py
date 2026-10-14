@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 from app import create_app
 from app.db import all_rows, connect, one
+from werkzeug.security import generate_password_hash
 
 TABLE_KEYS = {"Customers": "customer_id", "Restaurant_Tables": "table_id", "Employees": "employee_id",
               "Menu_Items": "menu_item_id", "Reservations": "reservation_id", "Orders": "order_id",
@@ -45,11 +46,16 @@ def fingerprint():
 class BackendTests(unittest.TestCase):
     def setUp(self):
         self.tag = "T3-" + uuid4().hex[:16]
+        self.username = self.tag.lower()
+        self.password = uuid4().hex
+        self.account_ids = []
         self.client = APP.test_client()
-        self.customer = self.api("POST", "/customers", {"first_name": self.tag, "last_name": "Fixture", "email": self.tag + "@example.test"}, 201)["customer_id"]
-        self.waiter = self.cashier = self.menu = None
+        self.customer = self.waiter = self.cashier = self.menu = None
         self.tables = []
         self.addCleanup(self.cleanup_fixtures)
+        self.user_id = self.create_test_account(self.username, self.password, "ADMIN")
+        self.authenticate_client()
+        self.customer = self.api("POST", "/customers", {"first_name": self.tag, "last_name": "Fixture", "email": self.tag + "@example.test"}, 201)["customer_id"]
         self.waiter = self.api("POST", "/employees", {"employee_code": self.tag + "-W", "first_name": "Test", "last_name": "Waiter", "role": "WAITER", "hired_on": "2026-01-01"}, 201)["employee_id"]
         self.cashier = self.api("POST", "/employees", {"employee_code": self.tag + "-C", "first_name": "Test", "last_name": "Cashier", "role": "CASHIER", "hired_on": "2026-01-01"}, 201)["employee_id"]
         self.menu = self.api("POST", "/menu-items", {"item_code": self.tag, "item_name": "Test soup", "category": "Test", "current_price": "12.50"}, 201)["menu_item_id"]
@@ -75,6 +81,7 @@ class BackendTests(unittest.TestCase):
                 orders = all_rows(c, "SELECT order_id FROM Orders WHERE customer_id=%s FOR UPDATE", (self.customer,))
                 for row in orders:
                     oid = row["order_id"]
+                    c.execute("DELETE a FROM Payment_Actors a JOIN Payments p ON p.payment_id=a.payment_id WHERE p.order_id=%s", (oid,))
                     c.execute("DELETE FROM Payments WHERE order_id=%s", (oid,))
                     c.execute("DELETE FROM Reservation_Orders WHERE order_id=%s", (oid,))
                     # Fixture-only reset is necessary for the immutable-terminal-item trigger.
@@ -85,6 +92,8 @@ class BackendTests(unittest.TestCase):
                 for tid in self.tables:
                     c.execute("DELETE FROM Restaurant_Tables WHERE table_id=%s", (tid,))
                 c.execute("DELETE FROM Menu_Items WHERE menu_item_id=%s", (self.menu,))
+                for uid in self.account_ids:
+                    c.execute("DELETE FROM User_Accounts WHERE user_id=%s", (uid,))
                 for eid in (self.waiter, self.cashier):
                     c.execute("DELETE FROM Employees WHERE employee_id=%s", (eid,))
                 c.execute("DELETE FROM Customers WHERE customer_id=%s", (self.customer,))
@@ -96,12 +105,35 @@ class BackendTests(unittest.TestCase):
             connection.close()
 
     def api(self, method, path, data=None, expected=200):
-        response = self.client.open("/api" + path, method=method, json=data)
+        response = self.client.open("/api" + path, method=method, json=data, headers={"X-CSRF-Token": self.csrf})
         self.assertEqual(response.status_code, expected, response.get_json())
         if expected == 204:
             return None
         value = response.get_json()
         return value.get("data", value)
+
+    def create_test_account(self, name, password, role, employee_id=None):
+        conn = db_connection()
+        try:
+            with conn.cursor() as c:
+                c.execute("INSERT INTO User_Accounts (username,password_hash,account_role,employee_id) VALUES (%s,%s,%s,%s)",
+                          (name, generate_password_hash(password, method="scrypt"), role, employee_id))
+                identifier = c.lastrowid
+                self.account_ids.append(identifier)
+            conn.commit()
+            return identifier
+        finally:
+            conn.close()
+
+    def authenticate_client(self, client=None, name=None, password=None, role="ADMIN"):
+        client = client or self.client
+        token = client.open("/api/auth/csrf").get_json()["data"]["csrf_token"]
+        result = client.open("/api/auth/login", method="POST", json={"username": name or self.username, "password": password or self.password, "role": role}, headers={"X-CSRF-Token": token})
+        self.assertEqual(result.status_code, 200, result.get_json())
+        csrf = result.get_json()["data"]["csrf_token"]
+        if client is self.client:
+            self.csrf = csrf
+        return csrf
 
     def booking(self, **overrides):
         return {"customer_id": self.customer, "table_id": self.tables[0], "starts_at": "2045-04-01T18:00:00",
@@ -121,21 +153,22 @@ class BackendTests(unittest.TestCase):
                 "method": "CARD", "payment_reference": reference or self.tag + "-P"}
 
     def race(self, calls, lock_sql, lock_id):
+        clients = [APP.test_client() for _ in calls]
+        tokens = [self.authenticate_client(client) for client in clients]
         holder = db_connection()
         with holder.cursor() as c:
             c.execute(lock_sql, (lock_id,))
         barrier = threading.Barrier(len(calls) + 1)
 
-        def run(call):
-            client = APP.test_client()
+        def run(call, client, csrf):
             barrier.wait(timeout=5)
             method, path, payload = call
-            r = client.open("/api" + path, method=method, json=payload)
+            r = client.open("/api" + path, method=method, json=payload, headers={"X-CSRF-Token": csrf})
             return r.status_code, r.get_json()
 
         try:
             with ThreadPoolExecutor(max_workers=len(calls)) as pool:
-                futures = [pool.submit(run, call) for call in calls]
+                futures = [pool.submit(run, call, client, csrf) for call, client, csrf in zip(calls, clients, tokens)]
                 barrier.wait(timeout=5)
                 time.sleep(0.2)
                 waited = all(not f.done() for f in futures)
@@ -296,7 +329,7 @@ class BackendTests(unittest.TestCase):
         self.api("GET","/customers?limit=-1",expected=422)
         self.api("GET","/missing",expected=404)
         self.api("PUT",f"/customers/{self.customer}",{},405)
-        r = self.client.post("/api/customers",data="{broken",content_type="application/json")
+        r = self.client.post("/api/customers",data="{broken",content_type="application/json",headers={"X-CSRF-Token":self.csrf})
         self.assertEqual(r.status_code,400)
         self.assertIn("error",r.get_json())
 
@@ -357,7 +390,7 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(row["status"], "CANCELLED")
 
     def test_employee_activity_and_role(self):
-        self.api("POST", "/orders", {"customer_id": self.customer, "employee_id": self.cashier, "order_type": "TAKEAWAY"}, 409)
+        self.api("POST", "/orders", {"customer_id": self.customer, "employee_id": self.cashier, "order_type": "TAKEAWAY"}, 201)
         self.api("PATCH", f"/employees/{self.waiter}", {"is_active": False})
         self.api("POST", "/orders", {"customer_id": self.customer, "employee_id": self.waiter, "order_type": "TAKEAWAY"}, 409)
         self.api("PATCH", f"/employees/{self.waiter}", {"is_active": True})
@@ -369,7 +402,10 @@ class BackendTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             create_app({"DB_NAME": "employee_db"})
         broken = create_app({"TESTING": True, "DB_PORT": 1, "DB_CONNECT_TIMEOUT": 1})
-        response = broken.test_client().get("/api/health")
+        broken_client = broken.test_client()
+        # Preserve the real signed session; do not bypass authentication.
+        broken_client.set_cookie("session", self.client.get_cookie("session").value)
+        response = broken_client.get("/api/health")
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json["error"]["code"], "database_unavailable")
         self.assertNotIn("password", json.dumps(response.json).lower())
@@ -399,7 +435,7 @@ if __name__ == "__main__":
     args=parser.parse_args()
     if not args.allow_fixture_commit_and_cleanup:
         parser.error("Explicit approval required for committing/cleaning only new test fixtures")
-    APP=create_app({"TESTING":True})
+    APP=create_app({"TESTING":True,"LOGIN_IP_LIMIT":1000})
     before=fingerprint()
     stream=io.StringIO()
     result=unittest.TextTestRunner(stream=stream,verbosity=2,resultclass=RecordedResult).run(unittest.defaultTestLoader.loadTestsFromTestCase(BackendTests))
