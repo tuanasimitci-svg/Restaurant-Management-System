@@ -10,7 +10,7 @@ real account rows/hash values and database backups are not included. Each teamma
 creates their own secret/environment and accounts. Windows/MariaDB is tested;
 MySQL 8 runtime and browser visual acceptance remain pending.
 
-## Selected files (74)
+## Selected files (75)
 
 - `API_DOCUMENTATION.md`
 - `DATABASE_SETUP.md`
@@ -86,6 +86,8 @@ MySQL 8 runtime and browser visual acceptance remain pending.
 - `tests/integration/test_frontend_api_http.py`
 - `tests/integration/test_frontend_http.py`
 - `tests/integration/test_roles.py`
+
+- `docs/account_management_test_results/restart_cleanup.json`
 
 ## Retained outside this selection
 

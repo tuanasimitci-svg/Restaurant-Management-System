@@ -11,6 +11,6 @@ test_payment_automatically_uses_authenticated_employee (__main__.AccountTests.te
 test_legacy_employee_deactivation_revokes_session_version (__main__.AccountTests.test_legacy_employee_deactivation_revokes_session_version) ... ok
 
 ----------------------------------------------------------------------
-Ran 11 tests in 21.662s
+Ran 11 tests in 26.209s
 
 OK

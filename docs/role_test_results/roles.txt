@@ -18,6 +18,6 @@ test_staff_receipt_replay_cannot_replace_admin_actor (__main__.RoleTests.test_st
 test_all_role_page_shells_and_escaped_identity (__main__.RoleTests.test_all_role_page_shells_and_escaped_identity) ... ok
 
 ----------------------------------------------------------------------
-Ran 18 tests in 36.244s
+Ran 18 tests in 23.631s
 
 OK

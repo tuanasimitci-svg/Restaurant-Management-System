@@ -121,16 +121,16 @@
       "test": "test_concurrent_payment_reference_replay",
       "requests_waited_for_parent_lock": true,
       "status_codes": [
-        200,
-        201
+        201,
+        200
       ]
     },
     {
       "test": "test_concurrent_payments",
       "requests_waited_for_parent_lock": true,
       "status_codes": [
-        409,
-        201
+        201,
+        409
       ]
     },
     {

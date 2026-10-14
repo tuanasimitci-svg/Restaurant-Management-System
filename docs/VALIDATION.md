@@ -441,3 +441,28 @@ GitHub CLI is not authenticated. The owner explicitly selected Git transport
 commit/push plus a web compare link, with PR/merge performed manually if necessary.
 No automatic main merge should be claimed. Friends may fetch the feature branch
 before manual merge; git pull origin main gains these changes only after merge.
+
+## Restart recovery and successful rerun — 2026-10-14
+
+The owner restarted XAMPP MariaDB normally. Killed test connections disappeared.
+Before cleanup, real identity metadata matched the private snapshot and all
+pre-existing restaurant content matched after excluding the six exact fixture
+customer IDs. Cleanup used an explicit six-account ID/UUID allowlist, matching
+creation timestamps in this interrupted run and customer names/emails, checked
+zero order/reservation/actor references, and committed only deletion of those
+six temporary accounts and six temporary customers. No prefix-wide DELETE,
+real account change, schema reset or reseed was used.
+
+After restart, fresh executed suites passed: accounts 11/11, backend 23/23,
+roles 18/18, real HTTP account workflows 3/3 and restaurant workflows 4/4.
+The previous local server/recheck blocker was not reproduced. Its earlier failure
+remains documented; this is observed recovery, not a proven permanent root-cause
+fix. No production source or database schema change was needed.
+
+After all reruns, restaurant content SHA256 remains
+631e245f27bdefc854efb7f59ac77773366e6f30c40d35cf69b73bd7618def7f;
+real identity/employee/actor metadata matches the pre-test snapshot, and no test
+records remain. Real password hashes were not read/exported. Evidence:
+account_management_test_results/restart_cleanup.json and updated suite outputs.
+MySQL 8 live and browser acceptance remain untested. The publication follow-up
+contains redacted cleanup/test evidence only; PR/merge remains a manual web step.

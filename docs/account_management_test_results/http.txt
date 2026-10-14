@@ -3,6 +3,6 @@ test_unique_username_rolls_back_employee_creation (__main__.AccountHTTPTests.tes
 test_existing_employee_binding_and_edit_atomicity (__main__.AccountHTTPTests.test_existing_employee_binding_and_edit_atomicity) ... ok
 
 ----------------------------------------------------------------------
-Ran 3 tests in 8.157s
+Ran 3 tests in 6.192s
 
 OK
