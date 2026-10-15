@@ -42,3 +42,16 @@ reference_files/
 
 # Locally generated team installation copies; original SQL sources stay public to the team.
 database/local/
+
+# Runtime menu uploads: allow only the reviewed product images; ignore other uploads.
+/backend/app/static/uploads/menu/*
+!/backend/app/static/uploads/menu/1f6ee4ea540f48d4ada854ffe665e237.png
+!/backend/app/static/uploads/menu/2f29af513fc442c7a3052d5d3676b082.png
+!/backend/app/static/uploads/menu/46d01cceca59422384f3a6e02f9cbb9b.png
+!/backend/app/static/uploads/menu/5c640ee80c27452ca8d1efc1608ea23f.png
+!/backend/app/static/uploads/menu/634b22e0fc54472fa5fbc54dce9ba2d7.png
+!/backend/app/static/uploads/menu/8d07aab2f1924ddb92d25b2c57bae9c3.png
+!/backend/app/static/uploads/menu/9d258a5909d84d538ec307e6b233de55.png
+!/backend/app/static/uploads/menu/d0dd5ab6876044319b885ac28bcc6b96.png
+!/backend/app/static/uploads/menu/d2454187308041cfb44ccb4f7fe405f8.png
+!/backend/app/static/uploads/menu/f2f73ec287a24597bdde8411d8515721.png

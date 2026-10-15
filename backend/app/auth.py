@@ -23,6 +23,7 @@ POLICY = {"health": BOTH, "tables": BOTH, "table_change": ADMIN, "availability":
           "employee_options": BOTH, "payment_attribution": BOTH}
 for operation in ('staff_accounts_list', 'staff_account_create', 'staff_account_update', 'staff_account_reset'):
     POLICY[operation] = ADMIN
+POLICY["menu_item_image"] = ADMIN
 for entity in ("customers", "menu-items", "employees"):
     for action in ("list", "get", "create", "update", "delete"):
         POLICY[entity + "_" + action] = (

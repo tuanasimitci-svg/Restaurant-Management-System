@@ -60,6 +60,7 @@ CREATE TABLE Menu_Items (
   item_name VARCHAR(120) NOT NULL,
   description VARCHAR(500) NULL,
   category VARCHAR(60) NOT NULL,
+  image_path VARCHAR(255) NULL,
   current_price DECIMAL(10,2) NOT NULL,
   is_available BOOLEAN NOT NULL DEFAULT TRUE,
   PRIMARY KEY (menu_item_id),
