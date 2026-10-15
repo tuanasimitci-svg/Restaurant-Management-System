@@ -45,6 +45,7 @@ erDiagram
       string item_name
       string description
       string category
+      string image_path
       decimal current_price
       boolean is_available
     }

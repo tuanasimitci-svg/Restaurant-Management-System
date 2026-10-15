@@ -76,6 +76,7 @@ Roles describe restaurant work. Application authentication and access permission
 | item_name | VARCHAR(120) | NN | Nonblank display name; names may repeat |
 | description | VARCHAR(500) | NULL | Optional description |
 | category | VARCHAR(60) | NN | Nonblank category label |
+| image_path | VARCHAR(255) | NULL | Relative path to a validated local menu image; uploads are not stored in Git |
 | current_price | DECIMAL(10,2) | NN | Strictly positive final price |
 | is_available | BOOLEAN | NN, TRUE | Whether new order lines may use the item |
 

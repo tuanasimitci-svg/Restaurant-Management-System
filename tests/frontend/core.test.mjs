@@ -49,6 +49,13 @@ test('API wrapper sends mutation as same-origin JSON and handles 204',async()=>{
     assert.deepEqual(await request('/payments',{method:'POST',body:{amount:'12.50'}}),{payment_id:1});
   }finally{globalThis.fetch=original;}
 });
+test('API wrapper sends multipart files without overriding the browser boundary',async()=>{
+  const originalFetch=globalThis.fetch,originalDocument=globalThis.document;
+  try{globalThis.document={querySelector:()=>({content:'test-csrf-token'})};const body=new FormData();body.append('image',new Blob(['image-bytes']), 'upload');
+    globalThis.fetch=async(url,options)=>{assert.equal(url,'/api/menu-items/1/image');assert.equal(options.headers['X-CSRF-Token'],'test-csrf-token');assert.equal(options.headers['Content-Type'],undefined);assert.equal(options.body,body);return {status:200,ok:true,json:async()=>({data:{image_path:'uploads/menu/example.png'}})};};
+    assert.deepEqual(await request('/menu-items/1/image',{method:'POST',body}),{image_path:'uploads/menu/example.png'});
+  }finally{globalThis.fetch=originalFetch;globalThis.document=originalDocument;}
+});
 test('API business rejection retains server message',async()=>{
   const original=globalThis.fetch;
   try{globalThis.fetch=async()=>({status:409,ok:false,json:async()=>({error:{message:'Reservation overlaps an active booking'}})});

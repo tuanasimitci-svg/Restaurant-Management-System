@@ -71,8 +71,9 @@ export async function request(path, {method = 'GET', body} = {}) {
   const timeout = setTimeout(() => controller.abort(), 15000);
   try {
     const csrf = globalThis.document?.querySelector?.('meta[name="csrf-token"]')?.content;
-    const response = await fetch(`/api${path}`, {method, headers: {'Accept': 'application/json', ...(csrf && method !== 'GET' ? {'X-CSRF-Token':csrf} : {}), ...(body !== undefined ? {'Content-Type':'application/json'} : {})},
-      ...(body !== undefined ? {body: JSON.stringify(body)} : {}), signal: controller.signal, cache: 'no-store', credentials: 'same-origin'});
+    const multipart = typeof FormData !== 'undefined' && body instanceof FormData;
+    const response = await fetch(`/api${path}`, {method, headers: {'Accept': 'application/json', ...(csrf && method !== 'GET' ? {'X-CSRF-Token':csrf} : {}), ...(body !== undefined && !multipart ? {'Content-Type':'application/json'} : {})},
+      ...(body !== undefined ? {body: multipart ? body : JSON.stringify(body)} : {}), signal: controller.signal, cache: 'no-store', credentials: 'same-origin'});
     if (response.status === 204) return null;
     let payload;
     try { payload = await response.json(); } catch { throw new Error('Sunucudan beklenmeyen yanıt alındı.'); }
@@ -128,6 +129,7 @@ export function field(spec, value) {
     input.value = value === null || value === undefined ? String(spec.default ?? spec.options[0]?.[0] ?? '') : String(value);
   } else if (spec.type === 'checkbox') input = el('input', {...attrs, type:'checkbox', checked:!!(value ?? spec.default)});
   else if (spec.type === 'textarea') input = el('textarea', attrs, value ?? '');
+  else if (spec.type === 'file') input = el('input', {...attrs, type:'file', accept:spec.accept || undefined});
   else input = el('input', {...attrs, type:spec.type || 'text', step:spec.step || (spec.type === 'number' ? '1' : undefined), value:spec.type === 'datetime-local' ? String(value ?? '').slice(0,16) : value ?? spec.default ?? ''});
   if (spec.inputmode) input.setAttribute('inputmode', spec.inputmode);
   if (spec.type === 'password') input.setAttribute('autocomplete', 'new-password');
@@ -138,6 +140,7 @@ export function field(spec, value) {
 export function values(fields) {
   const result = {};
   for (const {spec, input} of fields) {
+    if (spec.type === 'file') { result[spec.name] = input.files?.[0] || null; continue; }
     let value = spec.type === 'password' ? input.value : input.value.trim();
     if (spec.type === 'checkbox') value = input.checked;
     else if (spec.numeric) value = value === '' && spec.nullable ? null : Number(value);

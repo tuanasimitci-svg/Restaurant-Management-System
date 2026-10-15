@@ -73,6 +73,9 @@ for name, (_, columns) in tables.items():
     require(diagram_columns == set(columns), f"ER columns differ for {name}")
 require("line_total" not in tables["Order_Items"][1], "Persisted line_total undermines normalization model")
 require("reservation_id" not in tables["Orders"][1], "Reservation attributes must remain separate")
+require(tables["Menu_Items"][1].get("image_path") == "VARCHAR(255)", "Menu_Items.image_path must be VARCHAR(255)")
+require(re.search(r"^  image_path VARCHAR\(255\) NULL", tables["Menu_Items"][0], re.M) is not None,
+        "Menu_Items.image_path must be nullable")
 
 for relative in (
     "README.md", "PROJECT_REQUIREMENTS.md", "DATABASE_DESIGN.md",

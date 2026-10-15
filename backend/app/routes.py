@@ -1,8 +1,13 @@
-from flask import Blueprint, jsonify, request, g
+import re
+import json
+
+from flask import Blueprint, current_app, jsonify, request, g
+from pymysql.err import OperationalError
 
 from . import services as s
 from .db import all_rows, one, transaction
 from .errors import APIError
+from .menu_images import InvalidMenuImage, store_menu_image, unlink_menu_image
 from .validation import body, boolean, choice, day, email, integer, money, page, text, timestamp
 
 api = Blueprint("api", __name__)
@@ -11,7 +16,7 @@ short_notes = lambda v: text(v, 500, True)
 CUSTOMER = {"first_name": lambda v: text(v, 80), "last_name": lambda v: text(v, 80),
             "phone": lambda v: text(v, 25, True), "email": email}
 MENU = {"item_code": lambda v: text(v, 30), "item_name": lambda v: text(v, 120),
-        "description": short_notes, "category": lambda v: text(v, 60),
+        "description": short_notes, "category": lambda v: category(v),
         "current_price": lambda v: money(v, "99999999.99"), "is_available": boolean}
 EMPLOYEE = {"employee_code": lambda v: text(v, 30), "first_name": lambda v: text(v, 80),
             "last_name": lambda v: text(v, 80), "role": choice("MANAGER", "WAITER", "CASHIER", "CHEF"),
@@ -21,6 +26,28 @@ RESERVATION = {"customer_id": integer, "table_id": integer, "starts_at": timesta
 ITEM = {"menu_item_id": integer, "quantity": lambda v: integer(v, 1, 999), "notes": short_notes}
 PAYMENT = {"order_id": integer, "employee_id": integer, "amount": money,
            "method": choice("CASH", "CARD", "BANK_TRANSFER"), "payment_reference": lambda v: text(v, 80)}
+
+
+@api.before_request
+def limit_api_payloads():
+    if request.content_length is None:
+        return
+    image_upload = (request.endpoint == "api.menu_item_image" or
+                    request.path == "/api/menu-items" and request.method == "POST" and
+                    request.mimetype == "multipart/form-data")
+    limit = (current_app.config["MENU_IMAGE_MAX_BYTES"] + 256 * 1024
+             if image_upload else current_app.config["API_JSON_MAX_BYTES"])
+    if request.content_length > limit:
+        raise APIError("İstek boyutu izin verilen sınırı aşıyor.", 413, "payload_too_large")
+
+
+def category(value):
+    if not isinstance(value, str):
+        raise ValueError("must be nonblank text within 60 characters")
+    normalized = re.sub(r"\s+", " ", value).strip()
+    if not normalized or len(normalized) > 60:
+        raise ValueError("must be nonblank text within 60 characters")
+    return normalized
 
 
 @api.get("/health")
@@ -46,9 +73,43 @@ def register_entity(entity, fields, required, defaults):
 
     @transaction
     def create(c):
-        data = body(fields, required, defaults)
-        identifier = s.insert(c, table, data)
-        return jsonify(data=s.entity_get(c, entity, identifier)), 201
+        image_path = None
+        uploads = []
+        if entity == "menu-items" and request.mimetype == "multipart/form-data":
+            try:
+                payload = json.loads(request.form.get("payload", ""))
+            except (TypeError, ValueError) as error:
+                raise APIError("Ürün bilgileri geçersiz.") from error
+            data = body(fields, required, defaults, payload=payload)
+            uploads = request.files.getlist("image")
+            if len(uploads) != 1:
+                for upload in uploads:
+                    upload.close()
+                raise APIError("Ürün görseli eksik veya geçersiz.")
+            try:
+                c.execute("SELECT image_path FROM Menu_Items LIMIT 0")
+            except OperationalError as error:
+                uploads[0].close()
+                if error.args and error.args[0] == 1054:
+                    raise APIError("Görsel yüklemek için menü görseli migration'ı uygulanmalı.", 503, "migration_required") from error
+                raise
+            try:
+                image_path = store_menu_image(uploads[0], current_app.config["MENU_UPLOAD_DIR"], current_app.config["MENU_IMAGE_MAX_BYTES"])
+            except InvalidMenuImage as error:
+                raise APIError(str(error)) from error
+            finally:
+                uploads[0].close()
+            data["image_path"] = image_path
+        else:
+            data = body(fields, required, defaults)
+        try:
+            identifier = s.insert(c, table, data)
+            result = s.entity_get(c, entity, identifier)
+        except Exception:
+            if image_path and not unlink_menu_image(image_path, current_app.config["MENU_UPLOAD_DIR"]):
+                current_app.logger.error("New menu upload cleanup failed")
+            raise
+        return jsonify(data=result), 201
 
     @transaction
     def change(c, identifier):
@@ -79,6 +140,33 @@ def register_entity(entity, fields, required, defaults):
 register_entity("customers", CUSTOMER, ("first_name", "last_name"), {"phone": None, "email": None})
 register_entity("menu-items", MENU, ("item_code", "item_name", "category", "current_price"), {"description": None, "is_available": True})
 register_entity("employees", EMPLOYEE, ("employee_code", "first_name", "last_name", "role", "hired_on"), {"email": None, "is_active": True})
+
+
+@api.post("/menu-items/<int:identifier>/image")
+@transaction
+def menu_item_image(c, identifier):
+    uploads = request.files.getlist("image")
+    if len(uploads) != 1:
+        for upload in uploads:
+            upload.close()
+        raise APIError("Tek bir ürün görseli seçin.")
+    row = s.entity_get(c, "menu-items", identifier, True)
+    if "image_path" not in row:
+        uploads[0].close()
+        raise APIError("Görsel yüklemek için menü görseli migration'ı uygulanmalı.", 503, "migration_required")
+    try:
+        image_path = store_menu_image(uploads[0], current_app.config["MENU_UPLOAD_DIR"], current_app.config["MENU_IMAGE_MAX_BYTES"])
+    except InvalidMenuImage as error:
+        raise APIError(str(error)) from error
+    finally:
+        uploads[0].close()
+    try:
+        s.update(c, "Menu_Items", "menu_item_id", identifier, {"image_path": image_path})
+    except Exception:
+        if not unlink_menu_image(image_path, current_app.config["MENU_UPLOAD_DIR"]):
+            current_app.logger.error("New menu upload cleanup failed")
+        raise
+    return jsonify(data={"image_path": image_path})
 
 
 @api.get("/tables")

@@ -28,3 +28,33 @@ Migration 002 follows 001 and adds only must_change_password plus its CHECK.
 Run 002_status.sql first; skip ALTER if already present. Private backup and owner
 approval are required for live application. The owner approved and applied it on
 2026-10-14. Existing rows/hashes remain. MySQL runtime remains untested.
+
+## Menu image path migration 003
+
+`003_menu_item_image_path.sql` adds one nullable `VARCHAR(255)` column to `Menu_Items`.
+It does not update or remove existing product rows; existing image paths remain `NULL`.
+`003_menu_item_image_path_status.sql` reports whether the column exists. Inspect that
+result before deciding whether to apply the forward migration; never rerun blindly.
+
+Migration 003 was applied on 2026-10-15 to the local `restaurant_management_db` after the
+database dump was verified as non-empty and structurally plausible. The server reported
+version `26.7.0`. Verification confirmed a nullable `VARCHAR(255)` column and matching
+before/after fingerprints for all 10 existing `Menu_Items` rows. This was not a restore
+test, and the server's vendor/version-family compatibility has not been independently
+certified. A separate temporary schema test also passed both forward and rollback SQL.
+
+Before production use, back up both the database and `backend/app/static/uploads/menu/`.
+The rollback SQL drops the image path column and therefore loses stored image references;
+it does not delete image files. Restore the database and upload directory together when
+restoring a backup. Check the status query before applying the migration to any other
+database; never rerun it blindly.
+
+The statements use common MySQL/MariaDB syntax: `ADD COLUMN ... AFTER`, `DROP COLUMN`,
+and a status query against `INFORMATION_SCHEMA.COLUMNS`. The status query checks the
+connection's current schema (`DATABASE()`), so select `restaurant_management_db` first.
+The scripts contain no engine-specific clauses. That does not certify runtime behavior:
+`ALTER TABLE` may block writes or rebuild the table depending on engine version and table
+properties. No `ALGORITHM` or `LOCK` option is forced because supported online-DDL options
+differ by engine/version. Validate separately on disposable MySQL 8.0.16+ and MariaDB
+10.4.32 schemas, and plan for a maintenance window on the live database. DDL implicitly
+commits on these engines; do not treat a client transaction as a rollback mechanism.

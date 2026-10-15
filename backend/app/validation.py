@@ -70,8 +70,11 @@ def boolean(value):
     return int(value)
 
 
-def body(fields, required=(), defaults=None, partial=False):
-    data = request.get_json()
+_REQUEST_JSON = object()
+
+
+def body(fields, required=(), defaults=None, partial=False, payload=_REQUEST_JSON):
+    data = request.get_json() if payload is _REQUEST_JSON else payload
     if not isinstance(data, dict):
         raise APIError("JSON object required")
     unknown = set(data) - set(fields)
