@@ -8,10 +8,12 @@ Send Content-Type: application/json; commands without fields require `{}`. Respo
 
 Money is an exact decimal **string**, e.g. `"12.50"`; JSON floats are rejected. IDs/quantities are integers and input flags are JSON booleans. Timestamps use whole-second local Europe/Istanbul ISO format without an offset, e.g. `2026-10-11T18:00:00`. Database sessions set strict SQL mode, READ COMMITTED and `time_zone='+03:00'`; no global settings change. Response monetary values are two-decimal strings; dates/times use ISO strings. Database boolean columns are returned as 0/1.
 
-Unknown fields, invalid types/lengths, malformed emails, blank required text and out-of-range values are rejected. PATCH requires at least one permitted field. IDs, timestamps, arbitrary statuses, order totals and historical prices are not client writable. Optional text accepts null; provided text must be nonblank. Lists accept limit (1–500, default 100) and offset (0–1,000,000, default 0); arrays are ordered and do not include a total-count wrapper.
+Unknown fields, invalid types/lengths, malformed emails, blank required text and out-of-range values are rejected. PATCH requires at least one permitted field. Generated IDs, created/closed timestamps, arbitrary statuses, order totals and historical prices are not client writable; reservation start/end and referenced IDs are accepted only in the documented fields. Optional text accepts null; provided text must be nonblank. Lists accept limit (1–500, default 100) and offset (0–1,000,000, default 0); arrays are ordered and do not include a total-count wrapper.
 
 | HTTP | Meaning |
 |---|---|
+| 401 | Oturum yok, süresi dolmuş veya kimlik geçersiz |
+| 403 | Rol yetkisiz, CSRF geçersiz veya zorunlu parola değişikliği |
 | 400 / 415 | Malformed JSON / unsupported content type |
 | 404 / 405 | Missing resource or route / unsupported method |
 | 409 | Business conflict, duplicate key or referenced entity deletion |
@@ -129,12 +131,12 @@ Examples with seed IDs are documentation only; do not run mutations against seed
 
 ## Integrity boundary
 
-No endpoint drops/reseeds schemas, changes accounts, rewrites computed totals, deletes orders/reservations/payments, or reopens terminal orders. Referenced entity deletion is rejected by RESTRICT; retire menu/staff with flags. API business rules require cooperating writers to follow the parent-lock protocol. Administrative phpMyAdmin/root SQL can still bypass cross-row rules: schema/accounts were unchanged. READ COMMITTED does not imply universal serializability. See docs/TRANSACTIONS.md and docs/VALIDATION.md for tested schedules and remaining limits.
+No business endpoint drops/reseeds schemas or rewrites computed totals; dedicated ADMIN staff-account and authentication endpoints manage account lifecycle. Business endpoints never delete orders/reservations/payments or reopen terminal orders. Referenced entity deletion is rejected by RESTRICT; retire menu/staff with flags. API business rules require cooperating writers to follow the parent-lock protocol. Administrative phpMyAdmin/root SQL can still bypass cross-row rules: cross-row rules require the service protocol. READ COMMITTED does not imply universal serializability. See docs/TRANSACTIONS.md and docs/VALIDATION.md for tested schedules and remaining limits.
 
 ## Role-based branch extension (2026-10-12)
 
 This section supersedes earlier statements that authentication is unimplemented.
-The original 36 business operations remain; GET /api/employee-options and
+The original business operations remain; GET /api/employee-options and
 GET /api/payments/<id>/attribution are additional role-filtered reads.
 GET /api/auth/csrf, POST /api/auth/login, GET /api/auth/me and
 POST /api/auth/logout provide session authentication. Login JSON fields are
@@ -147,7 +149,84 @@ role or invalid CSRF: 403. Role policy and bootstrap: docs/ROLE_AUTH_GUIDE.md.
 Five operations added: GET/POST /api/staff-accounts, PATCH
 /api/staff-accounts/<employee_id>, POST /api/staff-accounts/<employee_id>/password,
 and POST /api/auth/change-password. Exact fields/role rules and response behavior
-are in docs/ACCOUNT_MANAGEMENT.md. All original 36 operations remain. STAFF
+are in docs/ACCOUNT_MANAGEMENT.md. Existing business operations remain. STAFF
 payments may omit employee_id; the server derives it from the login and rejects
 a different supplied employee. Temporary-password identities cannot use business
 APIs until a successful password change followed by new login.
+
+## Reservation day filtering and shared table display
+
+ADMIN and STAFF can read `GET /api/reservations?date=2035-10-20&limit=100&offset=0`.
+`date` is optional, strictly YYYY-MM-DD, a real calendar date in
+1000-01-01 through 9999-12-30. Present-but-empty, invalid or out-of-range values
+return 422 `validation_error`. Omit `date` to restore unfiltered listing;
+`date=` does not clear the filter. A valid empty result is 200 `{"data":[]}`.
+
+The backend uses local Europe/Istanbul DATETIME bounds before LIMIT/OFFSET:
+`starts_at < next_day_midnight AND ends_at > selected_day_midnight`.
+A previous-day booking extending into the day is included; one ending exactly
+at its midnight is excluded. Ordering is `starts_at, reservation_id` with or
+without the filter. The date endpoint includes all statuses; it does not itself
+restrict results to active reservations.
+
+The shared ADMIN/STAFF floor view reads all matching pages with the existing
+`all()` helper, then uses only CONFIRMED/SEATED records for the green Rezerve
+badge. Inactive tables remain grey; live order occupancy remains separate.
+The badge represents a booking during the day, not all-day unavailability.
+OFFSET pages are separate requests without a shared snapshot: concurrent writes
+can cause missed/repeated records. The display is advisory; locked backend
+creation checks still arbitrate conflicts. No snapshot guarantee is claimed.
+
+## Session, CSRF and role reference
+
+Use a cookie-preserving client: GET `/api/auth/csrf` returns
+`{"data":{"csrf_token":"<TOKEN>"}}`. POST `/api/auth/login` accepts
+`username`, `password`, `role` (ADMIN/STAFF), and the prelogin token in
+`X-CSRF-Token`. Enter credentials privately, never in shared examples/logs.
+After login use the newly returned token and the same session cookie. The
+same-origin UI manages this automatically. POST/PATCH/DELETE, including login,
+logout and password changes, require CSRF. Supplied Origin must match the host.
+Anonymous business requests return 401 before the CSRF gate; authenticated
+requests with missing/invalid CSRF return 403. A STAFF forbidden POST test needs
+valid CSRF to prove role denial rather than only CSRF denial.
+
+| Operation | ADMIN | STAFF |
+| --- | --- | --- |
+| GET tables / availability / reservations | Yes | Yes |
+| POST/PATCH/cancel reservations | Yes | Yes |
+| POST tables; PATCH table settings | Yes | No (403) |
+| Customer list/detail/create | Yes | Yes |
+| Customer update/delete; employee/account management; reports | Yes | No (403) |
+| Menu item list/detail | Yes | Yes |
+| Menu mutations/image upload | Yes | No (403) |
+
+STAFF cannot open the customer management or menu management pages even though
+customer reads/creation and menu reads support its workflow APIs. STAFF identity
+requires an active linked WAITER/CASHIER; temporary-password users must change
+password and log in again before business access.
+
+POST `/api/tables` example:
+
+```json
+{"table_number":12,"capacity":4,"is_active":true}
+```
+
+201 example (generated ID is illustrative):
+
+```json
+{"data":{"table_id":123,"table_number":12,"capacity":4,"is_active":1}}
+```
+
+422 `validation_error` rejects missing/unknown/invalid fields; 409 `conflict`
+rejects duplicate table_number through the database UNIQUE constraint. Reservation
+capacity/inactive/overlap rejection uses 409 `business_conflict`; invalid input
+uses 422 `validation_error`. Duplicate customer email is 409 `conflict`.
+Errors use `{"error":{"code":"<CODE>","message":"<LOCALIZED_MESSAGE>"}}`.
+Successful reservation POST is 201 with the generated reservation row in `data`,
+not a nested customer response. These examples do not imply seed IDs exist.
+
+For safe installation and conditional migration decisions use
+[TEAM_SETUP](docs/TEAM_SETUP.md). The built-in base MariaDB schema already has
+image_path; migration 003 must not be applied blindly. API startup performs no
+migration. Current mock/DOM regression results do not certify live database,
+concurrency or browser behavior for the rebuilt features.

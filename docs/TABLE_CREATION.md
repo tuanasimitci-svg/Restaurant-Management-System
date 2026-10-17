@@ -29,7 +29,8 @@ Başarı: 201 ve `{"data": {"table_id": ..., "table_number": 12, "capacity": 4,
 "is_active": 1}}`. `is_active` cevapta veritabanının sayısal boolean değeri olabilir.
 Hatalı/eksik/bilinmeyen alanlar: 422 `validation_error`.
 Mükerrer masa numarası: 409 `conflict`, Türkçe kullanıcı mesajı.
-Oturum yoksa geçerli CSRF kontrolünden sonra 401; CSRF yok/geçersiz ise 403.
+Anonim business isteği CSRF kontrolünden önce 401 alır. Oturum varsa CSRF
+yok/geçersiz ise 403; STAFF rol reddini test etmek için geçerli CSRF gerekir.
 
 ## Transaction ve UNIQUE
 
@@ -73,3 +74,15 @@ UNIQUE hata dönüşümü ve rollback akışını test eder. Frontend testi sent
 fetch kullanır. Bunlar gerçek MariaDB kilit/eşzamanlılık, gerçek hesap izinleri veya
 gerçek tarayıcı davranışı için kanıt değildir. Bu kontroller ayrıca onaylanmış,
 izole bir test ortamında yapılmalıdır; mevcut iş verilerine test kaydı eklenmemelidir.
+
+## Ekip kurulumu ve regresyon
+
+Güncel [ekip rehberi](TEAM_SETUP.md) yeni ve mevcut kurulumları ayırır.
+Bu özellik yeni DDL gerektirmez; temel şemadaki AUTO_INCREMENT ve UNIQUE korunur.
+003 menü görseli migration'ı masa oluşturmanın parçası değildir; var olan
+image_path sütununa tekrar uygulanmaz. `git pull` izin veya şema güncellemez.
+
+ADMIN/STAFF aynı masa kartlarını kullanır; yalnız ADMIN oluşturma/ayar eylemlerini
+görür. Günlük yeşil rezervasyon etiketi anlık doluluktan ayrıdır. Bekleyen masa
+rezervasyon formu açılışı sırasında ADMIN yeni masa/ayar formu açarsa eski yanıt
+bu formu değiştiremez. Gerçek tarayıcı ve MariaDB kabulü ayrıca gereklidir.

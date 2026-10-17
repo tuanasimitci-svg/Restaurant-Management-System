@@ -73,3 +73,25 @@ retry'ı; frontend testleri sentetik DOM/fetch ile müşteri modlarını ve çif
 kontrol eder. Gerçek MariaDB kilitleri, eşzamanlı istekler, gerçek izinler ve gerçek
 tarayıcı davranışı bu testlerle doğrulanmış sayılmaz. Bunlar ayrıca onaylanmış izole
 ortamda test edilmelidir. İş verileri veya gerçek yedekler test fixture'ı değildir.
+
+## Ortak tarih ve asenkron form açılışı
+
+Masa/rezervasyon ekranları aynı `state.reservationDate` değerini kullanır. Tarih
+seçilmemişse masa kartından açılan form Europe/Istanbul bugünüyle hazırlanır;
+masa, tarih ve saatler sonradan değiştirilebilir. Rezervasyon listesindeki filtreyi
+temizlemek tarih parametresini kaldırır. Günlük yeşil Rezerve etiketi yalnız
+CONFIRMED/SEATED kayıtlarına dayanır ve bütün gün doluluk anlamına gelmez.
+
+`reserveTable()` açılış kimliği, ekran, tarih ve render sürümünü kaydeder. Gezinme,
+tarih değiştirme/temizleme, başka masa seçimi veya açık iptal/Escape eski açılışı
+geçersiz kılar. Aynı masaya çift tıklama yeni açılış başlatmaz; daha yeni masa
+seçimi eski isteğin yerini alır. Eski yanıt/hata/finally yeni formu veya butonunu
+etkilemez. Başarısızlık/iptal sonrasında tekrar açılabilir. İptal mantıksaldır:
+başlamış GET istekleri tamamlanabilir, sonuçları form açamaz; iptal veri yazmaz.
+Mevcut rezervasyon düzenleme ve çift gönderim korumaları devam eder.
+
+[TEAM_SETUP](TEAM_SETUP.md) özel ayarlar, hesap/host izinleri ve koşullu migration
+kontrollerinin güncel kaynağıdır. Yeni müşteri işlemi ayrı POST /customers değil,
+tek POST /reservations kullanır; bu atomiklik ağ tekrarı için idempotency değildir.
+Çok sayfalı OFFSET okumaları ortak snapshot sağlamaz. Nihai uygunluğu masa kilidi
+altındaki servis belirler; arayüz göstergesine güvenerek backend atlanamaz.
