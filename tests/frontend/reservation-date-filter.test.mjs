@@ -6,7 +6,8 @@ import vm from 'node:vm';
 import {el,button,all} from '../../backend/app/static/js/core.js';
 
 const source=fs.readFileSync(new URL('../../backend/app/static/js/dashboard.js',import.meta.url),'utf8');
-const bookingsSource=source.slice(source.indexOf('async function bookings()'),source.indexOf('async function createOrder('));
+const filterSource=source.slice(source.indexOf('function reservationDateFilter('),source.indexOf('async function floor()'));
+const bookingsSource=filterSource+source.slice(source.indexOf('async function bookings()'),source.indexOf('async function createOrder('));
 class NodeDouble{
   constructor(tag,text=''){Object.assign(this,{tag,text,children:[],attrs:{},events:{},value:''});}
   append(...nodes){this.children.push(...nodes);}

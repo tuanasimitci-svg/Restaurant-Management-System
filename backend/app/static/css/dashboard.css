@@ -101,3 +101,7 @@
 .table-card.is-inactive{background:#f0f1f2;border-color:#b5bbc0;border-inline-start:4px solid #7b858d}
 .table-card.is-inactive .table-card-status{background:#e2e5e7;border-color:#b5bbc0;color:#37424a}
 @media(max-width:700px){.table-card{padding:18px;gap:16px}}
+
+/* A daily reservation marker is separate from the table's current occupancy. */
+.table-card.is-reserved:not(.is-inactive){background:#edf7ef;border-color:#73a87d;border-inline-start:4px solid #2f6b3d}
+.table-reservation-badge{align-self:flex-start;max-width:100%;padding:5px 10px;border:1px solid #73a87d;border-radius:8px;background:#dceedd;color:#245530;font-size:13px;font-weight:700}
