@@ -1,5 +1,6 @@
 import re
 import json
+from datetime import datetime, time, timedelta
 
 from flask import Blueprint, current_app, jsonify, request, g
 from pymysql.err import OperationalError
@@ -209,7 +210,21 @@ def availability(c, identifier):
 @transaction
 def reservations(c):
     limit, offset = page()
-    return jsonify(data=all_rows(c, "SELECT * FROM Reservations ORDER BY starts_at, reservation_id LIMIT %s OFFSET %s", (limit, offset)))
+    where, params = "", ()
+    if "date" in request.args:
+        try:
+            value = request.args["date"]
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+                raise ValueError("use YYYY-MM-DD")
+            start = datetime.combine(day(value), time.min)
+            end = start + timedelta(days=1)
+        except (ValueError, TypeError, OverflowError) as error:
+            raise APIError("date: geçerli bir YYYY-MM-DD tarihi girin (1000-01-01 – 9999-12-30).") from error
+        # DATETIME values represent local Europe/Istanbul time, not UTC.
+        # Half-open intervals exclude reservations ending at this day's midnight.
+        where, params = " WHERE starts_at < %s AND ends_at > %s", (end, start)
+    return jsonify(data=all_rows(c, "SELECT * FROM Reservations" + where +
+                                " ORDER BY starts_at, reservation_id LIMIT %s OFFSET %s", (*params, limit, offset)))
 
 
 @api.post("/reservations")
