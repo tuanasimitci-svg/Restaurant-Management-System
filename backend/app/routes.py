@@ -182,6 +182,15 @@ def tables(c):
     return jsonify(data=rows)
 
 
+@api.post("/tables")
+@transaction
+def table_create(c):
+    fields = {"table_number": lambda v: integer(v, 1, 65535),
+              "capacity": lambda v: integer(v, 1, 100), "is_active": boolean}
+    data = body(fields, ("table_number", "capacity"), {"is_active": True})
+    return jsonify(data=s.create_table(c, data)), 201
+
+
 @api.patch("/tables/<int:identifier>")
 @transaction
 def table_change(c, identifier):

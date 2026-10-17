@@ -1,5 +1,7 @@
 from decimal import Decimal
 
+from pymysql.err import IntegrityError
+
 from .db import all_rows, one
 from .errors import APIError
 
@@ -42,6 +44,17 @@ def employee(c, identifier, roles=None):
     if not row["is_active"] or (roles and row["role"] not in roles):
         conflict("Active employee with an appropriate role required")
     return row
+
+
+def create_table(c, data):
+    # The existing UNIQUE(table_number) constraint arbitrates concurrent INSERTs.
+    try:
+        identifier = insert(c, "Restaurant_Tables", data)
+    except IntegrityError as error:
+        if error.args and error.args[0] == 1062:
+            raise APIError("Bu masa numarası zaten kullanılıyor.", 409, "conflict") from error
+        raise
+    return one(c, "SELECT * FROM Restaurant_Tables WHERE table_id=%s", (identifier,))
 
 
 def table_lock(c, identifier):

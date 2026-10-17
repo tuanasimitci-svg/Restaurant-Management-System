@@ -14,7 +14,7 @@ from .validation import body, choice
 auth = Blueprint("auth", __name__, url_prefix="/api/auth")
 ADMIN = {"ADMIN"}
 BOTH = {"ADMIN", "STAFF"}
-POLICY = {"health": BOTH, "tables": BOTH, "table_change": ADMIN, "availability": BOTH,
+POLICY = {"health": BOTH, "tables": BOTH, "table_create": ADMIN, "table_change": ADMIN, "availability": BOTH,
           "reservations": BOTH, "reservation_create": BOTH, "reservation_change": BOTH,
           "reservation_cancel": BOTH, "orders": BOTH, "order_create": BOTH, "order_get": BOTH,
           "item_create": BOTH, "item_change": BOTH, "item_delete": BOTH,
