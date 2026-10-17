@@ -239,7 +239,17 @@ def reservations(c):
 @api.post("/reservations")
 @transaction
 def reservation_create(c):
-    data = body(RESERVATION, ("customer_id", "table_id", "starts_at", "ends_at", "party_size"), {"notes": None})
+    payload = request.get_json()
+    if not isinstance(payload, dict):
+        raise APIError("Rezervasyon için JSON nesnesi gerekli.")
+    if ("customer_id" in payload) == ("new_customer" in payload):
+        raise APIError("Mevcut müşteri veya yeni müşteri bilgilerinden yalnızca birini gönderin.")
+
+    def new_customer(value):
+        return body(CUSTOMER, ("first_name", "last_name"), {"phone": None, "email": None}, payload=value)
+
+    data = body({**RESERVATION, "new_customer": new_customer},
+                ("table_id", "starts_at", "ends_at", "party_size"), {"notes": None}, payload=payload)
     return jsonify(data=s.create_reservation(c, data)), 201
 
 

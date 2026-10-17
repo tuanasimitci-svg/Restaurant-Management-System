@@ -78,6 +78,11 @@ def reservation_rules(c, data, table, exclude=0):
 
 
 def create_reservation(c, data):
+    data = dict(data)
+    new_customer = data.pop("new_customer", None)
+    if new_customer is not None:
+        # The route owns one transaction: never commit between these INSERTs.
+        data["customer_id"] = insert(c, "Customers", new_customer)
     table = table_lock(c, data["table_id"])
     reservation_rules(c, data, table)
     identifier = insert(c, "Reservations", data)

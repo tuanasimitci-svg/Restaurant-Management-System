@@ -7,18 +7,20 @@ import {el,button,all,addDays,timeLabel,request,formDialog,closeDialog,dialogIsB
 
 const source=fs.readFileSync(new URL('../../backend/app/static/js/dashboard.js',import.meta.url),'utf8');
 const helpers=source.slice(source.indexOf('const name='),source.indexOf('async function mutate('));
+const customerFieldsSource=source.slice(source.indexOf('const customerSpecs='),source.indexOf('function newCustomer('));
 const renderers=source.slice(source.indexOf('function reservationDateFilter('),source.indexOf('async function createOrder('));
 const date='2026-10-20';
 const descendants=n=>[n,...n.children.flatMap(descendants)];
 class NodeDouble{
   constructor(tag,text=''){Object.assign(this,{tag,text,children:[],attrs:{},events:{},disabled:false,open:false});this.value='';}
-  append(...nodes){this.children.push(...nodes);}
+  append(...nodes){for(const node of nodes)node.parentNode=this;this.children.push(...nodes);}
   replaceChildren(...nodes){this.children=[];this.text='';this.append(...nodes);}
   setAttribute(k,v){this.attrs[k]=v;}
   addEventListener(k,v){this.events[k]=v;}
   get value(){return this.rawValue;}set value(v){this.rawValue=String(v);}
   get textContent(){return this.text+this.children.map(c=>c.textContent).join('');}
   set textContent(v){this.text=String(v);this.children=[];}
+  closest(selector){let n=this;while(n){if(selector.startsWith('.')&&(n.className||'').split(' ').includes(selector.slice(1)))return n;n=n.parentNode;}return null;}
   get options(){return this.children.filter(n=>n.tag==='option');}
   get selectedOptions(){return this.options.filter(n=>n.value===this.value);}
   querySelector(selector){return this.querySelectorAll(selector)[0]||null;}
@@ -33,6 +35,7 @@ class NodeDouble{
     if(this.disabled)return true;
     if(this.required&&!this.value)return false;
     if(this.attrs.type==='number'&&this.value)return Number.isFinite(Number(this.value))&&Number(this.value)>=Number(this.attrs.min??-Infinity)&&Number(this.value)<=Number(this.attrs.max??Infinity);
+    if(this.attrs.type==='email'&&this.value)return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.value);
     return true;
   }
   showModal(){this.open=true;}close(){this.open=false;}
@@ -51,6 +54,7 @@ async function fixture(run,{admin=false,selectedDate=date,capacity=4}={}){
   const tables=[{table_id:31,table_number:101,capacity,is_active:1},{table_id:32,table_number:102,capacity:6,is_active:1},{table_id:33,table_number:103,capacity:4,is_active:0}];
   const customers=[{customer_id:51,first_name:'Synthetic',last_name:'Customer'}];
   const existing={reservation_id:77,table_id:31,customer_id:51,starts_at:'2026-10-22T17:00:00',ends_at:'2026-10-22T19:00:00',party_size:2,status:'CONFIRMED'};
+  const reservations=[existing];
   const calls=[],toasts=[];const control={readGate:null,postGate:null,failReads:false,failPost:false};let renders=0;
   globalThis.fetch=async(url,options)=>{
     calls.push({url,method:options.method,body:options.body?JSON.parse(options.body):undefined,csrf:options.headers['X-CSRF-Token']});
@@ -59,7 +63,14 @@ async function fixture(run,{admin=false,selectedDate=date,capacity=4}={}){
       assert.ok(path==='/api/reservations'||path==='/api/reservations/77');assert.ok(['POST','PATCH'].includes(options.method));
       if(control.postGate)await control.postGate.promise;
       if(control.failPost)return {status:409,ok:false,json:async()=>({error:{message:'Synthetic overlap'}})};
-      return response({reservation_id:88},201);
+      const payload=JSON.parse(options.body);
+      if(options.method==='POST'){
+        let customerId=payload.customer_id;
+        if(payload.new_customer){customerId=52;customers.push({...payload.new_customer,customer_id:customerId});}
+        const {new_customer,...fields}=payload;reservations.push({...fields,customer_id:customerId,reservation_id:88,status:'CONFIRMED'});
+        return response(reservations.at(-1),201);
+      }
+      return response({...existing,...payload},200);
     }
     if(path==='/api/customers'||path==='/api/tables'){
       if(control.readGate)await control.readGate.promise;
@@ -67,7 +78,7 @@ async function fixture(run,{admin=false,selectedDate=date,capacity=4}={}){
       return response(path==='/api/tables'?tables:customers);
     }
     if(path.endsWith('/availability'))return response({available:true,conflicting_reservations:[]});
-    if(path==='/api/reservations')return response([existing]);
+    if(path==='/api/reservations')return response(reservations);
     assert.fail('Unexpected request '+url);
   };
   const state={reservationDate:selectedDate,reservationOpening:false,generation:0};
@@ -77,7 +88,7 @@ async function fixture(run,{admin=false,selectedDate=date,capacity=4}={}){
     table:(headers,rows)=>el('div',{},rows.flat()),status:v=>v,
     render:async()=>{renders++;},createOrder:async()=>{},location:{},history:{pushState:()=>{}}};
   context.mutate=async(path,method,body)=>{await request(path,{method,body});await context.render();};
-  vm.createContext(context);vm.runInContext(helpers+renderers,context);
+  vm.createContext(context);vm.runInContext(helpers+customerFieldsSource+renderers,context);
   const load=()=>vm.runInContext('floor()',context),bookings=()=>vm.runInContext('bookings()',context);
   const reserve=(id=31,trigger=null)=>context.reserveTable(id,trigger);
   const field=name=>roots['dialog-body'].querySelector(`[name=${name}]`);
@@ -171,4 +182,79 @@ test('list editing still uses original values and PATCH for ADMIN and STAFF',asy
     assert.equal(f.field('day').value,'2026-10-22');assert.equal(f.field('start').value,'17:00');assert.equal(f.field('customer_id').value,'51');
     await f.submit();assert.equal(f.writes()[0].method,'PATCH');assert.equal(f.writes()[0].url,'/api/reservations/77');
   },{admin});
+});
+
+test('new customer mode submits exactly one customer method for ADMIN and STAFF',async()=>{
+  for(const admin of [false,true])await fixture(async f=>{
+    await f.reserve();await turn();
+    assert.equal(f.field('new_first_name').disabled,true);assert.equal(f.field('new_first_name').closest('.field').hidden,true);
+    f.field('customer_mode').value='new';f.field('customer_mode').events.change();
+    assert.equal(f.field('customer_id').disabled,true);assert.equal(f.field('new_first_name').required,true);
+    assert.equal(f.field('new_phone').required,false);assert.equal(f.field('new_email').required,false);
+    f.field('new_first_name').value='Synthetic';f.field('new_last_name').value='NewCustomer';
+    await f.submit();const payload=f.writes()[0].body;
+    assert.equal(Object.hasOwn(payload,'customer_id'),false);
+    assert.deepEqual(payload.new_customer,{first_name:'Synthetic',last_name:'NewCustomer',phone:null,email:null});
+    assert.equal(f.writes()[0].url,'/api/reservations');assert.equal(f.writes()[0].method,'POST');
+    assert.equal(f.writes().length,1);assert.equal(f.renders,1);
+    assert.ok((await f.bookings()).body.textContent.includes('Synthetic NewCustomer'));
+    assert.equal(f.writes().some(c=>c.url==='/api/customers'),false);
+  },{admin});
+});
+
+test('switching back to existing customer excludes all entered new-customer fields',async()=>{
+  await fixture(async f=>{
+    await f.reserve();await turn();const mode=f.field('customer_mode');mode.value='new';mode.events.change();
+    f.field('new_first_name').value='Unused';f.field('new_last_name').value='Unused';mode.value='existing';mode.events.change();
+    assert.equal(f.field('customer_id').disabled,false);assert.equal(f.field('new_first_name').disabled,true);
+    f.field('customer_id').value='51';await f.submit();
+    const payload=f.writes()[0].body;assert.equal(payload.customer_id,51);assert.equal(Object.hasOwn(payload,'new_customer'),false);
+    assert.equal(Object.keys(payload).some(k=>k.startsWith('new_')||k==='customer_mode'),false);
+  });
+});
+
+test('new customer required names and email validity prevent invalid submissions',async()=>{
+  await fixture(async f=>{
+    await f.reserve();await turn();f.field('customer_mode').value='new';f.field('customer_mode').events.change();
+    await f.submit();assert.equal(f.writes().length,0);
+    f.field('new_first_name').value='Synthetic';f.field('new_last_name').value='Customer';f.field('new_email').value='invalid';
+    await f.submit();assert.equal(f.writes().length,0);
+    f.field('new_email').value='';f.field('new_first_name').value='   ';await f.submit();assert.equal(f.writes().length,0);
+    assert.ok(f.roots['dialog-body'].querySelector('.form-error').textContent.includes('zorunludur'));
+  });
+});
+
+test('new customer duplicate submit and cancellation retain shared form protections',async()=>{
+  await fixture(async f=>{
+    await f.reserve();await turn();f.field('customer_mode').value='new';f.field('customer_mode').events.change();
+    f.field('new_first_name').value='Synthetic';f.field('new_last_name').value='Customer';
+    descendants(f.roots['dialog-body']).find(n=>n.tag==='button'&&n.textContent==='Vazgeç').events.click();
+    assert.equal(f.writes().length,0);
+    await f.reserve();await turn();f.field('customer_mode').value='new';f.field('customer_mode').events.change();
+    f.field('new_first_name').value='Synthetic';f.field('new_last_name').value='Customer';f.control.postGate=deferred();
+    const pending=f.submit();await f.submit();assert.equal(f.writes().length,1);
+    f.control.postGate.resolve();await pending;assert.equal(dialogIsBusy(),false);
+  });
+});
+
+test('editing keeps existing-customer PATCH without exposing a new-customer mode',async()=>{
+  await fixture(async f=>{
+    const view=await f.bookings();descendants(view.body).find(n=>n.tag==='button'&&n.textContent==='Düzenle').events.click();await turn();
+    assert.equal(f.field('customer_mode'),null);assert.equal(f.field('new_first_name'),null);
+    await f.submit();assert.equal(f.writes()[0].method,'PATCH');assert.equal(Object.hasOwn(f.writes()[0].body,'new_customer'),false);
+  });
+});
+
+test('new customer contact fields are sent after trimming and conflict preserves the form',async()=>{
+  await fixture(async f=>{
+    await f.reserve();await turn();f.field('customer_mode').value='new';f.field('customer_mode').events.change();
+    f.field('new_first_name').value=' Synthetic ';f.field('new_last_name').value=' Customer ';
+    f.field('new_phone').value=' synthetic-phone ';f.field('new_email').value='synthetic@example.invalid';
+    f.control.failPost=true;await f.submit();
+    assert.deepEqual(f.writes()[0].body.new_customer,{first_name:'Synthetic',last_name:'Customer',phone:'synthetic-phone',email:'synthetic@example.invalid'});
+    assert.equal(f.customers.length,1);assert.equal(f.roots['editor-dialog'].open,true);
+    assert.equal(f.field('customer_mode').value,'new');assert.equal(f.field('new_first_name').disabled,false);
+    assert.equal(dialogIsBusy(),false);assert.equal(f.writes().length,1);
+    assert.ok(f.roots['dialog-body'].querySelector('.form-error').textContent.includes('Synthetic overlap'));
+  });
 });

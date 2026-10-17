@@ -1,6 +1,6 @@
 # Restaurant Management REST API
 
-Base URL: `http://127.0.0.1:5000/api`. Python 3.13, Flask 3.1.3, PyMySQL 1.2.3, MariaDB 10.4.32. This is a local development API; authentication/authorization and frontend are not implemented. Employee roles validate business attribution, not the identity of an HTTP caller.
+Base URL: `http://127.0.0.1:5000/api`. Python 3.13, Flask 3.1.3, PyMySQL 1.2.3, MariaDB 10.4.32. This local development API uses session authentication and ADMIN/STAFF authorization. Mutations require X-CSRF-Token; employee attribution and caller identity are separate checks.
 
 ## Conventions
 
@@ -22,7 +22,7 @@ Unknown fields, invalid types/lengths, malformed emails, blank required text and
 
 Each route executes within one transaction. Failure rolls back the complete request. SQL values use PyMySQL `%s` parameters; identifiers come only from server constants/whitelisted fields. No multi-statement connection flag or local infile is enabled. Passwords are not returned or logged.
 
-## Endpoint inventory: 36 method/path operations
+## Business endpoint inventory
 
 | Module | Methods and path | Behavior |
 |---|---|---|
@@ -34,9 +34,10 @@ Each route executes within one transaction. Failure rolls back the complete requ
 | Menu | GET / POST `/menu-items` | List / create |
 | Menu | GET / PATCH / DELETE `/menu-items/{id}` | Detail / update / delete unreferenced record |
 | Tables | GET `/tables` | Attributes, live occupancy and seated-party flag |
+| Tables | POST `/tables` | ADMIN only; create a unique numbered table; see docs/TABLE_CREATION.md |
 | Tables | PATCH `/tables/{id}` | Capacity/active flag with commitment validation |
 | Tables | GET `/tables/{id}/availability` | Advisory booking-window availability; starts_at/ends_at query parameters required |
-| Reservations | GET / POST `/reservations` | List / create CONFIRMED reservation |
+| Reservations | GET / POST `/reservations` | List (optional date=YYYY-MM-DD before pagination) / atomically create CONFIRMED reservation with existing or new customer |
 | Reservations | PATCH `/reservations/{id}` | Update/reschedule unfulfilled CONFIRMED booking |
 | Reservations | POST `/reservations/{id}/cancel` | Cancel unfulfilled CONFIRMED booking |
 | Orders | GET / POST `/orders` | List balances / create OPEN order, optional lines/reservation |
@@ -74,13 +75,41 @@ Reports accept optional start/end local timestamps as half-open `[start,end)` bo
 {"item_code":"SOUP-02","item_name":"Tomato Soup","category":"Starter","current_price":"95.00","is_available":true}
 ```
 
-**Tables:** PATCH accepts capacity (1–100) and is_active. Deactivation rejects active commitments; capacity reduction rejects bookings that no longer fit and any reduction while occupied by a live order. Availability is advisory, checks booking intervals, and holds no reservation. Current occupancy is separately returned by GET /tables. Creation always rechecks under lock. Table creation is outside this phase's requested endpoints.
+**Tables:** PATCH accepts capacity (1–100) and is_active. Deactivation rejects active commitments; capacity reduction rejects bookings that no longer fit and any reduction while occupied by a live order. Availability is advisory, checks booking intervals, and holds no reservation. Current occupancy is separately returned by GET /tables. Reservation creation always rechecks under lock. ADMIN may POST /tables with table_number (integer 1–65535), capacity (integer 1–100), and optional is_active (JSON boolean, default true); the database supplies table_id. See docs/TABLE_CREATION.md.
 
-**Reservations:** POST requires customer_id, table_id, starts_at, ends_at, party_size (1–100); optional notes (500). PATCH allows these same fields only while CONFIRMED/unlinked. Creation sets CONFIRMED. Active table/capacity and overlap with CONFIRMED/SEATED intervals are checked under parent locks; back-to-back intervals are legal. Historical windows are permitted for administrative entry; automatic seating/no-show based on the clock is not inferred.
+**Reservations:** ADMIN and STAFF may POST with table_id, starts_at, ends_at, party_size (1–100), optional notes (500), and exactly one of customer_id or new_customer. PATCH retains the existing-customer fields (customer_id, table_id, starts_at, ends_at, party_size, notes) only while CONFIRMED/unlinked; new_customer is creation-only. Creation sets CONFIRMED. Active table/capacity and overlap with CONFIRMED/SEATED intervals are checked under parent locks; back-to-back intervals are legal. Historical windows are permitted for administrative entry; automatic seating/no-show based on the clock is not inferred.
 
 ```json
 {"customer_id":1004,"table_id":1004,"starts_at":"2026-10-12T18:00:00","ends_at":"2026-10-12T20:00:00","party_size":4,"notes":null}
 ```
+
+
+New-customer alternative (synthetic data; do not send to an existing business database):
+
+```json
+{"new_customer":{"first_name":"Synthetic","last_name":"Customer","phone":null,"email":"synthetic@example.invalid"},"table_id":1,"starts_at":"2035-10-20T18:00:00","ends_at":"2035-10-20T20:00:00","party_size":2,"notes":null}
+```
+
+`new_customer` uses the Customers validators: first_name/last_name are required
+nonblank text (80 each); phone (25) and email (254, valid email syntax) are optional
+and default to null. Provided optional text must be nonblank or null. Unknown
+nested fields, both customer methods, neither method, or null customer methods
+are rejected with 422. IDs are positive integers, not JSON booleans or strings.
+
+Success returns 201 with the reservation in `data`, including the generated
+`reservation_id` and linked `customer_id`; the response is not a customer envelope.
+The existing transaction decorator begins the transaction and checks the session
+and role; route validation completes before inserts. The service then inserts the
+customer (new mode only), locks the table FOR UPDATE, checks the rules, inserts
+the reservation and commits once. Any failure rolls back both records. No separate
+POST /customers request is needed. Existing-customer mode inserts no customer.
+
+Invalid fields/time order: 422; inactive table, capacity excess or active overlap:
+409; missing referenced table/customer: 404; duplicate customer email: 409.
+A duplicate email does not silently reuse an existing customer. Session/CSRF
+requirements remain unchanged. Existing bounded transaction retries for 1205/1213
+are preserved; other failures do not gain an automatic retry. See
+[reservation customer guide](docs/RESERVATION_CUSTOMERS.md).
 
 **Orders:** POST requires employee_id and order_type (DINE_IN/TAKEAWAY). Optional customer_id (null for anonymous), table_id (required for DINE_IN, null/omitted for TAKEAWAY), reservation_id, items (max 100 initial lines). Handling employee must be active MANAGER/WAITER. Reservation must be confirmed/unfulfilled and match customer/table; creation seats it atomically. DINE_IN rejects an inactive table, another OPEN/BILLED order or another seated reservation. No header reassignment endpoint exists.
 
