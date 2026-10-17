@@ -86,7 +86,7 @@ async function fixture(run,{admin=false,selectedDate=date,capacity=4}={}){
     today:()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'}).format(new FixedDate()),
     titles:{customers:'Müşteriler',reservations:'Rezervasyonlar'},toast:(...a)=>toasts.push(a),
     table:(headers,rows)=>el('div',{},rows.flat()),status:v=>v,
-    render:async()=>{renders++;},createOrder:async()=>{},location:{},history:{pushState:()=>{}}};
+    render:async()=>{renders++;},createOrder:async()=>{},location:{pathname:'/tables'},history:{pushState:()=>{}}};
   context.mutate=async(path,method,body)=>{await request(path,{method,body});await context.render();};
   vm.createContext(context);vm.runInContext(helpers+customerFieldsSource+renderers,context);
   const load=()=>vm.runInContext('floor()',context),bookings=()=>vm.runInContext('bookings()',context);
