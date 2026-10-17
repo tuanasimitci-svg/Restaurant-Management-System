@@ -154,7 +154,7 @@ test('API page failure rejects the floor load instead of using an incomplete res
 test('order and ADMIN settings actions retain table IDs and role restrictions',async()=>{
   for(const admin of [false,true])await fixture(async f=>{
     const cards=find((await f.load()).body,'article');
-    assert.deepEqual(buttons(cards[0]).map(b=>b.textContent),admin?['Sipariş Aç','Masa Ayarları']:['Sipariş Aç']);
+    assert.deepEqual(buttons(cards[0]).map(b=>b.textContent),admin?['Sipariş Aç','Masa Ayarları','Rezervasyon Oluştur']:['Sipariş Aç','Rezervasyon Oluştur']);
     await buttons(cards[0])[0].events.click();assert.deepEqual(f.effects[0],['createOrder',1]);
     await buttons(cards[1])[0].events.click();assert.equal(f.state.order,102);
     assert.equal(f.effects.find(e=>e[0]==='navigate')[3],'/orders');
