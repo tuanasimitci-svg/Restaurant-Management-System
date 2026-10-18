@@ -1,5 +1,6 @@
 import re
 import json
+from datetime import datetime, time, timedelta
 
 from flask import Blueprint, current_app, jsonify, request, g
 from pymysql.err import OperationalError
@@ -181,6 +182,15 @@ def tables(c):
     return jsonify(data=rows)
 
 
+@api.post("/tables")
+@transaction
+def table_create(c):
+    fields = {"table_number": lambda v: integer(v, 1, 65535),
+              "capacity": lambda v: integer(v, 1, 100), "is_active": boolean}
+    data = body(fields, ("table_number", "capacity"), {"is_active": True})
+    return jsonify(data=s.create_table(c, data)), 201
+
+
 @api.patch("/tables/<int:identifier>")
 @transaction
 def table_change(c, identifier):
@@ -209,13 +219,37 @@ def availability(c, identifier):
 @transaction
 def reservations(c):
     limit, offset = page()
-    return jsonify(data=all_rows(c, "SELECT * FROM Reservations ORDER BY starts_at, reservation_id LIMIT %s OFFSET %s", (limit, offset)))
+    where, params = "", ()
+    if "date" in request.args:
+        try:
+            value = request.args["date"]
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+                raise ValueError("use YYYY-MM-DD")
+            start = datetime.combine(day(value), time.min)
+            end = start + timedelta(days=1)
+        except (ValueError, TypeError, OverflowError) as error:
+            raise APIError("date: geçerli bir YYYY-MM-DD tarihi girin (1000-01-01 – 9999-12-30).") from error
+        # DATETIME values represent local Europe/Istanbul time, not UTC.
+        # Half-open intervals exclude reservations ending at this day's midnight.
+        where, params = " WHERE starts_at < %s AND ends_at > %s", (end, start)
+    return jsonify(data=all_rows(c, "SELECT * FROM Reservations" + where +
+                                " ORDER BY starts_at, reservation_id LIMIT %s OFFSET %s", (*params, limit, offset)))
 
 
 @api.post("/reservations")
 @transaction
 def reservation_create(c):
-    data = body(RESERVATION, ("customer_id", "table_id", "starts_at", "ends_at", "party_size"), {"notes": None})
+    payload = request.get_json()
+    if not isinstance(payload, dict):
+        raise APIError("Rezervasyon için JSON nesnesi gerekli.")
+    if ("customer_id" in payload) == ("new_customer" in payload):
+        raise APIError("Mevcut müşteri veya yeni müşteri bilgilerinden yalnızca birini gönderin.")
+
+    def new_customer(value):
+        return body(CUSTOMER, ("first_name", "last_name"), {"phone": None, "email": None}, payload=value)
+
+    data = body({**RESERVATION, "new_customer": new_customer},
+                ("table_id", "starts_at", "ends_at", "party_size"), {"notes": None}, payload=payload)
     return jsonify(data=s.create_reservation(c, data)), 201
 
 

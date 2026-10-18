@@ -1,5 +1,7 @@
 from decimal import Decimal
 
+from pymysql.err import IntegrityError
+
 from .db import all_rows, one
 from .errors import APIError
 
@@ -44,6 +46,17 @@ def employee(c, identifier, roles=None):
     return row
 
 
+def create_table(c, data):
+    # The existing UNIQUE(table_number) constraint arbitrates concurrent INSERTs.
+    try:
+        identifier = insert(c, "Restaurant_Tables", data)
+    except IntegrityError as error:
+        if error.args and error.args[0] == 1062:
+            raise APIError("Bu masa numarası zaten kullanılıyor.", 409, "conflict") from error
+        raise
+    return one(c, "SELECT * FROM Restaurant_Tables WHERE table_id=%s", (identifier,))
+
+
 def table_lock(c, identifier):
     return require(one(c, "SELECT * FROM Restaurant_Tables WHERE table_id=%s FOR UPDATE", (identifier,)), "Table")
 
@@ -65,6 +78,11 @@ def reservation_rules(c, data, table, exclude=0):
 
 
 def create_reservation(c, data):
+    data = dict(data)
+    new_customer = data.pop("new_customer", None)
+    if new_customer is not None:
+        # The route owns one transaction: never commit between these INSERTs.
+        data["customer_id"] = insert(c, "Customers", new_customer)
     table = table_lock(c, data["table_id"])
     reservation_rules(c, data, table)
     identifier = insert(c, "Reservations", data)
