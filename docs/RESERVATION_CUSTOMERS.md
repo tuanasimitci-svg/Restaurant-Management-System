@@ -8,7 +8,9 @@ formu mevcut müşteriyi kullanmaya devam eder; PATCH ile yeni müşteri oluştu
 
 - **Mevcut müşteriyi seç:** Müşteri seçimi zorunludur; yeni müşteri alanları gizli ve
   devre dışıdır. Yalnız `customer_id` gönderilir.
-- **Yeni müşteri oluştur:** Ad ve soyad zorunlu; telefon ve e-posta isteğe bağlıdır.
+- **Yeni müşteri oluştur:** Yalnız ad, soyad ve telefon gösterilir; ad ve soyad
+  zorunlu, telefon isteğe bağlıdır. Rezervasyon oluşturma/düzenleme formunda
+  e-posta alanı bulunmaz ve yeni müşteri payload'ına e-posta eklenmez.
   Mevcut müşteri seçimi gizlenir/devre dışı kalır. Yalnız `new_customer` gönderilir.
 - Mod değiştirmek tek başına kayıt oluşturmaz. Diğer modun girilmiş değerleri
   gönderilen payload'a eklenmez. Boş isteğe bağlı alanlar null'a çevrilir.
@@ -31,6 +33,10 @@ seçeneklerinden tam olarak biri bulunmalıdır; ikisi birlikte veya ikisi de yo
 | `last_name` | Zorunlu, kırpıldıktan sonra boş olmayan metin, en fazla 80 karakter |
 | `phone` | İsteğe bağlı; null veya boş olmayan metin, en fazla 25 karakter |
 | `email` | İsteğe bağlı; null veya geçerli adres, en fazla 254 karakter |
+
+Bu tablo API sözleşmesidir. Rezervasyon arayüzü `email` göndermez; backend mevcut
+varsayılanıyla NULL saklar. Ayrı müşteri yönetimi ekranının e-posta alanı ve
+`Customers.email` sütunu korunur.
 
 Bilinmeyen alanlar reddedilir. Müşteri seçeneği dışındaki ortak alanlar:
 `table_id`, `starts_at`, `ends_at`, `party_size`; isteğe bağlı `notes`.

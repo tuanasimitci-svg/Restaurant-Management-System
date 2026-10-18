@@ -105,6 +105,7 @@ test('ADMIN and STAFF table action opens the existing form with table/date/capac
     assert.ok(action);await action.events.click({currentTarget:action});await turn();
     assert.equal(f.roots['editor-dialog'].open,true);assert.equal(f.roots['dialog-title'].textContent,'Rezervasyon Oluştur');
     assert.equal(f.field('table_id').value,'31');assert.equal(f.field('day').value,date);assert.equal(f.field('endday').value,date);
+    assert.equal(f.field('new_email'),null);assert.equal(f.field('email'),null);
     assert.ok(f.roots['dialog-body'].textContent.includes('Masa 101 · 4 kişi'));
     for(const name of ['customer_id','party_size','start','end'])assert.ok(f.field(name));
     assert.equal(f.writes().length,0);assert.equal(action.disabled,false);
@@ -180,6 +181,7 @@ test('list editing still uses original values and PATCH for ADMIN and STAFF',asy
     const view=await f.bookings();const edit=descendants(view.body).find(n=>n.tag==='button'&&n.textContent==='Düzenle');edit.events.click();await turn();
     assert.equal(f.roots['dialog-title'].textContent,'Rezervasyonu Düzenle');assert.equal(f.field('table_id').value,'31');
     assert.equal(f.field('day').value,'2026-10-22');assert.equal(f.field('start').value,'17:00');assert.equal(f.field('customer_id').value,'51');
+    assert.equal(f.field('new_email'),null);assert.equal(f.field('email'),null);
     await f.submit();assert.equal(f.writes()[0].method,'PATCH');assert.equal(f.writes()[0].url,'/api/reservations/77');
   },{admin});
 });
@@ -190,11 +192,12 @@ test('new customer mode submits exactly one customer method for ADMIN and STAFF'
     assert.equal(f.field('new_first_name').disabled,true);assert.equal(f.field('new_first_name').closest('.field').hidden,true);
     f.field('customer_mode').value='new';f.field('customer_mode').events.change();
     assert.equal(f.field('customer_id').disabled,true);assert.equal(f.field('new_first_name').required,true);
-    assert.equal(f.field('new_phone').required,false);assert.equal(f.field('new_email').required,false);
+    assert.equal(f.field('new_phone').required,false);assert.equal(f.field('new_email'),null);
+    assert.deepEqual(descendants(f.roots['dialog-body']).filter(n=>n.attrs.name?.startsWith('new_')).map(n=>n.attrs.name),['new_first_name','new_last_name','new_phone']);
     f.field('new_first_name').value='Synthetic';f.field('new_last_name').value='NewCustomer';
     await f.submit();const payload=f.writes()[0].body;
     assert.equal(Object.hasOwn(payload,'customer_id'),false);
-    assert.deepEqual(payload.new_customer,{first_name:'Synthetic',last_name:'NewCustomer',phone:null,email:null});
+    assert.deepEqual(payload.new_customer,{first_name:'Synthetic',last_name:'NewCustomer',phone:null});
     assert.equal(f.writes()[0].url,'/api/reservations');assert.equal(f.writes()[0].method,'POST');
     assert.equal(f.writes().length,1);assert.equal(f.renders,1);
     assert.ok((await f.bookings()).body.textContent.includes('Synthetic NewCustomer'));
@@ -213,13 +216,12 @@ test('switching back to existing customer excludes all entered new-customer fiel
   });
 });
 
-test('new customer required names and email validity prevent invalid submissions',async()=>{
+test('new customer required names prevent invalid submissions without an email field',async()=>{
   await fixture(async f=>{
     await f.reserve();await turn();f.field('customer_mode').value='new';f.field('customer_mode').events.change();
     await f.submit();assert.equal(f.writes().length,0);
-    f.field('new_first_name').value='Synthetic';f.field('new_last_name').value='Customer';f.field('new_email').value='invalid';
-    await f.submit();assert.equal(f.writes().length,0);
-    f.field('new_email').value='';f.field('new_first_name').value='   ';await f.submit();assert.equal(f.writes().length,0);
+    assert.equal(f.field('new_email'),null);
+    f.field('new_last_name').value='Customer';f.field('new_first_name').value='   ';await f.submit();assert.equal(f.writes().length,0);
     assert.ok(f.roots['dialog-body'].querySelector('.form-error').textContent.includes('zorunludur'));
   });
 });
@@ -249,12 +251,22 @@ test('new customer contact fields are sent after trimming and conflict preserves
   await fixture(async f=>{
     await f.reserve();await turn();f.field('customer_mode').value='new';f.field('customer_mode').events.change();
     f.field('new_first_name').value=' Synthetic ';f.field('new_last_name').value=' Customer ';
-    f.field('new_phone').value=' synthetic-phone ';f.field('new_email').value='synthetic@example.invalid';
+    f.field('new_phone').value=' synthetic-phone ';
     f.control.failPost=true;await f.submit();
-    assert.deepEqual(f.writes()[0].body.new_customer,{first_name:'Synthetic',last_name:'Customer',phone:'synthetic-phone',email:'synthetic@example.invalid'});
+    assert.deepEqual(f.writes()[0].body.new_customer,{first_name:'Synthetic',last_name:'Customer',phone:'synthetic-phone'});
     assert.equal(f.customers.length,1);assert.equal(f.roots['editor-dialog'].open,true);
     assert.equal(f.field('customer_mode').value,'new');assert.equal(f.field('new_first_name').disabled,false);
     assert.equal(dialogIsBusy(),false);assert.equal(f.writes().length,1);
     assert.ok(f.roots['dialog-body'].querySelector('.form-error').textContent.includes('Synthetic overlap'));
   });
+});
+
+test('standalone customer creation retains the optional email input',async()=>{
+  await fixture(async f=>{
+    const standalone=source.slice(source.indexOf('function newCustomer('),source.indexOf('async function overview('));
+    vm.runInContext(standalone+'newCustomer();',f.context);
+    assert.equal(f.roots['dialog-title'].textContent,'Yeni Müşteri');
+    assert.equal(f.field('email').attrs.type,'email');assert.equal(f.field('email').required,false);
+    assert.equal(f.writes().length,0);
+  },{admin:true});
 });
