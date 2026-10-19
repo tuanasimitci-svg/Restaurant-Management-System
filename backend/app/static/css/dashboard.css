@@ -103,5 +103,16 @@
 @media(max-width:700px){.table-card{padding:18px;gap:16px}}
 
 /* A daily reservation marker is separate from the table's current occupancy. */
+.order-filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:20px}.order-filters .field{flex:1 1 150px}.order-filters .form-error{flex-basis:100%}
+.order-category-list{max-height:48vh;overflow:auto;padding:4px;margin:16px 0}.order-category-section h3{color:var(--deep);margin:12px 0}
+.order-product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:12px;margin-bottom:20px}
+.order-product{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--turquoise-light);border-radius:12px;background:var(--cream)}
+.order-product-media{height:120px;position:relative;border-radius:8px;overflow:hidden;background:#e6eff0}.order-product-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.order-product-media [hidden]{display:none}
+.order-image-placeholder{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--deep)}.order-image-placeholder>span{font-size:30px}
+.order-product-category{color:var(--olive);font-size:12px}.order-product-price{color:var(--deep);font-weight:700}.order-product strong{overflow-wrap:anywhere}
+.order-quantity{display:flex;align-items:center;gap:6px;margin-top:auto}.order-quantity .button{padding:6px;min-width:36px;min-height:44px}.order-quantity input{min-width:0;width:100%;min-height:44px;text-align:center}
+.data-table tr[hidden]{display:none}.order-inline-panel{padding:16px;border-inline-start:3px solid var(--deep);background:var(--cream);white-space:normal}.order-inline-panel h3{margin-bottom:12px}.order-detail-product{display:flex;align-items:center;gap:12px;max-width:300px;white-space:normal;overflow-wrap:anywhere}.order-detail-product .order-product-media{width:64px;height:64px;flex-shrink:0}.order-detail-product .order-image-placeholder small{font-size:10px}.order-detail-product .order-image-placeholder>span{font-size:18px}
+.payment-form{margin:16px 0;padding:16px;border:1px solid var(--turquoise-light);border-radius:12px;background:var(--cream)}.payment-form .notice{margin-bottom:12px}.payment-form .button{min-height:44px}
+.table-orders-modal{display:grid;gap:16px;min-width:0}.table-orders-modal>.panel{margin:0;min-width:0}.table-orders-modal .table-wrap{max-width:100%}
 .table-card.is-reserved:not(.is-inactive){background:#edf7ef;border-color:#73a87d;border-inline-start:4px solid #2f6b3d}
 .table-reservation-badge{align-self:flex-start;max-width:100%;padding:5px 10px;border:1px solid #73a87d;border-radius:8px;background:#dceedd;color:#245530;font-size:13px;font-weight:700}
