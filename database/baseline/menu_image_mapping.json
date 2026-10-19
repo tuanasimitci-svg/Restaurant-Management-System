@@ -1,0 +1,20 @@
+{
+  "baseline": "TURQUOISE-BASE-1",
+  "paths_relative_to": "backend/app/static",
+  "approved_mapping": {
+    "DESSERT-01": "uploads/menu/9d258a5909d84d538ec307e6b233de55.png",
+    "DRINK-01": "uploads/menu/5c640ee80c27452ca8d1efc1608ea23f.png",
+    "DRINK-02": "uploads/menu/2f29af513fc442c7a3052d5d3676b082.png",
+    "DRINK-03": "uploads/menu/1f6ee4ea540f48d4ada854ffe665e237.png",
+    "MAIN-01": "uploads/menu/46d01cceca59422384f3a6e02f9cbb9b.png",
+    "MAIN-02": "uploads/menu/634b22e0fc54472fa5fbc54dce9ba2d7.png",
+    "MAIN-03": "uploads/menu/f2f73ec287a24597bdde8411d8515721.png",
+    "SALAD-01": "uploads/menu/d2454187308041cfb44ccb4f7fe405f8.png",
+    "SOUP-01": "uploads/menu/8d07aab2f1924ddb92d25b2c57bae9c3.png"
+  },
+  "placeholder_codes": [
+    "0125",
+    "SPECIAL-01"
+  ],
+  "note": "No database IDs or server-specific paths. Live application needs separate approval."
+}

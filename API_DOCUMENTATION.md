@@ -36,15 +36,17 @@ Each route executes within one transaction. Failure rolls back the complete requ
 | Menu | GET / POST `/menu-items` | List / create |
 | Menu | GET / PATCH / DELETE `/menu-items/{id}` | Detail / update / delete unreferenced record |
 | Tables | GET `/tables` | Attributes, live occupancy and seated-party flag |
+| Tables | GET `/tables/{id}/orders` | ADMIN/STAFF; existing table's active unpaid orders, including empty OPEN orders; normal limit/offset pagination |
 | Tables | POST `/tables` | ADMIN only; create a unique numbered table; see docs/TABLE_CREATION.md |
 | Tables | PATCH `/tables/{id}` | Capacity/active flag with commitment validation |
 | Tables | GET `/tables/{id}/availability` | Advisory booking-window availability; starts_at/ends_at query parameters required |
 | Reservations | GET / POST `/reservations` | List (optional date=YYYY-MM-DD before pagination) / atomically create CONFIRMED reservation with existing or new customer |
 | Reservations | PATCH `/reservations/{id}` | Update/reschedule unfulfilled CONFIRMED booking |
 | Reservations | POST `/reservations/{id}/cancel` | Cancel unfulfilled CONFIRMED booking |
-| Orders | GET / POST `/orders` | List balances / create OPEN order, optional lines/reservation |
+| Orders | GET / POST `/orders` | List balances with table_id, table_number and ordered_at / create OPEN order, optional lines/reservation |
 | Orders | GET `/orders/{id}` | Locked consistent detail, lines, payments and balance |
 | Orders | POST `/orders/{id}/items` | Add item; trigger captures price |
+| Orders | PUT `/orders/{id}/items` | Atomically edit existing quantities/removals and add lines; OPEN and unpaid only; ADMIN/STAFF |
 | Orders | PATCH `/orders/{id}/items/{line}` | Change OPEN line quantity |
 | Orders | DELETE `/orders/{id}/items/{line}` | Remove OPEN line |
 | Orders | POST `/orders/{id}/bill` | Freeze nonempty reconciled OPEN bill |
@@ -121,7 +123,7 @@ are preserved; other failures do not gain an automatic retry. See
 
 **Items:** POST requires menu_item_id, quantity (1–999), optional notes (500). PATCH requires only quantity. All edits require OPEN. next line_number is allocated under the order lock; trigger-managed total/unit_price are excluded from payloads. Bill/cancel commands take `{}`. Billing requires a positive audited total. Cancellation rejects terminal or paid orders. Reservation completion/cancellation follows linked order lifecycle.
 
-**Payments:** POST requires order_id, employee_id, amount (positive DECIMAL(18,2) string), method (CASH/CARD/BANK_TRANSFER), payment_reference (80). Recording employee must be active CASHIER/MANAGER. New payments require BILLED and amount <= locked balance. Matching reference plus matching order/employee/amount/method returns original receipt with 200 and idempotent_replay:true; altered payload conflicts. New receipt returns 201 and idempotent_replay:false. Full settlement closes the order/completes linked booking atomically. Refund/update/delete endpoints are not provided.
+**Payments:** POST requires order_id, amount (positive DECIMAL(18,2) string), method and payment_reference (80). ADMIN also supplies employee_id; STAFF is attributed from the authenticated session and may use CASH/CARD only. Recording employee must be active MANAGER/WAITER/CASHIER. Optional expected_table_id (positive integer or null for takeaway) is checked against the locked order's actual table before payment/replay; mismatch returns 409. It is removed from the insert data and is never stored as a payment column. Omitting the hint remains backward compatible. New payments require BILLED and amount <= locked balance. Matching reference plus matching order/employee/amount/method returns the original receipt with 200 and idempotent_replay:true; a STAFF replay must also match the actor account. Altered payload conflicts. New receipts return 201 and idempotent_replay:false. Full settlement closes the order/completes linked booking atomically. Refund/update/delete endpoints are not provided.
 
 ```json
 {"order_id":1003,"employee_id":1004,"amount":"100.00","method":"CARD","payment_reference":"LOCAL-UNIQUE-RECEIPT"}
@@ -230,3 +232,40 @@ For safe installation and conditional migration decisions use
 image_path; migration 003 must not be applied blindly. API startup performs no
 migration. Current mock/DOM regression results do not certify live database,
 concurrency or browser behavior for the rebuilt features.
+
+
+## Atomic order-line editor
+
+`PUT /api/orders/{id}/items` requires the normal authenticated ADMIN/STAFF session
+and CSRF token. The body contains no order/table/customer/employee identity fields:
+
+```json
+{
+  "expected_items": [
+    {"line_number": 1, "quantity": 2, "menu_item_id": 3, "unit_price": "20.00"}
+  ],
+  "items": [{"line_number": 1, "quantity": 3}],
+  "additions": [{"menu_item_id": 7, "quantity": 1}]
+}
+```
+
+Both existing-line arrays must cover every current line exactly once. A desired
+quantity of zero deletes a line; positive quantities are limited to 999. Additions
+use the existing create-item validator (at most 100 additions). The expected
+snapshot includes identity, quantity and captured price to detect changed/reused
+line numbers. Its prices are only compared, never written. Stale snapshots return
+409; malformed/duplicate fields return 422. Empty arrays are valid for empty orders.
+
+The order/table parent locks serialize edits with billing and payment. Only OPEN
+orders with no payment records accept changes. The same unpaid rule applies to
+existing single-line endpoints. Existing prices and notes remain untouched;
+new lines use existing database price/total triggers. The complete edit is one
+request transaction: a later invalid addition rolls back earlier removals and
+updates. Response `data` is the refreshed existing order detail, not a new order.
+No database migration is required.
+# ADMIN order-creator display (2026-10-19)
+
+`GET /api/orders` includes nullable `order_employee_name` for ADMIN only. It is
+the employee referenced by `Orders.employee_id`, not the employee who received a
+payment. STAFF response fields remain unchanged. Missing/blank names display as
+`Belirtilmemiş` in the ADMIN UI. No schema migration is required.

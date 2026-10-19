@@ -153,14 +153,14 @@ export function values(fields) {
 }
 let dialogBusy = false;
 export function closeDialog() { if (!dialogBusy) document.getElementById('editor-dialog').close(); }
-export function formDialog(title, specs, initial, onSave, validate = null, description = null) {
+export function formDialog(title, specs, initial, onSave, validate = null, description = null, content = null, saveLabel = 'Kaydet') {
   const dialog = document.getElementById('editor-dialog');
   document.getElementById('dialog-title').textContent = title;
   const fields = specs.map(spec => field(spec, initial?.[spec.name]));
   const error = el('div', {className:'form-error', role:'alert'});
-  const save = el('button', {type:'submit', className:'button primary'}, 'Kaydet');
+  const save = el('button', {type:'submit', className:'button primary'}, saveLabel);
   const cancel = button('Vazgeç', closeDialog);
-  const form = el('form', {}, description ? el('p', {className:'notice'}, description) : null, el('div', {className:'form-grid'}, fields.map(f => f.wrapper)), error, el('div', {className:'form-actions'}, cancel, save));
+  const form = el('form', {}, description ? el('p', {className:'notice'}, description) : null, el('div', {className:'form-grid'}, fields.map(f => f.wrapper)), content, error, el('div', {className:'form-actions'}, cancel, save));
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (dialogBusy || !form.reportValidity()) return;
@@ -174,7 +174,7 @@ export function formDialog(title, specs, initial, onSave, validate = null, descr
       await onSave(data);
       dialogBusy = false; dialog.close();
     } catch (err) { error.textContent = err.message; }
-    finally { dialogBusy = false; save.disabled = false; cancel.disabled = false; document.getElementById('dialog-close').disabled = false; save.textContent = 'Kaydet'; }
+    finally { dialogBusy = false; save.disabled = false; cancel.disabled = false; document.getElementById('dialog-close').disabled = false; save.textContent = saveLabel; }
   });
   document.getElementById('dialog-body').replaceChildren(form);
   if (!dialog.open) dialog.showModal();
@@ -184,6 +184,13 @@ export function confirmDialog(title, description, onConfirm) {
   document.querySelector('#dialog-body button[type="submit"]').textContent = 'Onayla';
 }
 export function dialogIsBusy() { return dialogBusy; }
+export function infoDialog(title, content) {
+  if (dialogBusy) return;
+  const dialog = document.getElementById('editor-dialog');
+  document.getElementById('dialog-title').textContent = title;
+  document.getElementById('dialog-body').replaceChildren(content, el('div', {className:'form-actions'}, button('Kapat', closeDialog)));
+  if (!dialog.open) dialog.showModal();
+}
 export function revenueChart(rows, title = 'Günlük satış') {
   if (!rows.length) return empty('Bu dönemde satış yok', 'Tamamlanmış siparişlerin olduğu bir dönem seçin.');
   // Chart coordinates use Number only for visualization; no financial writes/calculations use it.

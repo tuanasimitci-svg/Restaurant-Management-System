@@ -176,10 +176,25 @@ def tables(c):
     limit, offset = page()
     # Reservation state and present occupancy are different facts.
     rows = all_rows(c, """SELECT t.*,
-        EXISTS(SELECT 1 FROM Orders o WHERE o.table_id=t.table_id AND o.status IN ('OPEN','BILLED')) AS is_occupied,
+        EXISTS(SELECT 1 FROM Orders o JOIN v_order_balances b ON b.order_id=o.order_id
+               WHERE o.table_id=t.table_id AND o.status IN ('OPEN','BILLED')
+               AND (b.balance_due>0 OR (o.status='OPEN' AND b.total_amount=0 AND b.paid_amount=0))) AS is_occupied,
         EXISTS(SELECT 1 FROM Reservations r WHERE r.table_id=t.table_id AND r.status='SEATED') AS has_seated_party
         FROM Restaurant_Tables t ORDER BY t.table_number LIMIT %s OFFSET %s""", (limit, offset))
     return jsonify(data=rows)
+
+
+@api.get("/tables/<int:identifier>/orders")
+@transaction
+def table_orders(c, identifier):
+    s.require(one(c, "SELECT table_id FROM Restaurant_Tables WHERE table_id=%s LOCK IN SHARE MODE", (identifier,)), "Table")
+    limit, offset = page()
+    return jsonify(data=all_rows(c, """SELECT b.*, o.table_id, t.table_number, o.ordered_at
+        FROM v_order_balances b JOIN Orders o ON o.order_id=b.order_id
+        JOIN Restaurant_Tables t ON t.table_id=o.table_id
+        WHERE o.table_id=%s AND o.status IN ('OPEN','BILLED')
+          AND (b.balance_due>0 OR (o.status='OPEN' AND b.total_amount=0 AND b.paid_amount=0))
+        ORDER BY o.order_id DESC LIMIT %s OFFSET %s""", (identifier, limit, offset)))
 
 
 @api.post("/tables")
@@ -281,7 +296,14 @@ def item_list(value):
 @transaction
 def orders(c):
     limit, offset = page()
-    return jsonify(data=all_rows(c, "SELECT * FROM v_order_balances ORDER BY order_id DESC LIMIT %s OFFSET %s", (limit, offset)))
+    # Order creator, never Payments.employee_id (the receiving employee).
+    creator_column = ", NULLIF(TRIM(CONCAT_WS(' ', e.first_name, e.last_name)), '') AS order_employee_name" if g.principal['account_role'] == 'ADMIN' else ""
+    creator_join = "LEFT JOIN Employees e ON e.employee_id=o.employee_id" if creator_column else ""
+    return jsonify(data=all_rows(c, f"""SELECT b.*, o.table_id, t.table_number, o.ordered_at{creator_column}
+        FROM v_order_balances b JOIN Orders o ON o.order_id=b.order_id
+        LEFT JOIN Restaurant_Tables t ON t.table_id=o.table_id
+        {creator_join}
+        ORDER BY b.order_id DESC LIMIT %s OFFSET %s""", (limit, offset)))
 
 
 @api.post("/orders")
@@ -307,6 +329,45 @@ def order_get(c, identifier):
 def item_create(c, identifier):
     data = body(ITEM, ("menu_item_id", "quantity"), {"notes": None})
     return jsonify(data=s.add_item(c, identifier, data)), 201
+
+
+def edited_lines(value, minimum=0):
+    if not isinstance(value, list) or len(value) > 65535:
+        raise ValueError("Invalid order line list")
+    result, seen = [], set()
+    for row in value:
+        if not isinstance(row, dict) or set(row) != {"line_number", "quantity"}:
+            raise ValueError("Expected line_number and quantity")
+        line = integer(row["line_number"], 1, 65535)
+        quantity = integer(row["quantity"], minimum, 999)
+        if line in seen:
+            raise ValueError("Duplicate order line")
+        seen.add(line)
+        result.append(dict(line_number=line, quantity=quantity))
+    return result
+
+
+def expected_lines(value):
+    if not isinstance(value, list) or len(value) > 65535:
+        raise ValueError("Invalid order snapshot")
+    lines = []
+    for row in value:
+        if not isinstance(row, dict) or set(row) != {"line_number", "quantity", "menu_item_id", "unit_price"}:
+            raise ValueError("Invalid order snapshot fields")
+        lines.append(dict(line_number=integer(row["line_number"], 1, 65535),
+                          quantity=integer(row["quantity"], 1, 999),
+                          menu_item_id=integer(row["menu_item_id"]), unit_price=money(row["unit_price"])))
+    if len({row["line_number"] for row in lines}) != len(lines):
+        raise ValueError("Duplicate order snapshot line")
+    return lines
+
+
+@api.put("/orders/<int:identifier>/items")
+@transaction
+def items_replace(c, identifier):
+    fields = {"expected_items": expected_lines, "items": edited_lines, "additions": item_list}
+    data = body(fields, tuple(fields))
+    return jsonify(data=s.replace_order_items(c, identifier, data))
 
 
 @api.patch("/orders/<int:identifier>/items/<int:line>")
@@ -340,7 +401,7 @@ def order_cancel(c, identifier):
 def payment_create(c):
     from .auth import attributed_employee
     staff = g.principal['account_role'] == 'STAFF'
-    data = body(PAYMENT, tuple(k for k in PAYMENT if k != 'employee_id') if staff else tuple(PAYMENT))
+    data = body({**PAYMENT, "expected_table_id": nullable_id}, tuple(k for k in PAYMENT if k != 'employee_id') if staff else tuple(PAYMENT))
     if staff:
         if 'employee_id' in data:
             attributed_employee(data['employee_id'])

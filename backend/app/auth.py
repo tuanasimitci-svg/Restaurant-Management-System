@@ -17,7 +17,7 @@ BOTH = {"ADMIN", "STAFF"}
 POLICY = {"health": BOTH, "tables": BOTH, "table_create": ADMIN, "table_change": ADMIN, "availability": BOTH,
           "reservations": BOTH, "reservation_create": BOTH, "reservation_change": BOTH,
           "reservation_cancel": BOTH, "orders": BOTH, "order_create": BOTH, "order_get": BOTH,
-          "item_create": BOTH, "item_change": BOTH, "item_delete": BOTH,
+          "item_create": BOTH, "item_change": BOTH, "item_delete": BOTH, "items_replace": BOTH, "table_orders": BOTH,
           "order_bill": BOTH, "order_cancel": BOTH, "payment_create": BOTH, "payments": BOTH,
           "daily_sales": ADMIN, "revenue": ADMIN, "top_items": ADMIN,
           "employee_options": BOTH, "payment_attribution": BOTH}

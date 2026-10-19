@@ -184,7 +184,32 @@ def open_order(c, identifier):
     row = order_lock(c, identifier)
     if row["status"] != "OPEN":
         conflict("Only OPEN orders accept item changes")
+    if all_rows(c, "SELECT payment_id FROM Payments WHERE order_id=%s FOR UPDATE", (identifier,)):
+        conflict("Ödeme alınmış sipariş değiştirilemez.")
     return row
+
+
+def replace_order_items(c, identifier, data):
+    """Apply a complete line edit atomically under the existing parent order lock.
+
+    Existing prices/identities are never rewritten; new prices are captured by
+    the INSERT trigger. The caller's snapshot prevents silently lost edits.
+    """
+    open_order(c, identifier)
+    current = all_rows(c, "SELECT line_number, quantity, menu_item_id, unit_price FROM Order_Items WHERE order_id=%s FOR UPDATE", (identifier,))
+    actual = {r["line_number"]: (r["quantity"], r["menu_item_id"], r["unit_price"]) for r in current}
+    expected = {r["line_number"]: (r["quantity"], r["menu_item_id"], r["unit_price"]) for r in data["expected_items"]}
+    desired = {r["line_number"]: r["quantity"] for r in data["items"]}
+    if actual != expected or set(desired) != set(actual):
+        conflict("Sipariş başka bir işlemde değiştirildi. Pencereyi kapatıp yeniden açın.")
+    for line, quantity in desired.items():
+        if quantity == 0:
+            c.execute("DELETE FROM Order_Items WHERE order_id=%s AND line_number=%s", (identifier, line))
+        elif quantity != actual[line][0]:
+            c.execute("UPDATE Order_Items SET quantity=%s WHERE order_id=%s AND line_number=%s", (quantity, identifier, line))
+    for item in data["additions"]:
+        add_item(c, identifier, item)
+    return order_details(c, identifier)
 
 
 def add_item(c, identifier, data):
@@ -227,7 +252,12 @@ def transition_order(c, identifier, action):
 
 
 def record_payment(c, data):
+    data = dict(data)
+    missing = object()
+    expected_table_id = data.pop("expected_table_id", missing)
     row = order_lock(c, data["order_id"])
+    if expected_table_id is not missing and row["table_id"] != expected_table_id:
+        conflict("Seçilen masa ile sipariş eşleşmiyor. Güncel hesabı yeniden seçin.")
     existing = one(c, "SELECT * FROM Payments WHERE payment_reference=%s FOR UPDATE", (data["payment_reference"],))
     if existing:
         if all(existing[key] == data[key] for key in ("order_id", "employee_id", "amount", "method")):
