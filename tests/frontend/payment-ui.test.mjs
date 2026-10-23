@@ -24,6 +24,7 @@ async function fixture(run){
  const orders=[{order_id:50,table_id:9,table_number:42,status:'BILLED',total_amount:'100.00',paid_amount:'30.00',balance_due:'70.00',ordered_at:'2026-10-18T12:00:00'}];
  const state={},calls=[],notices=[];let renders=0,posts=0;
  const context={admin:false,state,employeeId:7,el,button,field,values,panel,empty,table,money,cents,timeLabel,paymentGroups,selectedPayment,paymentGroupKey,paymentGroupLabel,acceptsPayment,paymentTableHint,
+  createPaymentHistory:async()=>{calls.push({path:'/reports/payments'});return el('section',{},'Ödeme Geçmişi');},
   Map,Number,String,Promise,crypto:{randomUUID:()=>`synthetic-${++posts}`},label:(text,value)=>el('div',{},text,value),go:()=>el('a',{},'Siparişler'),
   text:(name,label,max)=>({name,label,max,required:true}),toast:(...args)=>notices.push(args),render:async()=>{renders++;},
   name:e=>`${e.first_name} ${e.last_name}`,job:{WAITER:'Garson'},select:(name,label,rows,key,display)=>({name,label,options:rows.map(row=>[row[key],display(row)]),numeric:true}),
@@ -89,7 +90,7 @@ test('after partial payment balance refreshes; after full payment only read-only
 test('ADMIN keeps employee selection and global history',async()=>fixture(async f=>{
  f.context.admin=true;f.state.paymentGroup='table:9';const view=await f.load();
  assert.ok(find(view.body,'select').some(n=>n.attrs.name==='employee_id'));
- assert.ok(f.calls.some(c=>c.path==='/payments'));
+ assert.ok(f.calls.some(c=>c.path==='/reports/payments'));
 }));
 
 test('fresh detail recheck prevents paying a bill closed after list loading',async()=>fixture(async f=>{

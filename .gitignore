@@ -55,3 +55,30 @@ database/local/
 !/backend/app/static/uploads/menu/d0dd5ab6876044319b885ac28bcc6b96.png
 !/backend/app/static/uploads/menu/d2454187308041cfb44ccb4f7fe405f8.png
 !/backend/app/static/uploads/menu/f2f73ec287a24597bdde8411d8515721.png
+
+# Private tailnet configs and database backups (SQL source remains tracked).
+*.env.tailnet
+*.env.local
+*.env.test
+*.env.backup
+backups/
+*.sql.gz
+*.sql.zip
+*.dump
+*.bak
+.local/
+
+# Received env files and ad-hoc raw dumps.
+env.tailnet
+*.tailnet
+*.env
+*.env.*
+!.env.example
+!**/.env.example
+*.sql
+!/database/**/*.sql
+!/tests/sql/*.sql
+**/*backup*.sql
+**/*dump*.sql
+*.cnf
+*.backup.ini

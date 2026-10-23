@@ -457,6 +457,12 @@ def payment_attribution(c, identifier):
     return jsonify(data=row)
 
 
+# A closed order is recognized only after its full amount has been collected.
+# The schema has no refunds/payment-status model; do not invent one here.
+RECOGNIZED_ORDER = """o.status='CLOSED' AND o.closed_at >= %s AND o.closed_at < %s
+    AND COALESCE((SELECT SUM(p.amount) FROM Payments p WHERE p.order_id=o.order_id),0) >= o.total_amount"""
+
+
 def report_range():
     try:
         start = timestamp(request.args.get("start", "1000-01-01T00:00:00"))
@@ -472,17 +478,18 @@ def report_range():
 @transaction
 def daily_sales(c):
     start, end = report_range()
-    return jsonify(data=all_rows(c, """SELECT DATE(closed_at) AS sales_date, COUNT(*) AS order_count,
-        SUM(total_amount) AS sales_amount FROM Orders WHERE status='CLOSED' AND closed_at >= %s
-        AND closed_at < %s GROUP BY DATE(closed_at) ORDER BY sales_date""", (start, end)))
+    return jsonify(data=all_rows(c, f"""SELECT DATE(o.closed_at) AS sales_date, COUNT(*) AS order_count,
+        SUM(o.total_amount) AS sales_amount FROM Orders o WHERE {RECOGNIZED_ORDER}
+        GROUP BY DATE(o.closed_at) ORDER BY sales_date""", (start, end)))
 
 
 @api.get("/reports/revenue")
 @transaction
 def revenue(c):
     start, end = report_range()
-    return jsonify(data=one(c, """SELECT COUNT(*) AS order_count, COALESCE(SUM(total_amount),0) AS total_revenue
-        FROM Orders WHERE status='CLOSED' AND closed_at >= %s AND closed_at < %s""", (start, end)))
+    return jsonify(data=one(c, f"""SELECT COUNT(*) AS order_count, COALESCE(SUM(o.total_amount),0) AS total_revenue,
+        COALESCE(ROUND(AVG(o.total_amount),2),0) AS average_order_amount
+        FROM Orders o WHERE {RECOGNIZED_ORDER}""", (start, end)))
 
 
 @api.get("/reports/top-items")
@@ -490,12 +497,64 @@ def revenue(c):
 def top_items(c):
     start, end = report_range()
     limit, offset = page()
-    return jsonify(data=all_rows(c, """SELECT m.menu_item_id, m.item_name, SUM(i.quantity) AS quantity_sold,
+    return jsonify(data=all_rows(c, f"""SELECT m.menu_item_id, m.item_name, SUM(i.quantity) AS quantity_sold,
         SUM(i.quantity*i.unit_price) AS item_revenue FROM Order_Items i
         JOIN Orders o ON o.order_id=i.order_id JOIN Menu_Items m ON m.menu_item_id=i.menu_item_id
-        WHERE o.status='CLOSED' AND o.closed_at >= %s AND o.closed_at < %s
+        WHERE {RECOGNIZED_ORDER}
         GROUP BY m.menu_item_id,m.item_name ORDER BY quantity_sold DESC,m.menu_item_id LIMIT %s OFFSET %s""", (start, end, limit, offset)))
 
 
 from .account_management import register_account_routes
 register_account_routes(api)
+
+
+@api.get("/reports/category-revenue")
+@transaction
+def category_revenue(c):
+    start, end = report_range()
+    return jsonify(data=all_rows(c, f"""SELECT m.category, SUM(i.quantity*i.unit_price) AS revenue
+        FROM Order_Items i JOIN Orders o ON o.order_id=i.order_id
+        JOIN Menu_Items m ON m.menu_item_id=i.menu_item_id
+        WHERE {RECOGNIZED_ORDER}
+        GROUP BY m.category ORDER BY revenue DESC,m.category""", (start, end)))
+
+
+def payment_history_filters(args):
+    """Inclusive local dates, converted to a half-open UTC+03 database range."""
+    clauses, params = [], []
+    try:
+        start = day(args['start_date']) if args.get('start_date') else None
+        end = day(args['end_date']) if args.get('end_date') else None
+        if start and end and start > end:
+            raise ValueError('Başlangıç tarihi bitiş tarihinden sonra olamaz.')
+        if start:
+            clauses.append('p.paid_at >= %s')
+            params.append(datetime.combine(start, time.min))
+        if end:
+            clauses.append('p.paid_at < %s')
+            params.append(datetime.combine(end + timedelta(days=1), time.min))
+        if args.get('table_number'):
+            clauses.append('t.table_number = %s')
+            params.append(integer(int(args['table_number']), 1, 65535))
+    except (ValueError, TypeError, OverflowError) as error:
+        raise APIError('Geçerli bir masa numarası ve tarih aralığı seçin. Başlangıç bitişten sonra olamaz.') from error
+    return (' WHERE ' + ' AND '.join(clauses) if clauses else ''), params
+
+
+@api.get("/reports/payments")
+@transaction
+def payment_history(c):
+    limit, offset = page()
+    where, params = payment_history_filters(request.args)
+    return jsonify(data=all_rows(c, """SELECT p.*, t.table_number, o.status AS order_status,
+        e.first_name, e.last_name, u.username
+        FROM Payments p LEFT JOIN Orders o ON o.order_id=p.order_id
+        LEFT JOIN Restaurant_Tables t ON t.table_id=o.table_id
+        LEFT JOIN Employees e ON e.employee_id=p.employee_id
+        LEFT JOIN Payment_Actors a ON a.payment_id=p.payment_id
+        LEFT JOIN User_Accounts u ON u.user_id=a.user_id""" + where +
+        " ORDER BY p.paid_at DESC,p.payment_id DESC LIMIT %s OFFSET %s", (*params,limit,offset)))
+
+
+from .admin_dashboard import register_dashboard_routes
+register_dashboard_routes(api, report_range, RECOGNIZED_ORDER)
