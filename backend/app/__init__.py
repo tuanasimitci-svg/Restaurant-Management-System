@@ -6,6 +6,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from flask import Flask
 from flask.json.provider import DefaultJSONProvider
+from .database_scope import validate_database_scope
 
 
 class ExactJSON(DefaultJSONProvider):
@@ -26,6 +27,7 @@ def create_app(config=None):
         DB_HOST=os.getenv("DB_HOST", "127.0.0.1"),
         DB_PORT=int(os.getenv("DB_PORT", "3306")),
         DB_NAME=os.getenv("DB_NAME", "restaurant_management_db"),
+        DB_PROFILE=os.getenv("DB_PROFILE", "local"),
         DB_USER=os.getenv("DB_USER", ""),
         DB_PASSWORD=os.getenv("DB_PASSWORD", ""),
         ALLOW_ROOT_DB=os.getenv("ALLOW_ROOT_DB", "false").lower() == "true",
@@ -44,8 +46,7 @@ def create_app(config=None):
     )
     if config:
         app.config.update(config)
-    if app.config["DB_NAME"] != "restaurant_management_db":
-        raise ValueError("Only restaurant_management_db is permitted")
+    validate_database_scope(app.config)
     if not app.config["DB_USER"]:
         raise ValueError("Set DB_USER in backend/.env")
     if app.config["DB_USER"] == "root" and not app.config["ALLOW_ROOT_DB"]:

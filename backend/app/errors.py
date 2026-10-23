@@ -55,6 +55,8 @@ def register_errors(app):
             status, code, message = 409, "conflict", "Duplicate value or referenced historical record"
         elif number in (1452, 1048, 4025, 1644, 1406, 1264):
             status, code, message = 422, "database_constraint", "Database rejected invalid data"
+        elif number in (1267, 1270, 1271):
+            status, code, message = 500, "database_query_error", "Report query could not be processed"
         elif number in (1205, 1213):
             status, code, message = 503, "transaction_busy", "Transaction busy; retry the complete request"
         else:
@@ -64,6 +66,7 @@ def register_errors(app):
         translated = {"conflict": "Kayıt zaten var veya geçmiş işlemler tarafından kullanılıyor.",
                       "database_constraint": "Veritabanı geçersiz veriyi reddetti.",
                       "transaction_busy": "İşlem yoğun. Biraz sonra yeniden deneyin.",
+                      "database_query_error": "Rapor sorgusu işlenemedi. Yöneticiye bildirin.",
                       "database_unavailable": "Veritabanına erişilemiyor."}
         return jsonify(error={"code": code, "message": translated[code]}), status
 

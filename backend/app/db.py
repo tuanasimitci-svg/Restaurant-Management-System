@@ -3,14 +3,14 @@ from functools import wraps
 
 import pymysql
 from flask import current_app
+from .database_scope import validate_database_scope
 
 SQL_MODE = "STRICT_TRANS_TABLES,ONLY_FULL_GROUP_BY,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION"
 
 
 def connect():
     cfg = current_app.config
-    if cfg["DB_NAME"] != "restaurant_management_db":
-        raise ValueError("Database scope violation")
+    validate_database_scope(cfg)
     factory = cfg.get("TEST_CONNECTION_FACTORY")
     if factory:
         if not current_app.testing:
@@ -29,7 +29,7 @@ def connect():
             cursor.execute("SET SESSION time_zone = '+03:00'")
             cursor.execute("SET SESSION innodb_lock_wait_timeout = %s", (cfg["DB_LOCK_TIMEOUT"],))
             cursor.execute("SELECT DATABASE() AS db")
-            if cursor.fetchone()["db"] != "restaurant_management_db":
+            if cursor.fetchone()["db"] != cfg["DB_NAME"]:
                 raise ValueError("Unexpected database")
         return connection
     except Exception:
