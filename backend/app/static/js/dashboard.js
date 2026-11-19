@@ -701,11 +701,20 @@ async function employeesPage(){
   {full_name:name(row),role:row.role,username:row.username,is_active:row.is_active&&row.account_active!==0?'1':'0'},
   data=>mutate(`/staff-accounts/${row.employee_id}`,'PATCH',normalize(data)));
  const reset=row=>formDialog('Reset password',[accountFields[1]],{},data=>mutate(`/staff-accounts/${row.employee_id}/password`,'POST',data,'Password reset. Existing sessions were signed out.'));
- const body=table(['Name','Role','Username','Status','Password','Actions'],rows.map(row=>[
- name(row),job[row.role],row.username||'No account',row.is_active&&(row.account_active??1)?'Active':'Inactive',
- row.user_id?(row.must_change_password?'Must change at next sign-in':'Personal password'):'—',
- el('div',{className:'row-actions'},button('Edit',()=>edit(row)),row.user_id?button('Reset password',()=>reset(row)):button('Create account',()=>attach(row)),
- button(row.is_active&&(row.account_active??1)?'Deactivate':'Activate',()=>confirmDialog('Account status','Open sessions of this account are signed out. Past records are kept.',
- ()=>mutate(`/staff-accounts/${row.employee_id}`,'PATCH',{is_active:!(row.is_active&&(row.account_active??1))}))))]));
- return {actions:[button('Add staff member',create,'primary')],body:el('div',{},body)};
+ const isActive=row=>Boolean(row.is_active&&(row.account_active??1));
+ const toggle=row=>confirmDialog(isActive(row)?`Deactivate ${name(row)}`:`Activate ${name(row)}`,'Open sessions of this account are signed out. Past records are kept.',
+  ()=>mutate(`/staff-accounts/${row.employee_id}`,'PATCH',{is_active:!isActive(row)}));
+ const password=row=>!row.user_id?el('span',{className:'muted'},'—'):row.must_change_password?el('span',{className:'text-warning'},'Must change at next sign-in'):el('span',{},'Personal password');
+ const statusDot=row=>isActive(row)?dotStatus('Active','active'):dotStatus('Inactive');
+ const sorted=[...rows].sort((a,b)=>Number(isActive(b))-Number(isActive(a)));
+ const active=rows.filter(isActive).length,inactive=rows.length-active;
+ const list=listView('Staff',['Name','Role','Username','Status','Password'],sorted.map(row=>{
+  const open=row.user_id?()=>edit(row):()=>attach(row);
+  const more=()=>moreMenu(name(row),[row.user_id?{label:'Reset password',action:()=>reset(row)}:null,{label:isActive(row)?'Deactivate':'Activate',danger:isActive(row),action:()=>toggle(row)}]);
+  return {key:row.employee_id,className:isActive(row)?null:'is-muted',open,
+   cells:[[personCell(name(row))],[job[row.role]||row.role],[row.username||el('span',{className:'muted'},'No account')],[statusDot(row)],[password(row)]],
+   actions:el('div',{},el('button',{type:'button',className:'text-button','aria-label':row.user_id?`Edit ${name(row)}`:`Create account for ${name(row)}`,onclick:open},row.user_id?'Edit':'Create account'),more()),
+   mobile:{title:personCell(name(row)),meta:[job[row.role]||row.role,row.username||'No account'].join(' · '),status:statusDot(row)},mobileActions:more()};
+ }),empty('No staff members yet'));
+ return {meta:`${active} active · ${inactive} inactive`,actions:[button('Add staff member',create,'primary','plus')],body:el('div',{className:'staff'},list.node)};
 }
