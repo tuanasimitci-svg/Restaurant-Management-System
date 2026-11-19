@@ -228,3 +228,13 @@ test('date and filter buttons toggle their popovers; table and amount fields are
   }else assert.equal(find(view.body,'button').some(n=>n.textContent==='Filtre'),false);
  },admin);
 });
+
+test('item summaries come from item_lines in the list without per-order requests',async()=>fixture(async f=>{
+ f.rows[0].item_lines=[{item_name:'Adana Kebap',quantity:2},{item_name:'Lahmacun',quantity:2},{item_name:'Ayran',quantity:3},{item_name:'Fırın Sütlaç',quantity:2},{item_name:'Çay',quantity:1}];
+ f.rows.push({...f.rows[0],order_id:51,item_lines:[]});
+ const view=await f.load();await settle();
+ assert.equal(f.requests.filter(r=>/^\/orders\/\d+$/.test(r.path)).length,0);
+ const cells=find(view.body,'td').filter(n=>n.className==='items');
+ assert.equal(cells[0].textContent,'','#51 (newest first) has no lines');
+ assert.equal(cells[1].textContent,'Adana Kebap ×2, Lahmacun ×2, Ayran ×3 +2');
+}));

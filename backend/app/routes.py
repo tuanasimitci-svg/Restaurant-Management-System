@@ -299,11 +299,12 @@ def orders(c):
     # Order creator, never Payments.employee_id (the receiving employee).
     creator_column = ", NULLIF(TRIM(CONCAT_WS(' ', e.first_name, e.last_name)), '') AS order_employee_name" if g.principal['account_role'] == 'ADMIN' else ""
     creator_join = "LEFT JOIN Employees e ON e.employee_id=o.employee_id" if creator_column else ""
-    return jsonify(data=all_rows(c, f"""SELECT b.*, o.table_id, t.table_number, o.ordered_at{creator_column}
+    rows = all_rows(c, f"""SELECT b.*, o.table_id, t.table_number, o.ordered_at{creator_column}
         FROM v_order_balances b JOIN Orders o ON o.order_id=b.order_id
         LEFT JOIN Restaurant_Tables t ON t.table_id=o.table_id
         {creator_join}
-        ORDER BY b.order_id DESC LIMIT %s OFFSET %s""", (limit, offset)))
+        ORDER BY b.order_id DESC LIMIT %s OFFSET %s""", (limit, offset))
+    return jsonify(data=s.attach_item_lines(c, list(rows)))
 
 
 @api.post("/orders")

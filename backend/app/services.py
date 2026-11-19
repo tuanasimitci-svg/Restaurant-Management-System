@@ -169,6 +169,23 @@ def order_lock(c, identifier):
     return row
 
 
+def attach_item_lines(c, rows):
+    """Add a light line preview (item name and quantity, in line order) to listed orders.
+
+    One query per listed page, so the order list no longer needs a detail request per order.
+    """
+    lines = {row["order_id"]: [] for row in rows}
+    if lines:
+        marks = ",".join(["%s"] * len(lines))
+        for line in all_rows(c, f"""SELECT i.order_id, i.line_number, m.item_name, i.quantity
+            FROM Order_Items i JOIN Menu_Items m ON m.menu_item_id=i.menu_item_id
+            WHERE i.order_id IN ({marks}) ORDER BY i.order_id, i.line_number""", tuple(lines)):
+            lines[line["order_id"]].append({"item_name": line["item_name"], "quantity": int(line["quantity"])})
+    for row in rows:
+        row["item_lines"] = lines[row["order_id"]]
+    return rows
+
+
 def order_details(c, identifier):
     row = require(one(c, "SELECT * FROM Orders WHERE order_id=%s", (identifier,)), "Order")
     row["items"] = all_rows(c, """SELECT i.*, m.item_name, i.quantity*i.unit_price AS line_total

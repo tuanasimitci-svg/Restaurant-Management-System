@@ -368,7 +368,8 @@ async function ordersPage(){
   const open=['OPEN','BILLED'].includes(order.status);
   const link=el('button',{type:'button',className:'row-link','aria-label':`Sipariş #${order.order_id} ayrıntıları`,onclick:()=>openOrder(order)},`#${order.order_id}`);
   const items=el('td',{className:'items'});const cached=summaries.get(order.order_id);
-  if(cached&&cached.key===`${order.status}|${order.total_amount}`)items.append(...summaryNodes(cached));
+  if(Array.isArray(order.item_lines))items.append(...summaryNodes(itemsSummary(order.item_lines)));
+  else if(cached&&cached.key===`${order.status}|${order.total_amount}`)items.append(...summaryNodes(cached));
   const tr=el('tr',{className:'order-row',onclick:e=>{if(e?.target?.closest?.('button'))return;openOrder(order);}},
    el('td',{},link),el('td',{},orderTableLabel(order)),el('td',{className:'num'},clock(order.ordered_at)),
    el('td',{className:'num muted'},open?(elapsedLabel(order.ordered_at,now)||'—'):'—'),items,
@@ -378,7 +379,8 @@ async function ordersPage(){
   rows.set(order.order_id,tr);return {tr,items};
  }
  async function fillSummaries(list){
-  const queue=list.filter(o=>{const c=summaries.get(o.order_id);return !(c&&c.key===`${o.status}|${o.total_amount}`);});
+  // GET /orders carries item_lines; per-order detail requests are only a fallback for responses without it.
+  const queue=list.filter(o=>{if(Array.isArray(o.item_lines))return false;const c=summaries.get(o.order_id);return !(c&&c.key===`${o.status}|${o.total_amount}`);});
   const worker=async()=>{for(let o=queue.shift();o;o=queue.shift()){try{const row=await request(`/orders/${o.order_id}`);if(row.order_id!==o.order_id)continue;
    const s=itemsSummary(row.items||[]);summaries.set(o.order_id,{key:`${o.status}|${o.total_amount}`,...s});const cell=cells.get(o.order_id);if(cell)cell.replaceChildren(...summaryNodes(s));}catch{/* summary is optional */}}};
   await Promise.all(Array.from({length:Math.min(6,queue.length)},worker));
