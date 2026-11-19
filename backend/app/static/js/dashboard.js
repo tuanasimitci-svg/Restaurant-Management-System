@@ -310,7 +310,8 @@ function itemsSummary(items){
 // Popover form used by the date and filter buttons; values merge into state.orderFilters.
 function orderFilterPopover(id,specs){
  const current=state.orderFilters||{},fields=specs.map(s=>field(s,current[s.name]||'')),error=el('p',{role:'alert',className:'form-error'});
- const form=el('form',{className:'filter-popover',id,hidden:true},el('div',{className:'filter-fields'},fields.map(f=>f.wrapper)),
+ const close=el('button',{type:'button',className:'icon-button popover-close','aria-label':'Filtreyi kapat',onclick:()=>{form.hidden=true;form.onclosepopover?.();}},icon('x'));
+ const form=el('form',{className:'filter-popover',id,hidden:true},close,el('div',{className:'filter-fields'},fields.map(f=>f.wrapper)),
   el('div',{className:'filter-actions'},el('button',{type:'submit',className:buttonClass('primary')},'Uygula'),button('Temizle',()=>{const next={...current};for(const s of specs)delete next[s.name];state.orderFilters=next;render();},'ghost')),error);
  form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;try{const next={...current,...values(fields)};filterOrders([],next);state.orderFilters=next;render();}catch(err){error.textContent=err.message;}});
  return form;
@@ -380,13 +381,23 @@ async function ordersPage(){
    ...(admin?[el('td',{},order.order_employee_name?.trim()||'Belirtilmemiş')]:[]),
    el('td',{className:`num ra${order.status==='CANCELLED'?' is-cancelled':''}`},money(order.total_amount)),
    el('td',{},orderStatusLabel(order.status)),el('td',{className:'chevron-cell'},icon('chevron')));
-  rows.set(order.order_id,tr);return {tr,items};
+  rows.set(order.order_id,tr);
+  // Small screens: the same order as one tappable list row (three lines).
+  const mobileItems=el('span',{className:'oi-items'});
+  if(Array.isArray(order.item_lines))mobileItems.append(...summaryNodes(itemsSummary(order.item_lines)));
+  else if(cached&&cached.key===`${order.status}|${order.total_amount}`)mobileItems.append(...summaryNodes(cached));
+  const meta=[clock(order.ordered_at),open?elapsedLabel(order.ordered_at,now):null,admin?order.order_employee_name?.trim():null].filter(Boolean).join(' · ');
+  const li=el('li',{},el('button',{type:'button',className:'order-item',onclick:()=>openOrder(order)},
+   el('span',{className:'oi-line'},el('span',{className:'oi-title'},`#${order.order_id} · ${orderTableLabel(order)}`),el('span',{className:`oi-amount num${order.status==='CANCELLED'?' is-cancelled':''}`},money(order.total_amount))),
+   mobileItems,
+   el('span',{className:'oi-line'},el('span',{className:'oi-meta'},meta),orderStatusLabel(order.status))));
+  return {tr,items:[items,mobileItems],li};
  }
  async function fillSummaries(list){
   // GET /orders carries item_lines; per-order detail requests are only a fallback for responses without it.
   const queue=list.filter(o=>{if(Array.isArray(o.item_lines))return false;const c=summaries.get(o.order_id);return !(c&&c.key===`${o.status}|${o.total_amount}`);});
   const worker=async()=>{for(let o=queue.shift();o;o=queue.shift()){try{const row=await request(`/orders/${o.order_id}`);if(row.order_id!==o.order_id)continue;
-   const s=itemsSummary(row.items||[]);summaries.set(o.order_id,{key:`${o.status}|${o.total_amount}`,...s});const cell=cells.get(o.order_id);if(cell)cell.replaceChildren(...summaryNodes(s));}catch{/* summary is optional */}}};
+   const s=itemsSummary(row.items||[]);summaries.set(o.order_id,{key:`${o.status}|${o.total_amount}`,...s});for(const cell of cells.get(o.order_id)||[])cell.replaceChildren(...summaryNodes(s));}catch{/* summary is optional */}}};
   await Promise.all(Array.from({length:Math.min(6,queue.length)},worker));
  }
  const cells=new Map();
@@ -396,20 +407,22 @@ async function ordersPage(){
   tabs.replaceChildren(segmented('Duruma göre filtrele',STATUS_TABS.map(([value,label])=>({value,label,count:counts[value]})),statusFilter,value=>{state.orderStatus=value;render();}));
   const visible=searched.filter(o=>statusFilter==='all'||o.status===statusFilter);
   rows.clear();cells.clear();tbody.replaceChildren();
+  const list=el('ul',{className:'order-list','aria-label':'Siparişler'});
   let group=null;
   for(const order of visible){
    const d=String(order.ordered_at).slice(0,10);
-   if(d!==group){group=d;tbody.append(el('tr',{className:'group-row'},el('td',{colspan:columns},orderDayLabel(d,day))));}
-   const {tr,items}=orderRow(order);cells.set(order.order_id,items);tbody.append(tr);
+   if(d!==group){group=d;tbody.append(el('tr',{className:'group-row'},el('td',{colspan:columns},orderDayLabel(d,day))));list.append(el('li',{className:'order-list-group'},orderDayLabel(d,day)));}
+   const {tr,items,li}=orderRow(order);cells.set(order.order_id,items);tbody.append(tr);list.append(li);
   }
-  wrap.replaceChildren(visible.length?el('table',{className:'orders-table','aria-label':'Siparişler'},el('thead',{},el('tr',{},headers.map(title=>el('th',{scope:'col',className:['Tutar'].includes(title)?'ra':null},title)),el('th',{scope:'col'},el('span',{className:'visually-hidden'},'Aç')))),tbody):empty('Bu filtrelere uygun sipariş yok'));
+  wrap.replaceChildren(...(visible.length?[list]:[]),visible.length?el('table',{className:'orders-table','aria-label':'Siparişler'},el('thead',{},el('tr',{},headers.map(title=>el('th',{scope:'col',className:['Tutar'].includes(title)?'ra':null},title)),el('th',{scope:'col'},el('span',{className:'visually-hidden'},'Aç')))),tbody):empty('Bu filtrelere uygun sipariş yok'));
   fillSummaries(visible);
   return visible;
  }
  const visible=draw();
  // A table-screen navigation or successful save may preselect one order.
  const preselected=visible.find(o=>o.order_id===state.order);if(preselected)openOrder(preselected,{focus:false});
- const toolbar=el('div',{className:'orders-toolbar'},tabs,el('div',{className:'orders-tools'},el('label',{className:'search-field'},icon('search'),search),...toggles));
+ for(const popover of [datePopover,morePopover].filter(Boolean))popover.onclosepopover=()=>toggles.forEach(b=>b.setAttribute('aria-expanded','false'));
+ const toolbar=el('div',{className:'orders-toolbar'},tabs,el('div',{className:`orders-tools${toggles.length>1?' has-two':''}`},el('label',{className:'search-field'},icon('search'),search),...toggles));
  return {meta:`${openCount} açık · ${billedCount} ödeme bekliyor`,actions:[button('Yeni sipariş',()=>createOrder(),'primary','plus')],
   body:el('div',{className:'orders'},toolbar,datePopover,morePopover,wrap),aside,openOrder};
 }

@@ -238,3 +238,21 @@ test('item summaries come from item_lines in the list without per-order requests
  assert.equal(cells[0].textContent,'','#51 (newest first) has no lines');
  assert.equal(cells[1].textContent,'Adana Kebap ×2, Lahmacun ×2, Ayran ×3 +2');
 }));
+
+test('small-screen list repeats each order as one tappable three-line row with day groups',async()=>fixture(async f=>{
+ f.rows[0].item_lines=[{item_name:'Adana Kebap',quantity:2}];f.rows[0].order_employee_name='Selin Arıkan';
+ const view=await f.load(),list=find(view.body,'ul').find(n=>n.className==='order-list');
+ const groups=find(list,'li').filter(n=>n.className==='order-list-group');assert.equal(groups.length,1);
+ const item=find(list,'button').find(n=>n.className==='order-item');
+ assert.ok(item.textContent.startsWith('#50 · Masa 42'));assert.ok(item.textContent.includes('₺70,00'));
+ assert.ok(item.textContent.includes('Adana Kebap ×2'));assert.ok(item.textContent.includes('12:00'));assert.ok(item.textContent.includes('Selin Arıkan'));
+ assert.ok(item.textContent.endsWith('Açık'));
+ await item.events.click();assert.equal(view.aside.hidden,false);assert.equal(f.state.order,50);
+},true));
+
+test('filter popover close button hides it and resets the toggle state',async()=>fixture(async f=>{
+ const view=await f.load(),form=find(view.body,'form')[0],toggle=find(view.body,'button').find(n=>n.textContent==='Tüm tarihler');
+ toggle.events.click();assert.equal(form.hidden,false);
+ find(form,'button').find(n=>n.attrs['aria-label']==='Filtreyi kapat').events.click();
+ assert.equal(form.hidden,true);assert.equal(toggle.attrs['aria-expanded'],'false');
+},true));
