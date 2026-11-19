@@ -127,7 +127,7 @@ test('empty shared date shows today on floor without forcing a filter on booking
   await fixture(async f=>{
     const view=await f.load();assert.ok(badge(find(view.body,'article')[0]));assert.equal(f.state.reservationDate,'');
     assert.equal(find(view.body,'input')[0].value,'');
-    assert.ok(view.body.textContent.includes('bütün gün dolu olduğu anlamına gelmez'));
+    assert.ok(view.body.textContent.includes('varsayılan bugün'));
     await f.loadBookings();assert.ok(f.calls.includes('/api/reservations?limit=500&offset=0'));
   },{date:'',reservations:[booking()]});
 });
@@ -196,7 +196,7 @@ test('modal has explicit empty items and API failure/retry states',async()=>{
   const card=find((await f.load()).body,'article')[0];await buttons(card)[0].events.click();
   assert.ok(f.roots['dialog-body'].textContent.includes('Siparişler yüklenemedi: Synthetic failure'));
   fail=false;await find(f.roots['dialog-body'],'button').find(b=>b.textContent==='Yeniden Dene').events.click();
-  assert.ok(f.roots['dialog-body'].textContent.includes('henüz ürün bulunmuyor'));
+  assert.ok(f.roots['dialog-body'].textContent.includes('henüz ürün yok'));
  },{tables:[tableRow(1,{is_occupied:1})],orders:[{order_id:101,table_id:1,status:'OPEN',total_amount:'0',paid_amount:'0',balance_due:'0',items:[]}]});
 });
 

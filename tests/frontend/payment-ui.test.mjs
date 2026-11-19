@@ -118,5 +118,5 @@ test('OPEN-only table stays preselected with an explanation and no payment form'
  const view=await f.load();assert.equal(find(view.body,'form').length,0);
  assert.equal(find(view.body,'select').find(n=>n.attrs.name==='payment_table').value,'table:9');
  assert.ok(view.body.textContent.includes('Masa 42 (uygun hesap yok)'));
- assert.ok(view.body.textContent.includes('hesabını önce Siparişler ekranında hazırlayın'));
+ assert.ok(view.body.textContent.includes('Önce Siparişler ekranında hesabı hazırlayın'));
 }));

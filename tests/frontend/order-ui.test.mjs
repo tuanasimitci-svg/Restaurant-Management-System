@@ -157,7 +157,7 @@ test('detail errors stay visible and retry works; empty items have an explicit m
  let failed=true;f.context.request=async()=>{if(failed)throw Error('Bağlantı kesildi');return {order_id:50,status:'OPEN',paid_amount:'0',balance_due:'0',total_amount:'0',items:[]};};
  const view=await f.load(),toggle=find(view.body,'button').find(n=>n.textContent==='Ürünleri Göster');
  await toggle.click();assert.ok(view.body.textContent.includes('Ürünler yüklenemedi: Bağlantı kesildi'));
- await toggle.click();failed=false;await toggle.click();assert.ok(view.body.textContent.includes('Bu siparişte henüz ürün bulunmuyor.'));
+ await toggle.click();failed=false;await toggle.click();assert.ok(view.body.textContent.includes('Bu siparişte henüz ürün yok.'));
 }));
 
 test('closing during a pending request ignores late content',async()=>fixture(async f=>{
