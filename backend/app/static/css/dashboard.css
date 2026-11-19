@@ -1911,9 +1911,6 @@ dialog::backdrop {
   h1 {
     font-size: var(--text-2xl);
   }
-  .page-actions {
-    width: 100%;
-  }
   .stat {
     padding: var(--space-4);
   }
@@ -2079,6 +2076,20 @@ dialog::backdrop {
   .order-tabs {
     min-width: 0;
     max-width: 100%;
+  }
+  .page-heading {
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+  .page-actions {
+    margin-left: auto;
+  }
+  .collapse-label {
+    width: var(--control-height);
+    padding: 0;
+  }
+  .collapse-label .button-label {
+    display: none;
   }
 }
 @media (prefers-reduced-motion:reduce) {

@@ -132,3 +132,11 @@ test('pending creation is submitted once and controls are restored after complet
     assert.equal(f.roots['dialog-close'].disabled,false);
   });
 });
+
+test('Masa ekle keeps its accessible name when shown as an icon-only button',async()=>{
+  await fixture(async f=>{
+    const view=await f.floor(),action=view.actions.find(n=>n.textContent==='Masa ekle');
+    assert.equal(action.attrs['aria-label'],'Masa ekle');assert.ok(action.className.includes('collapse-label'));
+    assert.ok(descendants(action).some(n=>n.tag==='svg'));
+  });
+});

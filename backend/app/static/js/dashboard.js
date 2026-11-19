@@ -239,7 +239,7 @@ async function floor(){const TABLE_FILTERS=[['all','Tümü'],['occupied','Dolu']
  }
  if(state.selectedTable&&tiles.has(state.selectedTable))selectTable(state.selectedTable,{focus:false});
  applyFilter(filter);
- return {actions:[floorDayControl(selectedDate),...(admin?[button('Masa ekle',createTable,'secondary','plus')]:[])],body:el('div',{className:'floor'},seg,grid,legend),aside,selectTable};
+ return {actions:[floorDayControl(selectedDate),...(admin?[el('button',{type:'button',className:'button secondary collapse-label','aria-label':'Masa ekle',onclick:createTable},icon('plus'),el('span',{className:'button-label'},'Masa ekle'))]:[])],body:el('div',{className:'floor'},seg,grid,legend),aside,selectTable};
 }
 async function bookings(){const selectedDate=state.reservationDate;const [rows,customers,tables]=await Promise.all([all(selectedDate?`/reservations?date=${encodeURIComponent(selectedDate)}`:'/reservations'),all('/customers'),all('/tables')]);
  const filters=reservationDateFilter(selectedDate);
