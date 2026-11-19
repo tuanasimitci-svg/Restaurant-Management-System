@@ -3,120 +3,164 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {el,button,field,values,panel,empty,table,money,cents,timeLabel} from '../../backend/app/static/js/core.js';
+import {el,button,buttonClass,field,values,empty,money,cents,timeLabel,clock,icon,dayShort,segmented,dotStatus,panelRow,listView,toggleClass} from '../../backend/app/static/js/core.js';
 import {paymentGroups,selectedPayment,paymentGroupKey,paymentGroupLabel,acceptsPayment,paymentTableHint} from '../../backend/app/static/js/payment-management.js';
+import {lineAmount} from '../../backend/app/static/js/order-management.js';
 const source=fs.readFileSync(new URL('../../backend/app/static/js/dashboard.js',import.meta.url),'utf8');
 const code=source.slice(source.indexOf('async function paymentHistoryTable('),source.indexOf('async function reportsPage('));
 class NodeDouble{
  constructor(tag,text=''){Object.assign(this,{tag,text,children:[],attrs:{},events:{},value:''});}
  append(...nodes){this.children.push(...nodes);}
+ replaceChildren(...nodes){this.children=[...nodes];this.text='';}
  setAttribute(key,value){this.attrs[key]=value;}
+ getAttribute(key){return this.attrs[key];}
  addEventListener(key,value){this.events[key]=value;}
  reportValidity(){return true;}
- click(){return this.events.click?.();}
+ click(){return this.events.click?.({});}
  get textContent(){return this.text+this.children.map(n=>n.textContent).join('');}
  set textContent(text){this.text=text;this.children=[];}
 }
 const find=(node,tag)=>[...(node.tag===tag?[node]:[]),...node.children.flatMap(n=>find(n,tag))];
+const bills=view=>find(view.body,'button').filter(b=>String(b.className).split(' ').includes('bill'));
+const methodButton=(form,label)=>find(form,'button').find(b=>b.textContent===label);
 async function fixture(run){
  const saved={document:globalThis.document,Node:globalThis.Node};globalThis.Node=NodeDouble;
  globalThis.document={createElement:t=>new NodeDouble(t),createElementNS:(_,t)=>new NodeDouble(t),createTextNode:t=>new NodeDouble('#text',String(t))};
  const orders=[{order_id:50,table_id:9,table_number:42,status:'BILLED',total_amount:'100.00',paid_amount:'30.00',balance_due:'70.00',ordered_at:'2026-10-18T12:00:00'}];
+ const payments={50:[{payment_id:5,order_id:50,amount:'30.00',method:'CARD',paid_at:'2026-10-18T12:30:00',payment_reference:'PAY-50-01'}]};
+ const report=[];
  const state={},calls=[],notices=[];let renders=0,posts=0;
- const context={admin:false,state,employeeId:7,el,button,field,values,panel,empty,table,money,cents,timeLabel,paymentGroups,selectedPayment,paymentGroupKey,paymentGroupLabel,acceptsPayment,paymentTableHint,
-  createPaymentHistory:async()=>{calls.push({path:'/reports/payments'});return el('section',{},'Payment history');},
-  Map,Number,String,Promise,crypto:{randomUUID:()=>`synthetic-${++posts}`},label:(text,value)=>el('div',{},text,value),go:()=>el('a',{},'Orders'),
+ const context={admin:false,state,employeeId:7,el,button,buttonClass,field,values,empty,money,cents,timeLabel,clock,icon,dayShort,segmented,dotStatus,panelRow,listView,toggleClass,lineAmount,
+  paymentGroups,selectedPayment,paymentGroupKey,paymentGroupLabel,acceptsPayment,paymentTableHint,URLSearchParams,
+  Map,Number,String,Promise,crypto:{randomUUID:()=>`synthetic-${++posts}`},
   text:(name,label,max)=>({name,label,max,required:true}),toast:(...args)=>notices.push(args),render:async()=>{renders++;},
   name:e=>`${e.first_name} ${e.last_name}`,job:{WAITER:'Waiter'},select:(name,label,rows,key,display)=>({name,label,options:rows.map(row=>[row[key],display(row)]),numeric:true}),
-  all:async path=>{calls.push({path});if(path==='/orders')return structuredClone(orders);if(path==='/payments'||path.startsWith('/payments?'))return [];throw Error('Unexpected list '+path);},
-  request:async(path,options)=>{calls.push({path,options});if(path==='/employee-options')return [{employee_id:7,first_name:'Synthetic',last_name:'Staff',role:'WAITER'}];if(options?.method==='POST')return {payment_id:1};if(path.startsWith('/orders/')){const row=orders.find(o=>o.order_id===Number(path.split('/').at(-1)));return {...row,items:[{item_name:'Synthetic meal',quantity:2,unit_price:'50.00',line_total:'100.00'}]};}throw Error('Unexpected request '+path);}
+  all:async path=>{calls.push({path});if(path==='/orders')return structuredClone(orders);
+   if(path.startsWith('/payments?order_id='))return structuredClone(payments[Number(path.split('=').at(-1))]||[]);
+   if(path.startsWith('/reports/payments'))return structuredClone(report);throw Error('Unexpected list '+path);},
+  request:async(path,options)=>{calls.push({path,options});if(path==='/employee-options')return [{employee_id:7,first_name:'Synthetic',last_name:'Staff',role:'WAITER'}];
+   if(path.endsWith('/attribution'))return {first_name:'Synthetic',last_name:'Cashier'};
+   if(options?.method==='POST')return {payment_id:1};
+   if(path.startsWith('/orders/')){const row=orders.find(o=>o.order_id===Number(path.split('/').at(-1)));return {...row,items:[{item_name:'Synthetic meal',quantity:2,unit_price:'50.00',line_total:'100.00'}]};}
+   throw Error('Unexpected request '+path);}
  };
  vm.createContext(context);vm.runInContext(code,context);
- try{await run({context,state,orders,calls,notices,get renders(){return renders;},load:()=>vm.runInContext('paymentsPage()',context)});}finally{Object.assign(globalThis,saved);}
+ try{await run({context,state,orders,payments,report,calls,notices,get renders(){return renders;},load:()=>vm.runInContext('paymentsPage()',context)});}finally{Object.assign(globalThis,saved);}
 }
-test('STAFF first selection is a table, and choosing a single bill shows its balance/items',async()=>fixture(async f=>{
- let view=await f.load();assert.ok(view.body.textContent.includes('Select table'));
- assert.equal(f.calls.some(c=>c.path==='/orders/50'),false);
- const picker=find(view.body,'select').find(n=>n.attrs.name==='payment_table');
- assert.deepEqual(find(picker,'option').map(n=>n.textContent),['Select a table','Table 42']);
- picker.events.change({target:{value:'table:9'}});view=await f.load();
+test('bills awaiting payment are listed as buttons and the first one opens with its balance and items',async()=>fixture(async f=>{
+ const view=await f.load();
+ assert.ok(view.body.textContent.includes('Bills awaiting payment · 1'));
+ const [bill]=bills(view);assert.equal(bill.attrs['aria-pressed'],'true');
+ assert.ok(bill.textContent.includes('Table 42'));assert.ok(bill.textContent.includes('₺70.00'));assert.ok(bill.textContent.includes('₺30.00 paid of ₺100.00'));
  assert.equal(f.state.paymentOrder,50);assert.ok(view.body.textContent.includes('Synthetic meal'));
- assert.ok(view.body.textContent.includes('70.00'));assert.ok(view.body.textContent.includes('30.00'));
+ assert.ok(view.body.textContent.includes('Paid · Card, 12:30, Synthetic Cashier'));assert.ok(view.body.textContent.includes('−₺30.00'));
  assert.equal(find(view.body,'select').some(n=>n.attrs.name==='employee_id'),false);
- assert.equal(find(view.body,'select').some(n=>n.attrs.name==='payment_order'),false);
+ assert.ok(view.body.textContent.includes('Synthetic Staff · Waiter'));
 }));
-test('multiple bills require a secondary account selection; package orders stay separate',async()=>fixture(async f=>{
- f.orders.push({...f.orders[0],order_id:51},{...f.orders[0],order_id:52,table_id:null,table_number:null});
- f.state.paymentGroup='table:9';let view=await f.load();assert.equal(f.state.paymentOrder,null);
- const picker=find(view.body,'select').find(n=>n.attrs.name==='payment_order');picker.events.change({target:{value:'51'}});
- view=await f.load();assert.ok(f.calls.some(c=>c.path==='/orders/51'));assert.equal(f.state.paymentOrder,51);
- f.state.paymentGroup='takeaway';f.state.paymentOrder=null;view=await f.load();assert.equal(f.state.paymentOrder,52);assert.ok(view.body.textContent.includes('Takeaway'));
+test('every payable bill is its own button; choosing one selects it and takeaway stays separate',async()=>fixture(async f=>{
+ f.orders.push({...f.orders[0],order_id:51,paid_amount:'0.00',balance_due:'100.00'},{...f.orders[0],order_id:52,table_id:null,table_number:null});
+ let view=await f.load();const labels=bills(view).map(b=>b.textContent);
+ assert.equal(labels.length,3);assert.ok(labels[1].includes('Nothing paid yet'));assert.ok(labels[2].startsWith('Takeaway'));
+ bills(view)[1].click();assert.equal(f.state.paymentOrder,51);view=await f.load();assert.ok(f.calls.some(c=>c.path==='/orders/51'));
+ bills(view)[2].click();view=await f.load();assert.equal(f.state.paymentOrder,52);assert.ok(view.body.textContent.includes('Takeaway · Order #52'));
 }));
-test('payment posts correct order without employee override, prevents double submit and refreshes',async()=>fixture(async f=>{
- f.state.paymentGroup='table:9';const view=await f.load(),form=find(view.body,'form')[0];
- const amount=find(form,'input').find(n=>n.attrs.name==='amount');amount.value='20.00';
- const method=find(form,'select').find(n=>n.attrs.name==='method');method.value='CASH';
+test('payment posts correct order and method without employee override, prevents double submit and refreshes',async()=>fixture(async f=>{
+ const view=await f.load(),form=find(view.body,'form').find(n=>n.attrs['aria-label']==='Record payment');
+ const amount=find(form,'input').find(n=>n.attrs.name==='amount');amount.value='20.00';amount.events.input();
+ assert.equal(find(form,'button').find(b=>b.attrs.type==='submit').textContent,'Record ₺20.00 payment');
+ methodButton(form,'Card').click();
+ const fresh=find(form,'form').length?form:find(view.body,'form').find(n=>n.attrs['aria-label']==='Record payment');
  let release;f.context.request=async(path,options)=>{f.calls.push({path,options});return new Promise(r=>{release=r;});};
- const event={preventDefault(){}};const pending=form.events.submit(event);await form.events.submit(event);
+ const event={preventDefault(){}};const pending=fresh.events.submit(event);await fresh.events.submit(event);
  const requests=f.calls.filter(c=>c.options?.method==='POST');assert.equal(requests.length,1);
  assert.equal(requests[0].options.body.order_id,50);assert.equal(requests[0].options.body.employee_id,undefined);
- assert.equal(requests[0].options.body.expected_table_id,9);
+ assert.equal(requests[0].options.body.expected_table_id,9);assert.equal(requests[0].options.body.method,'CARD');assert.equal(requests[0].options.body.amount,'20.00');
  release({payment_id:1});await pending;assert.equal(f.state.paymentAttempt,null);assert.equal(f.state.paymentHistoryOrder,50);assert.ok(f.renders>0);
 }));
-test('overpayment never posts and closed/cancelled/full bills cannot be selected',async()=>fixture(async f=>{
- f.orders.push({...f.orders[0],order_id:51,status:'CANCELLED'},{...f.orders[0],order_id:52,status:'CLOSED',balance_due:'0'});
- f.state.paymentGroup='table:9';const view=await f.load(),form=find(view.body,'form')[0];
+test('overpayment never posts and closed/cancelled/full bills are not listed',async()=>fixture(async f=>{
+ f.orders.push({...f.orders[0],order_id:51,status:'CANCELLED'},{...f.orders[0],order_id:52,status:'CLOSED',balance_due:'0'},{...f.orders[0],order_id:53,status:'OPEN'});
+ const view=await f.load(),form=find(view.body,'form').find(n=>n.attrs['aria-label']==='Record payment');
+ assert.equal(bills(view).length,1);
  find(form,'input').find(n=>n.attrs.name==='amount').value='70.01';await form.events.submit({preventDefault(){}});
  assert.ok(form.textContent.includes('not exceed the remaining balance'));assert.equal(f.calls.some(c=>c.options?.method==='POST'),false);
- assert.equal(find(view.body,'select').some(n=>n.attrs.name==='payment_order'),false);
 }));
 test('ambiguous payment retries preserve original reference and payload',async()=>fixture(async f=>{
- f.state.paymentGroup='table:9';const view=await f.load(),form=find(view.body,'form')[0];
- find(form,'select').find(n=>n.attrs.name==='method').value='CARD';
+ const view=await f.load(),form=find(view.body,'form').find(n=>n.attrs['aria-label']==='Record payment');
  let attempts=0;f.context.request=async(path,options)=>{f.calls.push({path,options:structuredClone(options)});if(++attempts===1)throw Error('Response lost');return {};};
  await form.events.submit({preventDefault(){}});assert.ok(f.state.paymentAttempt);
  await form.events.submit({preventDefault(){}});
  const requests=f.calls.filter(c=>c.options?.method==='POST');assert.deepEqual(requests[0].options.body,requests[1].options.body);assert.equal(f.state.paymentAttempt,null);
 }));
-test('after partial payment balance refreshes; after full payment only read-only history remains',async()=>fixture(async f=>{
- f.state.paymentGroup='table:9';f.state.paymentOrder=50;
+test('after partial payment balance refreshes; after full payment the bill leaves the list and history keeps it',async()=>fixture(async f=>{
  Object.assign(f.orders[0],{paid_amount:'50.00',balance_due:'50.00'});
  let view=await f.load();assert.equal(find(view.body,'input').find(n=>n.attrs.name==='amount').value,'50.00');
  Object.assign(f.orders[0],{paid_amount:'100.00',balance_due:'0',status:'CLOSED'});
- view=await f.load();assert.equal(find(view.body,'form').length,0);assert.equal(f.state.paymentOrder,null);
- const history=find(view.body,'select').find(n=>n.attrs.name==='payment_history_order');assert.ok(find(history,'option').some(n=>n.textContent.includes('#50')));
+ view=await f.load();assert.equal(find(view.body,'form').filter(n=>n.attrs['aria-label']==='Record payment').length,0);assert.equal(f.state.paymentOrder,null);
+ assert.ok(view.body.textContent.includes('No bills awaiting payment'));
+ assert.ok(view.body.textContent.includes('Table 42 · #50'));assert.ok(view.body.textContent.includes('PAY-50-01'));
 }));
-
-test('ADMIN keeps employee selection and global history',async()=>fixture(async f=>{
- f.context.admin=true;f.state.paymentGroup='table:9';const view=await f.load();
+test('ADMIN keeps employee selection and loads the global history',async()=>fixture(async f=>{
+ f.context.admin=true;const view=await f.load();
  assert.ok(find(view.body,'select').some(n=>n.attrs.name==='employee_id'));
  assert.ok(f.calls.some(c=>c.path==='/reports/payments'));
 }));
-
 test('fresh detail recheck prevents paying a bill closed after list loading',async()=>fixture(async f=>{
- f.state.paymentGroup='table:9';f.context.request=async()=>({...f.orders[0],status:'CLOSED',balance_due:'0',items:[]});
- const view=await f.load();assert.equal(find(view.body,'form').length,0);assert.ok(view.body.textContent.includes('no longer accepts payments'));
+ f.context.request=async path=>path.endsWith('/attribution')?{}:path==='/employee-options'?[]:({...f.orders[0],status:'CLOSED',balance_due:'0',items:[]});
+ const view=await f.load();assert.equal(find(view.body,'form').filter(n=>n.attrs['aria-label']==='Record payment').length,0);assert.ok(view.body.textContent.includes('no longer accepts payments'));
 }));
-
 test('pending reference survives SPA rerender and blocks new selection',async()=>fixture(async f=>{
  f.state.paymentAttempt={order_id:50,amount:'20.00',method:'CASH',payment_reference:'synthetic-existing'};
- const view=await f.load();assert.equal(find(view.body,'select').length,0);
+ const view=await f.load();assert.equal(bills(view).length,0);
  await find(view.body,'button').find(n=>n.textContent==='Verify the same payment').click();
  const posted=f.calls.find(c=>c.options?.method==='POST');assert.equal(posted.options.body.payment_reference,'synthetic-existing');
  assert.equal(posted.options.body.amount,'20.00');
 }));
-
 test('table route hint preselects a single bill without posting a payment',async()=>fixture(async f=>{
+ f.orders.push({...f.orders[0],order_id:60,table_id:3,table_number:3});
  f.context.location={search:'?table_id=9'};const view=await f.load();
  assert.equal(f.state.paymentGroup,'table:9');assert.equal(f.state.paymentOrder,50);
- assert.equal(find(view.body,'select').find(n=>n.attrs.name==='payment_table').value,'table:9');
+ assert.equal(bills(view).find(b=>b.attrs['aria-pressed']==='true').textContent.includes('#50'),true);
  assert.ok(!f.calls.some(c=>c.options?.method==='POST'));
 }));
-
-test('OPEN-only table stays preselected with an explanation and no payment form',async()=>fixture(async f=>{
+test('OPEN-only table stays selected with an explanation and no payment form',async()=>fixture(async f=>{
  f.orders[0].status='OPEN';f.state.paymentGroup='table:9';f.state.paymentTableContext={table_id:9,table_number:42};
- const view=await f.load();assert.equal(find(view.body,'form').length,0);
- assert.equal(find(view.body,'select').find(n=>n.attrs.name==='payment_table').value,'table:9');
- assert.ok(view.body.textContent.includes('Table 42 (no payable bill)'));
+ const view=await f.load();assert.equal(find(view.body,'form').filter(n=>n.attrs['aria-label']==='Record payment').length,0);
+ assert.ok(view.body.textContent.includes('Table 42 has no bill awaiting payment'));
  assert.ok(view.body.textContent.includes('Prepare the bill on the Orders screen first'));
+}));
+test('submit label follows the amount and falls back for invalid input',async()=>fixture(async f=>{
+ const view=await f.load(),form=find(view.body,'form').find(n=>n.attrs['aria-label']==='Record payment');
+ const amount=find(form,'input').find(n=>n.attrs.name==='amount'),submit=find(form,'button').find(b=>b.attrs.type==='submit');
+ assert.equal(submit.textContent,'Record ₺70.00 payment');
+ amount.value='1234,5';amount.events.input();assert.equal(submit.textContent,'Record ₺1,234.50 payment');
+ amount.value='abc';amount.events.input();assert.equal(submit.textContent,'Record payment');
+}));
+test('history search narrows rows and pages 20 at a time with a range label',async()=>fixture(async f=>{
+ f.context.admin=true;
+ for(let i=0;i<45;i++)f.report.push({payment_id:100+i,order_id:2000+i,table_number:i%5?i:null,amount:'10.00',method:i%2?'CARD':'CASH',paid_at:`2026-10-18T12:${String(i).padStart(2,'0')}:00`,payment_reference:`PAY-${2000+i}-01`,order_status:'CLOSED',first_name:'Synthetic',last_name:'Cashier'});
+ const view=await f.load(),history=find(view.body,'section').find(n=>n.attrs['aria-label']==='Payment history');
+ assert.ok(history.textContent.includes('1–20 of 45'));
+ const next=find(history,'button').find(b=>b.textContent==='Next');next.click();assert.ok(history.textContent.includes('21–40 of 45'));
+ const search=find(history,'input').find(n=>n.attrs.type==='search');search.events.input({target:{value:'PAY-2007'}});
+ assert.equal(f.state.paymentSearch,'PAY-2007');assert.ok(history.textContent.includes('1 payment'));assert.ok(history.textContent.includes('Table 7 · #2007'));
+ search.events.input({target:{value:'Takeaway'}});assert.ok(history.textContent.includes('9 payments'));
+}));
+test('history date range is sent to the report and invalid ranges are refused',async()=>fixture(async f=>{
+ f.context.admin=true;f.state.paymentFilters={start_date:'2026-10-01',end_date:'2026-10-18'};
+ let view=await f.load();assert.ok(f.calls.some(c=>c.path==='/reports/payments?start_date=2026-10-01&end_date=2026-10-18'));
+ assert.ok(find(view.body,'button').some(b=>b.textContent==='1 Oct – 18 Oct'));
+ const form=find(view.body,'form').find(n=>n.attrs.id==='payment-date-filter');
+ find(form,'input').find(n=>n.attrs.name==='start_date').value='2026-10-20';
+ const renders=f.renders;form.events.submit({preventDefault(){}});assert.equal(f.renders,renders);assert.ok(form.textContent.includes('start cannot be after the end'));
+}));
+test('STAFF history is built from the paid orders without the manager report',async()=>fixture(async f=>{
+ const view=await f.load();
+ assert.equal(f.calls.some(c=>c.path.startsWith('/reports/')),false);
+ assert.ok(f.calls.some(c=>c.path==='/payments?order_id=50'));
+ const history=find(view.body,'section').find(n=>n.attrs['aria-label']==='Payment history');
+ for(const part of ['Table 42 · #50','PAY-50-01','Card','Synthetic Cashier','₺30.00','Awaiting payment'])assert.ok(history.textContent.includes(part),part);
+}));
+test('no payable bills shows a plain empty state',async()=>fixture(async f=>{
+ f.orders[0].status='CLOSED';f.orders[0].balance_due='0';
+ const view=await f.load();assert.ok(view.body.textContent.includes('No bills awaiting payment'));assert.equal(bills(view).length,0);
 }));

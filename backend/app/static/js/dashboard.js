@@ -1,5 +1,5 @@
 import {createDashboard} from './admin-overview.js';
-import {createReportsPage,createPaymentHistory} from './admin-reporting.js';
+import {createReportsPage} from './admin-reporting.js';
 import {paymentGroups,selectedPayment,paymentGroupKey,paymentGroupLabel,acceptsPayment,paymentTableHint} from './payment-management.js';
 import {filterOrders,previewTotal,orderPayload,orderCategory,orderCategories,productCard,productMedia,editPayload,editPreview,lineAmount} from './order-management.js';
 import {el,money,cents,today,addDays,timeLabel,status,request,all,button,buttonClass,empty,panel,table,toast,field,values,formDialog,confirmDialog,closeDialog,dialogIsBusy,infoDialog,revenueChart,icon,headerStamp,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,segmented,toggleClass,sumAmounts,sheetFocus,dotStatus,personCell,moreMenu,detailPanel,panelRow,listView,phoneLabel,phoneHref,dayShort,weekdayShort} from './core.js';
@@ -149,7 +149,7 @@ function createTable(){
 async function openTablePayments(tableId,tableNumber){
  if(dialogIsBusy())return;
  cancelReservationOpening();closeDialog();
- state.paymentGroup=`table:${tableId}`;state.paymentOrder=null;
+ state.paymentGroup=`table:${tableId}`;state.paymentOrder=null;state.paymentHint=null;
  state.paymentTableContext={table_id:tableId,table_number:tableNumber};
  history.pushState({},'',`/payments?table_id=${tableId}`);await render();
 }
@@ -481,8 +481,8 @@ async function ordersPage(){
   body:el('div',{className:'orders'},toolbar,datePopover,morePopover,wrap),aside,openOrder};
 }
 async function paymentHistoryTable(payments){
- const actors=await Promise.all(payments.map(p=>request(`/payments/${p.payment_id}/attribution`)));
- return table(['Order','Payment','Method','Amount','Received by',...(admin?['Recorded by account']:[]),'Date'],payments.map((p,i)=>[`#${p.order_id}`,p.payment_reference,p.method==='CASH'?'Cash':p.method==='CARD'?'Card':'Bank transfer',money(p.amount),`${actors[i].first_name} ${actors[i].last_name}`,...(admin?[actors[i].username||'Legacy record · no account']:[]),timeLabel(p.paid_at)]));
+ // Receiver names for a list of payments (one attribution request per payment).
+ return Promise.all(payments.map(p=>request(`/payments/${p.payment_id}/attribution`).then(a=>[a.first_name,a.last_name].filter(Boolean).join(' ')).catch(()=>'')));
 }
 async function sendPayment(payload){
  if(!state.paymentAttempt)state.paymentAttempt={...payload,payment_reference:`POS-${crypto.randomUUID()}`};
@@ -497,64 +497,134 @@ async function sendPayment(payload){
  state.paymentAttempt=null;state.paymentHistoryOrder=attempt.order_id;
  toast('Payment recorded. Updating the remaining balance.');await render();
 }
+function paymentMethodLabel(value){return {CASH:'Cash',CARD:'Card',BANK_TRANSFER:'Bank transfer'}[value]||value;}
+function paymentOrderStatus(value){const [text,tone]={OPEN:['Open','open'],BILLED:['Awaiting payment','billed'],CLOSED:['Completed',''],CANCELLED:['Cancelled','']}[value]||[value||'—',''];return dotStatus(text,tone);}
+function paymentBillLabel(row){return `${row.table_number==null?'Takeaway':`Table ${row.table_number}`} · #${row.order_id}`;}
+// Payment history rows for both roles: {payment, bill, receiver, status}.
+async function paymentHistoryRows(orders,range){
+ const inRange=p=>{const d=String(p.paid_at).slice(0,10);return (!range.start_date||d>=range.start_date)&&(!range.end_date||d<=range.end_date);};
+ if(admin){
+  const query=new URLSearchParams();for(const key of ['start_date','end_date'])if(range[key])query.set(key,range[key]);
+  const rows=await all(`/reports/payments${query.size?`?${query}`:''}`);
+  return rows.map(p=>({payment:p,bill:paymentBillLabel(p),receiver:[p.first_name,p.last_name].filter(Boolean).join(' ')||'Legacy record',status:p.order_status}));
+ }
+ // Waiters and cashiers can only read payments per order, so history is built from the paid orders.
+ const paid=orders.filter(o=>cents(o.paid_amount)>0n);const rows=[];
+ const queue=[...paid];
+ const worker=async()=>{for(let o=queue.shift();o;o=queue.shift()){const list=(await all(`/payments?order_id=${o.order_id}`)).filter(inRange);const names=await paymentHistoryTable(list);
+  list.forEach((p,i)=>rows.push({payment:p,bill:paymentBillLabel({...p,table_number:o.table_number}),receiver:names[i]||'—',status:o.status}));}};
+ await Promise.all(Array.from({length:Math.min(6,queue.length)},worker));
+ return rows.sort((a,b)=>String(b.payment.paid_at).localeCompare(String(a.payment.paid_at))||b.payment.payment_id-a.payment.payment_id);
+}
+function paymentRangePopover(range){
+ const fields=[{name:'start_date',label:'Start',type:'date'},{name:'end_date',label:'End',type:'date'}].map(s=>field(s,range[s.name]||'')),error=el('p',{role:'alert',className:'form-error'});
+ const close=el('button',{type:'button',className:'icon-button popover-close','aria-label':'Close filter',onclick:()=>{form.hidden=true;form.onclosepopover?.();}},icon('x'));
+ const form=el('form',{className:'filter-popover',id:'payment-date-filter',hidden:true},close,el('div',{className:'filter-fields'},fields.map(f=>f.wrapper)),
+  el('div',{className:'filter-actions'},el('button',{type:'submit',className:buttonClass('primary')},'Apply'),button('Clear',()=>{state.paymentFilters={};state.paymentPage=0;render();},'ghost')),error);
+ form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;const next=values(fields);
+  if(next.start_date&&next.end_date&&next.start_date>next.end_date){error.textContent='Choose a valid date range. The start cannot be after the end.';return;}
+  state.paymentFilters=next;state.paymentPage=0;render();});
+ return form;
+}
+async function paymentHistorySection(orders){
+ const range=state.paymentFilters||{},PAGE=20;
+ const head=el('div',{className:'list-toolbar history-head'},el('h2',{className:'section-title'},'Payment history'));
+ const section=el('section',{className:'payment-history','aria-label':'Payment history'},head);
+ let rows;
+ try{rows=await paymentHistoryRows(orders,range);}
+ catch(error){section.append(el('div',{role:'alert',className:'error-state'},el('p',{},error.message),button('Try again',()=>render())));return section;}
+ const search=el('input',{type:'search',placeholder:'Table, order or reference','aria-label':'Search payments',value:state.paymentSearch||'',oninput:e=>{state.paymentSearch=e.target.value;state.paymentPage=0;draw();}});
+ const dateLabel=range.start_date||range.end_date?[range.start_date?dayShort(range.start_date):'…',range.end_date?dayShort(range.end_date):'…'].join(' – '):'All dates';
+ const popover=paymentRangePopover(range);
+ const toggle=button(dateLabel,()=>{const opening=popover.hidden;popover.hidden=!opening;toggle.setAttribute('aria-expanded',String(opening));},'secondary','calendar');
+ toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','payment-date-filter');popover.onclosepopover=()=>toggle.setAttribute('aria-expanded','false');
+ head.append(el('div',{className:'orders-tools has-two'},el('label',{className:'search-field'},icon('search'),search),toggle));
+ const holder=el('div',{});section.append(popover,holder);
+ function draw(){
+  const q=String(state.paymentSearch||'').trim().toLocaleLowerCase('en-US');
+  const found=rows.filter(r=>!q||[r.bill,`#${r.payment.order_id}`,String(r.payment.payment_reference||'')].some(v=>v.toLocaleLowerCase('en-US').includes(q)));
+  const pages=Math.max(1,Math.ceil(found.length/PAGE)),page=Math.min(state.paymentPage||0,pages-1),start=page*PAGE,visible=found.slice(start,start+PAGE);
+  const list=listView('Payment history',['Time','Bill','Reference','Method','Received by',['Amount','ra'],'Order'],visible.map(r=>({
+   cells:[[timeLabel(r.payment.paid_at),'num'],[r.bill],[r.payment.payment_reference||'—','muted'],[paymentMethodLabel(r.payment.method)],[r.receiver],[money(r.payment.amount),'num ra'],[paymentOrderStatus(r.status)]],
+   mobile:{title:r.bill,aside:el('span',{className:'oi-amount num'},money(r.payment.amount)),lines:[[timeLabel(r.payment.paid_at),paymentMethodLabel(r.payment.method),r.receiver].join(' · ')],meta:r.payment.payment_reference||'',status:paymentOrderStatus(r.status)}})),
+   empty(rows.length?'No payments match this search':'No payments yet'));
+  const nodes=[list.node];
+  if(found.length>PAGE){
+   const prev=button('Previous',()=>{state.paymentPage=page-1;draw();},'secondary');prev.disabled=page===0;
+   const next=button('Next',()=>{state.paymentPage=page+1;draw();},'secondary');next.disabled=page>=pages-1;
+   nodes.push(el('nav',{className:'pager','aria-label':'Payment history pages'},el('span',{className:'muted num','aria-live':'polite'},`${start+1}–${start+visible.length} of ${found.length}`),el('div',{className:'pager-buttons'},prev,next)));
+  }else if(found.length)nodes.push(el('p',{className:'pager muted'},`${found.length} ${found.length===1?'payment':'payments'}`));
+  holder.replaceChildren(...nodes);
+ }
+ draw();
+ return section;
+}
 async function paymentsPage(){
- const orders=await all('/orders'),groups=paymentGroups(orders);
- const content=el('div',{});
+ const orders=await all('/orders'),groups=paymentGroups(orders),bills=groups.flatMap(g=>g.orders);
  if(state.paymentAttempt){
   const attempt=state.paymentAttempt,error=el('p',{role:'alert',className:'form-error'});let busy=false;
   const retry=button('Verify the same payment',async()=>{if(busy)return;busy=true;retry.disabled=true;error.textContent='';try{await sendPayment(attempt);}catch(e){error.textContent=e.message;if(!state.paymentAttempt){toast(e.message,true);await render();}}finally{busy=false;if(state.paymentAttempt)retry.disabled=false;}},'primary');
-  content.append(el('p',{className:'help-text'},`The ${money(attempt.amount)} payment for order #${attempt.order_id} is not verified yet.`),retry,error);
-  return {actions:[go('orders')],body:panel('Take payment',null,content)};
+  return {actions:[],body:el('section',{className:'collect is-pending'},el('div',{className:'bill-body'},el('p',{},`The ${money(attempt.amount)} payment for order #${attempt.order_id} is not verified yet.`),retry,error))};
  }
- if(state.paymentGroup===undefined&&typeof location!=='undefined')state.paymentGroup=paymentTableHint(location.search)||'';
- const group=groups.find(g=>g.key===state.paymentGroup);
- const tableContext=state.paymentTableContext&&`table:${state.paymentTableContext.table_id}`===state.paymentGroup?state.paymentTableContext:null;
- const unavailable=!group&&state.paymentGroup?.startsWith('table:');
- const selected=selectedPayment(groups,state.paymentGroup,state.paymentOrder);state.paymentOrder=selected?.order_id??null;
- const tablePicker=field({name:'payment_table',label:'Select table',options:[['','Select a table'],...groups.map(g=>[g.key,g.label]),...(unavailable?[[state.paymentGroup,tableContext?`Table ${tableContext.table_number} (no payable bill)`:'Selected table (no payable bill)']]:[])]},group?.key||(unavailable?state.paymentGroup:''));
- tablePicker.input.addEventListener('change',e=>{state.paymentGroup=e.target.value;state.paymentOrder=null;state.paymentTableContext=null;if(typeof history!=='undefined')history.replaceState({},'','/payments');render();});
- content.append(tablePicker.wrapper);
- const pickers=[tablePicker.input];
- if(group&&group.orders.length>1){
-  const orderPicker=field({name:'payment_order',label:'Select bill',options:[['','Select this table\'s bill'],...group.orders.map(o=>[o.order_id,`Order #${o.order_id} · ${money(o.balance_due)} remaining · ${timeLabel(o.ordered_at)}`])]},state.paymentOrder||'');
-  orderPicker.input.addEventListener('change',e=>{state.paymentOrder=Number(e.target.value)||null;render();});content.append(orderPicker.wrapper);pickers.push(orderPicker.input);
- }
- if(unavailable)content.append(el('p',{className:'help-text'},'No payable bill at this table. Prepare the bill on the Orders screen first.'));
+ // A table route hint (from the Tables screen) selects that table's bill when it has exactly one.
+ const hint=typeof location!=='undefined'?paymentTableHint(location.search):null;
+ if(hint&&state.paymentHint!==location.search){state.paymentHint=location.search;state.paymentGroup=hint;const hinted=selectedPayment(groups,hint,null);state.paymentOrder=hinted?.order_id??null;}
+ if(state.paymentOrder&&!bills.some(o=>o.order_id===state.paymentOrder))state.paymentOrder=null;
+ const hintedGroup=state.paymentGroup&&!groups.some(g=>g.key===state.paymentGroup)?state.paymentGroup:null;
+ if(!state.paymentOrder&&!hintedGroup&&bills.length&&!(state.paymentGroup&&groups.find(g=>g.key===state.paymentGroup)?.orders.length>1))state.paymentOrder=bills[0].order_id;
+ const selected=bills.find(o=>o.order_id===state.paymentOrder)||null;
+ const list=el('div',{className:'bill-list'},el('h2',{className:'bill-list-title'},`Bills awaiting payment · ${bills.length}`),
+  bills.map(o=>el('button',{type:'button',className:`bill${o===selected?' is-selected':''}`,'aria-pressed':String(o===selected),onclick:()=>{state.paymentOrder=o.order_id;state.paymentGroup=paymentGroupKey(o);if(typeof history!=='undefined')history.replaceState({},'','/payments');render();}},
+   el('span',{className:'oi-line'},el('span',{className:'oi-title'},paymentGroupLabel(o)),el('span',{className:'oi-amount num'},money(o.balance_due))),
+   el('span',{className:'oi-line bill-meta'},el('span',{className:'num'},`#${o.order_id}`),el('span',{className:'num'},cents(o.paid_amount)>0n?`${money(o.paid_amount)} paid of ${money(o.total_amount)}`:'Nothing paid yet')))));
+ const detail=el('div',{className:'bill-body'});
  if(selected){
   const row=await request(`/orders/${selected.order_id}`);
-  if(row.order_id!==selected.order_id||paymentGroupKey(row)!==group.key)throw new Error('Bill details do not match the selected table. Refresh the page.');
-  const history=await all(`/payments?order_id=${row.order_id}`);
-  content.append(el('h3',{},`${group.label} · Order #${row.order_id}`),table(['Item','Qty','Unit price','Line total'],row.items.map(item=>[item.item_name,item.quantity,money(item.unit_price),money(item.line_total)])),label('Total',money(row.total_amount)),label('Paid before',money(row.paid_amount)),label('Remaining',money(row.balance_due)));
+  if(row.order_id!==selected.order_id||paymentGroupKey(row)!==paymentGroupKey(selected))throw new Error('Bill details do not match the selected table. Refresh the page.');
+  const previous=await all(`/payments?order_id=${row.order_id}`),receivers=await paymentHistoryTable(previous);
+  const title=`${paymentGroupLabel(row.table_id==null?row:{...row,table_number:row.table_number??selected.table_number})} · Order #${row.order_id}`;
+  const summary=el('div',{className:'bill-summary'},
+   el('div',{className:'panel-head'},el('h3',{className:'bill-title'},title),el('a',{href:'/orders',className:'text-button',onclick:()=>{state.order=row.order_id;}},'View order')),
+   el('ul',{className:'line-items'},row.items.map(item=>el('li',{},el('span',{className:'line-qty'},`${item.quantity}×`),el('span',{},item.item_name||'Item'),el('span',{className:'num'},money(lineAmount(item)))))),
+   el('div',{className:'panel-totals'},panelRow('Total',el('span',{className:'num'},money(row.total_amount))),
+    previous.map((p,i)=>panelRow(`Paid · ${paymentMethodLabel(p.method)}, ${clock(p.paid_at)}${receivers[i]?`, ${receivers[i]}`:''}`,el('span',{className:'num'},`−${money(p.amount)}`)))),
+   el('div',{className:'panel-totals'},panelRow('Remaining',el('span',{className:'num'},money(row.balance_due)),'is-total is-remaining')));
+  detail.append(summary);
   if(acceptsPayment(row)){
-   const employees=admin?await request('/employee-options'):[];
-   const specs=[...(admin?[select('employee_id','Received by',employees,'employee_id',e=>`${name(e)} · ${job[e.role]}`)]:[]),{...text('amount','Amount (₺)',24),inputmode:'decimal'},{name:'method',label:'Method',options:[['CASH','Cash'],['CARD','Card']]}];
-   const fields=specs.map(s=>field(s,s.name==='employee_id'?employeeId||employees[0]?.employee_id:s.name==='amount'?row.balance_due:undefined));
-   const error=el('p',{role:'alert',className:'form-error'}),submit=el('button',{type:'submit',className:'button primary'},'Record payment');let busy=false;
-   const form=el('form',{className:'payment-form'},el('div',{className:'form-grid'},fields.map(f=>f.wrapper)),error,submit);
+   const employees=await request('/employee-options').catch(()=>[]);
+   const amountField=field({...text('amount','Amount',24),inputmode:'decimal'},row.balance_due);
+   const amountWrap=el('div',{className:'field'},el('label',{for:'field-amount'},'Amount'),el('div',{className:'money-input'},el('span',{'aria-hidden':'true'},'₺'),amountField.input));
+   let method='CASH';
+   const methodGroup=el('div',{});
+   const drawMethod=()=>methodGroup.replaceChildren(segmented('Method',[{value:'CASH',label:'Cash'},{value:'CARD',label:'Card'}],method,value=>{method=value;drawMethod();}));drawMethod();
+   const methodWrap=el('div',{className:'field'},el('span',{className:'field-label'},'Method'),methodGroup);
+   const employeeField=admin?field(select('employee_id','Received by',employees,'employee_id',e=>`${name(e)} · ${job[e.role]}`),employeeId||employees[0]?.employee_id):null;
+   const self=employees.find(e=>e.employee_id===employeeId);
+   const receiverWrap=employeeField?employeeField.wrapper:el('div',{className:'field'},el('span',{className:'field-label'},'Received by'),el('p',{className:'field-static'},self?`${name(self)} · ${job[self.role]}`:'You'));
+   const fields=[amountField,...(employeeField?[employeeField]:[])];
+   const error=el('p',{role:'alert',className:'form-error'}),submit=el('button',{type:'submit',className:'button primary'});let busy=false;
+   const submitLabel=()=>{const raw=amountField.input.value.trim().replace(',','.');submit.textContent=/^\d+(\.\d{1,2})?$/.test(raw)&&cents(raw)>0n?`Record ${money(raw)} payment`:'Record payment';};
+   amountField.input.addEventListener('input',submitLabel);submitLabel();
+   const form=el('form',{className:'pay-form','aria-label':'Record payment'},amountWrap,methodWrap,receiverWrap,error,submit);
+   form.method_value=()=>method;
    form.addEventListener('submit',async e=>{
     e.preventDefault();if(busy||(!state.paymentAttempt&&!form.reportValidity()))return;error.textContent='';
     try{
-     const data=state.paymentAttempt?null:values(fields);
-     if(data&&(cents(data.amount)<=0n||cents(data.amount)>cents(row.balance_due)))throw new Error('The amount must be greater than zero and not exceed the remaining balance.');
-     busy=true;submit.disabled=true;pickers.forEach(p=>p.disabled=true);fields.forEach(f=>f.input.disabled=true);
-     await sendPayment(data?{...data,amount:data.amount.replace(',','.'),order_id:row.order_id,expected_table_id:row.table_id}:state.paymentAttempt);
+     const data=state.paymentAttempt?null:{...values(fields),method};
+     if(data&&(!/^\d+(\.\d{1,2})?$/.test(data.amount)||cents(data.amount)<=0n||cents(data.amount)>cents(row.balance_due)))throw new Error('The amount must be greater than zero and not exceed the remaining balance.');
+     busy=true;submit.disabled=true;fields.forEach(f=>f.input.disabled=true);
+     await sendPayment(data?{...data,order_id:row.order_id,expected_table_id:row.table_id}:state.paymentAttempt);
     }catch(err){error.textContent=err.message;}
-    finally{busy=false;submit.disabled=false;submit.textContent=state.paymentAttempt?'Verify the same payment':'Record payment';pickers.forEach(p=>p.disabled=!!state.paymentAttempt);fields.forEach(f=>f.input.disabled=!!state.paymentAttempt);}
-   });content.append(form);
-  }else content.append(el('p',{className:'help-text'},'This bill no longer accepts payments.'),button('Refresh list',()=>render()));
-  content.append(panel('Payments on this bill',null,await paymentHistoryTable(history)));
- }else content.append(empty(groups.length?(group?'Select a bill':'Select a table to take payment'):'No bills awaiting payment','Prepare the bill on the Orders screen first.'));
- if(admin){
-  content.append(await createPaymentHistory(state,render));
- }else{
-  const paidOrders=orders.filter(o=>cents(o.paid_amount)>0n);
-  const historyPicker=field({name:'payment_history_order',label:'Past payments',options:[['','Select a past bill'],...paidOrders.map(o=>[o.order_id,`${paymentGroupLabel(o)} · Order #${o.order_id}`])]},state.paymentHistoryOrder||'');
-  historyPicker.input.addEventListener('change',e=>{state.paymentHistoryOrder=Number(e.target.value)||null;render();});
-  const historical=el('div',{},historyPicker.wrapper);
-  if(paidOrders.some(o=>o.order_id===state.paymentHistoryOrder))historical.append(await paymentHistoryTable(await all(`/payments?order_id=${state.paymentHistoryOrder}`)));
-  content.append(panel('Payment history',null,historical));
- }
- return {actions:[go('orders')],body:panel('Take payment',null,content)};
+    finally{busy=false;submit.disabled=false;submitLabel();if(state.paymentAttempt)submit.textContent='Verify the same payment';fields.forEach(f=>f.input.disabled=!!state.paymentAttempt);}
+   });
+   detail.append(form);
+  }else detail.append(el('div',{className:'pay-form'},el('p',{role:'status'},'This bill no longer accepts payments.'),button('Refresh list',()=>render())));
+ }else if(hintedGroup){
+  const context=state.paymentTableContext&&`table:${state.paymentTableContext.table_id}`===hintedGroup?state.paymentTableContext:null;
+  detail.append(empty(`${context?`Table ${context.table_number}`:'This table'} has no bill awaiting payment`,'Prepare the bill on the Orders screen first.'));
+ }else if(bills.length)detail.append(empty('Select a bill'));
+ const top=bills.length||hintedGroup?el('section',{className:'collect','aria-label':'Take payment'},list,detail):el('section',{className:'collect is-empty'},empty('No bills awaiting payment'));
+ return {actions:[],body:el('div',{className:'payments'},top,await paymentHistorySection(orders))};
 }
 async function reportsPage(){return createReportsPage(state,render);}
 async function render(){cancelReservationOpening();const generation=++state.generation,page=location.pathname.slice(1)|| (admin?'dashboard':'tables');if(!titles[page])return;document.title=`${titles[page]} · TURQUOISE`;document.getElementById('page-title').textContent=titles[page];
