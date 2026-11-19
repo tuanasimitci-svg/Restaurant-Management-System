@@ -1,7 +1,7 @@
 import {createDashboard} from './admin-overview.js';
 import {createReportsPage} from './admin-reporting.js';
 import {paymentGroups,selectedPayment,paymentGroupKey,paymentGroupLabel,acceptsPayment,paymentTableHint} from './payment-management.js';
-import {filterOrders,previewTotal,orderPayload,orderCategory,orderCategories,productCard,productMedia,editPayload,editPreview,lineAmount} from './order-management.js';
+import {filterOrders,previewTotal,orderPayload,orderCategory,orderCategories,productCard,editPayload,editPreview,lineAmount} from './order-management.js';
 import {el,money,cents,today,addDays,timeLabel,status,request,all,button,buttonClass,empty,panel,table,toast,field,values,formDialog,confirmDialog,closeDialog,dialogIsBusy,infoDialog,revenueChart,icon,headerStamp,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,segmented,toggleClass,sumAmounts,sheetFocus,dotStatus,personCell,moreMenu,detailPanel,panelRow,listView,phoneLabel,phoneHref,dayShort,weekdayShort} from './core.js';
 import {NEW_CATEGORY,categorySelection,imageUploadFailureMessage,menuCategories,menuItemMatches,resolveCategory} from './menu-management.js';
 const admin=document.querySelector('meta[name="account-role"]').content==='ADMIN';
@@ -35,55 +35,89 @@ async function entities(kind){const endpoint={menu:'/menu-items',employees:'/emp
  const body=table([...headers,'Actions'],rows.map(r=>[...cells(r),el('div',{className:'row-actions'},button('Edit',()=>edit(r)),kind!=='customers'?button((r.is_active??r.is_available)?'Deactivate':'Activate',()=>confirmDialog('Change status','Change the status of this record?',()=>mutate(`${endpoint}/${r[key]}`,'PATCH',{[kind==='menu'?'is_available':'is_active']:!(r.is_active??r.is_available)}))):null,button('Delete',()=>confirmDialog('Delete record','Records used in past transactions cannot be deleted. Delete it?',()=>mutate(`${endpoint}/${r[key]}`,'DELETE'),'danger'),'danger'))]));
  const search=el('input',{type:'search',placeholder:'Search…','aria-label':'Search records',oninput:e=>body.querySelectorAll?.('tbody tr').forEach(tr=>{tr.hidden=!tr.textContent.toLocaleLowerCase('en-US').includes(e.target.value.toLocaleLowerCase('en-US'));})});
  return {actions:[button('New record',()=>edit(null),'primary')],body:el('div',{},search,body)};}
+// "On sale" switch: a real button with role="switch" and aria-checked.
+function saleSwitch(on){
+ const control=el('button',{type:'button',role:'switch',id:'field-is_available','aria-checked':String(on),className:`switch${on?'':' is-off'}`,'aria-label':'On sale'});
+ control.addEventListener('click',()=>{const next=control.getAttribute('aria-checked')!=='true';control.setAttribute('aria-checked',String(next));toggleClass(control,'is-off',!next);});
+ control.isOn=()=>control.getAttribute('aria-checked')==='true';
+ return control;
+}
 function menuEntities(rows){
- const categories=menuCategories(rows);
- const edit=row=>{
-  const specs=[text('item_code','Code',30),text('item_name','Name',120),
-   {name:'category',label:'Category',options:[...categories.map(value=>[value,value]),[NEW_CATEGORY,'New category…']],default:categorySelection(categories,row?.category)},
-   {...text('new_category','New category name',60,false),max:60},
-   {...text('current_price','Price (₺)',20),inputmode:'decimal'},checkbox('is_available','On sale'),
-   {name:'image',label:'Photo (optional)',type:'file',accept:'image/png,image/jpeg,image/webp',help:'PNG, JPEG or WebP · up to 5 MB'}];
-  formDialog(row?'Edit item':'New item',specs,{...row,is_available:row?.is_available??true},async data=>{
-   const categoryValue=resolveCategory(data.category,data.new_category),image=data.image;
-   const payload={item_code:data.item_code,item_name:data.item_name,category:categoryValue,current_price:data.current_price,is_available:data.is_available};
-   let saved;
-   if(data.description!==undefined)payload.description=data.description;
-   if(image&&!row){const form=new FormData();form.append('payload',JSON.stringify(payload));form.append('image',image,'upload');saved=await request('/menu-items',{method:'POST',body:form});}
-   else {saved=await request(row?`/menu-items/${row.menu_item_id}`:'/menu-items',{method:row?'PATCH':'POST',body:payload});
-    if(image){const form=new FormData();form.append('image',image,'upload');try{await request(`/menu-items/${saved.menu_item_id}/image`,{method:'POST',body:form});}catch(error){if(row)throw new Error(imageUploadFailureMessage(error));throw error;}}}
-   toast(row?'Item updated.':'Item added.');await render();
+ const categories=menuCategories(rows),categoryOf=row=>categorySelection(categories,row.category);
+ const hidden=rows.filter(r=>!r.is_available).length;
+ const panel=detailPanel('Menu item');
+ let list=null;
+ if(!categories.some(c=>c.toLocaleLowerCase('en-US')===String(menuState.category).toLocaleLowerCase('en-US')))menuState.category='';
+ function closePanel(){const id=state.menuItem;state.menuItem=undefined;state.closePanel=null;for(const tr of list?.rows.values()||[])toggleClass(tr,'is-selected',false);if(!panel.close())list?.rows.get(id)?.querySelector?.('button')?.focus?.();}
+ function editItem(row,{opener=null,focus=true}={}){
+  state.menuItem=row?row.menu_item_id:null;state.closePanel=closePanel;
+  for(const [id,tr] of list?.rows||[])toggleClass(tr,'is-selected',id===row?.menu_item_id);
+  const nameField=field(text('item_name','Name',120),row?.item_name);
+  const codeField=field(text('item_code','Code',30),row?.item_code);
+  const priceField=field({...text('current_price','Price',20),inputmode:'decimal'},row?.current_price);
+  const priceWrap=el('div',{className:'field'},el('label',{for:'field-current_price'},'Price'),el('div',{className:'money-input'},el('span',{'aria-hidden':'true'},'₺'),priceField.input));
+  const categoryField=field({name:'category',label:'Category',options:[...categories.map(value=>[value,value]),[NEW_CATEGORY,'New category…']]},row?categorySelection(categories,row.category):(menuState.category||categories[0]||NEW_CATEGORY));
+  const newCategoryField=field({...text('new_category','New category name',60,false),max:60},'');
+  const syncCategory=()=>{const custom=categoryField.input.value===NEW_CATEGORY;newCategoryField.wrapper.hidden=!custom;newCategoryField.input.required=custom;newCategoryField.input.disabled=!custom;};
+  categoryField.input.addEventListener('change',syncCategory);syncCategory();
+  const sale=saleSwitch(row?Boolean(row.is_available):true);
+  const imageField=field({name:'image',label:'Photo (optional)',type:'file',accept:'image/png,image/jpeg,image/webp'});
+  const fields=[nameField,codeField,priceField,categoryField,newCategoryField,imageField];
+  const error=el('p',{role:'alert',className:'form-error'}),save=el('button',{type:'submit',className:'button primary'},'Save changes');
+  const cancel=button('Cancel',closePanel,'secondary');let busy=false;
+  const form=el('form',{className:'panel-form','aria-label':row?`Edit ${row.item_name}`:'New item'},
+   nameField.wrapper,el('div',{className:'field-pair'},codeField.wrapper,priceWrap),categoryField.wrapper,newCategoryField.wrapper,
+   el('div',{className:'switch-row'},el('div',{},el('label',{for:'field-is_available',className:'field-label'},'On sale'),el('p',{className:'muted switch-note'},"Hidden items can't be added to orders")),sale),
+   el('div',{className:'panel-actions'},save,cancel),error,
+   el('div',{className:'panel-section photo-row'},imageField.wrapper),
+   row?el('div',{className:'panel-section'},button('Delete item',()=>removeItem(row),'danger')):null);
+  form.addEventListener('submit',async e=>{
+   e.preventDefault();if(busy||!form.reportValidity())return;error.textContent='';
+   try{
+    const data=values(fields),image=data.image;
+    const payload={item_code:data.item_code,item_name:data.item_name,category:resolveCategory(data.category,data.new_category),current_price:data.current_price,is_available:sale.isOn()};
+    busy=true;save.disabled=true;save.textContent='Saving…';
+    let saved;
+    if(image&&!row){const upload=new FormData();upload.append('payload',JSON.stringify(payload));upload.append('image',image,'upload');saved=await request('/menu-items',{method:'POST',body:upload});}
+    else{saved=await request(row?`/menu-items/${row.menu_item_id}`:'/menu-items',{method:row?'PATCH':'POST',body:payload});
+     if(image){const upload=new FormData();upload.append('image',image,'upload');try{await request(`/menu-items/${saved.menu_item_id}/image`,{method:'POST',body:upload});}catch(err){if(row)throw new Error(imageUploadFailureMessage(err));throw err;}}}
+    toast(row?'Item updated.':'Item added.');closePanel();await render();
+   }catch(err){error.textContent=err.message;}
+   finally{busy=false;save.disabled=false;save.textContent='Save changes';}
   });
-  const categoryInput=document.getElementById('field-category');
-  const customWrapper=document.getElementById('field-new_category').parentElement;
-  const customInput=document.getElementById('field-new_category');
-  const syncCategory=()=>{const custom=categoryInput.value===NEW_CATEGORY;customWrapper.hidden=!custom;customInput.required=custom;customInput.disabled=!custom;};
-  categoryInput.addEventListener('change',syncCategory);syncCategory();
-  const imageInput=document.getElementById('field-image');
-  const preview=el('img',{className:'menu-image-preview',alt:'Selected photo preview'});
-  const fallback='/static/img/turquoise-emblem.png';
-  preview.src=row?.image_path?`/static/${row.image_path}`:fallback;
-  imageInput.parentElement.append(preview);
-  let previewUrl=null;
-  imageInput.addEventListener('change',()=>{if(previewUrl)URL.revokeObjectURL(previewUrl);const file=imageInput.files?.[0];previewUrl=file?URL.createObjectURL(file):null;preview.src=previewUrl||(row?.image_path?`/static/${row.image_path}`:fallback);});
-  const dialog=document.getElementById('editor-dialog');dialog.addEventListener('close',()=>{if(previewUrl)URL.revokeObjectURL(previewUrl);},{once:true});
- };
- const imageCell=row=>{
-  const fallbackNode=()=>el('span',{className:'menu-image-fallback'},icon('image'),el('span',{},'No photo'));
-  if(!row.image_path)return fallbackNode();
-  const image=el('img',{className:'menu-thumbnail',src:`/static/${row.image_path}`,alt:`${row.item_name} photo`,onerror:()=>image.replaceWith(fallbackNode())});
-  return image;
- };
- const body=table(['Photo','Item','Category','Price','Status','Actions'],rows.map(row=>[
-  imageCell(row),el('div',{className:'menu-item-name'},el('strong',{},row.item_name),el('small',{},row.item_code)),row.category,money(row.current_price),row.is_available?'On sale':'Inactive',
-  el('div',{className:'row-actions'},button('Edit',()=>edit(row)),button(row.is_available?'Deactivate':'Activate',()=>confirmDialog('Change status','Change whether this item is on sale?',()=>mutate(`/menu-items/${row.menu_item_id}`,'PATCH',{is_available:!row.is_available}))),button('Delete',()=>confirmDialog('Delete item','Items used in past orders cannot be deleted. Delete it?',()=>mutate(`/menu-items/${row.menu_item_id}`,'DELETE'),'danger'),'danger'))
- ]));
- const categoryFilter=el('select',{'aria-label':'Filter by category'},el('option',{value:''},'All categories'),categories.map(value=>el('option',{value},value)));
- categoryFilter.value=menuState.category;
- const search=el('input',{type:'search',placeholder:'Search items…','aria-label':'Search menu',value:menuState.search});
- const count=el('span',{className:'menu-result-count','aria-live':'polite'});
- const apply=()=>{menuState.category=categoryFilter.value;menuState.search=search.value;let visible=0;body.querySelectorAll('tbody tr').forEach((tr,index)=>{tr.hidden=!menuItemMatches(rows[index],categoryFilter.value,search.value);if(!tr.hidden)visible++;});count.textContent=`${visible} / ${rows.length} items`;};
- categoryFilter.addEventListener('change',apply);search.addEventListener('input',apply);apply();
- return {actions:[button('Add item',()=>edit(null),'primary')],body:el('div',{className:'menu-management'},el('div',{className:'menu-toolbar'},search,categoryFilter,count),body)};
+  panel.open([panel.head(row?row.item_name:'New item',row?`${row.item_code} · ${categoryOf(row)}`:null,closePanel),form],{opener,focus});
+  if(focus)nameField.input.focus?.();
+ }
+ const removeItem=row=>confirmDialog('Delete item',`Delete ${row.item_name}? Items used in past orders cannot be deleted.`,async()=>{await request(`/menu-items/${row.menu_item_id}`,{method:'DELETE'});toast('Item deleted.');if(state.menuItem===row.menu_item_id){state.menuItem=undefined;state.closePanel=null;}await render();},'danger');
+ const toggleSale=row=>mutate(`/menu-items/${row.menu_item_id}`,'PATCH',{is_available:!row.is_available},row.is_available?'Item hidden.':'Item on sale.');
+ const tabsHolder=el('div',{className:'order-tabs'}),holder=el('div',{});
+ const search=el('input',{type:'search',placeholder:'Search items','aria-label':'Search menu',value:menuState.search,oninput:e=>{menuState.search=e.target.value;draw();}});
+ function draw(){
+  const searched=rows.filter(r=>menuItemMatches(r,'',menuState.search));
+  const count=c=>searched.filter(r=>categoryOf(r)===c).length;
+  tabsHolder.replaceChildren(segmented('Filter by category',[{value:'',label:'All',count:searched.length},...categories.map(c=>({value:c,label:c,count:count(c)}))],menuState.category,value=>{menuState.category=value;draw();}));
+  const visible=searched.filter(r=>!menuState.category||categoryOf(r)===menuState.category);
+  const entries=[];
+  for(const category of categories){
+   const items=visible.filter(r=>categoryOf(r)===category);if(!items.length)continue;
+   entries.push({group:category});
+   for(const row of items){
+    const status=()=>row.is_available?dotStatus('On sale','on'):dotStatus('Hidden');
+    const more=()=>moreMenu(row.item_name,[{label:row.is_available?'Hide':'Show',action:()=>toggleSale(row)},{label:'Delete',danger:true,action:()=>removeItem(row)}]);
+    entries.push({key:row.menu_item_id,className:row.is_available?null:'is-muted',open:opener=>editItem(row,{opener}),
+     cells:[[el('div',{className:'menu-item-name'},el('span',{},row.item_name),el('small',{className:'muted'},row.item_code))],[money(row.current_price),'num ra'],[status()]],
+     actions:el('div',{},el('button',{type:'button',className:'text-button','aria-label':`Edit ${row.item_name}`,onclick:e=>editItem(row,{opener:e?.currentTarget})},'Edit'),more()),
+     mobile:{title:row.item_name,aside:el('span',{className:'num'},money(row.current_price)),meta:row.item_code,status:status()},mobileActions:more()});
+   }
+  }
+  list=listView('Menu items',['Item',['Price','ra'],'Status'],entries,empty(rows.length?'No items match this search':'No menu items yet'));
+  holder.replaceChildren(list.node);
+  if(state.menuItem)for(const [id,tr] of list.rows)toggleClass(tr,'is-selected',id===state.menuItem);
+ }
+ draw();
+ const reopen=rows.find(r=>r.menu_item_id===state.menuItem);if(reopen)editItem(reopen,{focus:false});else state.menuItem=undefined;
+ return {meta:`${rows.length} ${rows.length===1?'item':'items'}${hidden?` · ${hidden} hidden`:''}`,actions:[button('Add item',e=>editItem(null,{opener:e?.currentTarget}),'primary','plus')],
+  body:el('div',{className:'menu-management'},el('div',{className:'list-toolbar'},tabsHolder,el('label',{className:'search-field'},icon('search'),search)),holder),aside:panel.aside};
 }
 // Reservations day control: previous day / "Today, 19 Nov" (opens the date picker) / next day.
 function reservationDayLabel(day,current=today()){

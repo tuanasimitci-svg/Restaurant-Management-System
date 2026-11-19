@@ -1,0 +1,104 @@
+// Menu screen: real list, panel and menu helpers with DOM/API doubles; no real writes.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {el,button,buttonClass,field,values,empty,money,icon,segmented,dotStatus,detailPanel,listView,moreMenu,toggleClass} from '../../backend/app/static/js/core.js';
+import {NEW_CATEGORY,categorySelection,imageUploadFailureMessage,menuCategories,menuItemMatches,resolveCategory} from '../../backend/app/static/js/menu-management.js';
+const source=fs.readFileSync(new URL('../../backend/app/static/js/dashboard.js',import.meta.url),'utf8');
+const code=source.slice(source.indexOf('function saleSwitch('),source.indexOf('// Reservations day control'));
+class NodeDouble{
+ constructor(tag,text=''){Object.assign(this,{tag,text,children:[],attrs:{},events:{},value:''});}
+ append(...nodes){this.children.push(...nodes);}
+ replaceChildren(...nodes){this.children=[...nodes];this.text='';}
+ setAttribute(key,value){this.attrs[key]=value;}
+ getAttribute(key){return this.attrs[key];}
+ addEventListener(key,value){this.events[key]=value;}
+ reportValidity(){return this.valid!==false;}
+ contains(node){return node===this||this.children.some(c=>c.contains?.(node));}
+ click(){return this.events.click?.({stopPropagation(){}});}
+ get textContent(){return this.text+this.children.map(n=>n.textContent).join('');}
+}
+const find=(node,tag)=>[...(node.tag===tag?[node]:[]),...node.children.flatMap(n=>find(n,tag))];
+const byLabel=(node,label)=>find(node,'button').find(b=>b.attrs['aria-label']===label);
+const byText=(node,tag,text)=>find(node,tag).find(n=>n.textContent===text);
+const input=(node,name)=>[...find(node,'input'),...find(node,'select')].find(n=>n.attrs.name===name);
+const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
+async function fixture(run){
+ const saved={document:globalThis.document,Node:globalThis.Node};globalThis.Node=NodeDouble;
+ globalThis.document={createElement:t=>new NodeDouble(t),createElementNS:(_,t)=>new NodeDouble(t),createTextNode:t=>new NodeDouble('#text',String(t)),addEventListener(){},removeEventListener(){}};
+ const rows=[
+  {menu_item_id:1,item_code:'SOUP-01',item_name:'Lentil Soup',category:'Soups',current_price:'145.00',is_available:true},
+  {menu_item_id:2,item_code:'DRINK-01',item_name:'Turkish Tea',category:'Drinks',current_price:'27.50',is_available:true},
+  {menu_item_id:3,item_code:'MAIN-01',item_name:'Adana Kebab',category:'Grills',current_price:'420.00',is_available:true},
+  {menu_item_id:4,item_code:'SPECIAL-01',item_name:'Cigar Börek',category:'Starters',current_price:'155.00',is_available:false},
+ ];
+ const state={},menuState={category:'',search:''},requests=[],confirms=[],mutations=[],notices=[];let renders=0;
+ const context={state,menuState,el,button,buttonClass,field,values,empty,money,icon,segmented,dotStatus,detailPanel,listView,moreMenu,toggleClass,
+  NEW_CATEGORY,categorySelection,imageUploadFailureMessage,menuCategories,menuItemMatches,resolveCategory,Map,String,Boolean,JSON,
+  text:(name,label,max,required=true)=>({name,label,max,required}),toast:m=>notices.push(m),render:async()=>{renders++;},
+  request:async(path,options)=>{requests.push({path,options});return {menu_item_id:options?.method==='POST'?9:Number(path.split('/').at(-1))};},
+  mutate:async(...args)=>mutations.push(args),confirmDialog:(title,description,onConfirm,variant)=>confirms.push({title,description,onConfirm,variant})};
+ vm.createContext(context);vm.runInContext(code,context);
+ try{await run({context,state,menuState,rows,requests,confirms,mutations,notices,get renders(){return renders;},load:()=>vm.runInContext('menuEntities',context)(structuredClone(rows))});}
+ finally{Object.assign(globalThis,saved);}
+}
+const groups=view=>find(view.body,'tbody')[0].children.map(tr=>String(tr.className).includes('group-row')?`[${tr.textContent}]`:tr.textContent.split('₺')[0]);
+test('category tabs count items and the table is grouped in menu order without photos',()=>fixture(async f=>{
+ const view=f.load();
+ assert.equal(view.meta,'4 items · 1 hidden');
+ const tabs=find(view.body,'div').find(n=>n.attrs['aria-label']==='Filter by category');
+ assert.deepEqual(tabs.children.map(b=>b.textContent),['All4','Soups1','Starters1','Grills1','Drinks1']);
+ assert.deepEqual(groups(view),['[Soups]','Lentil SoupSOUP-01','[Starters]','Cigar BörekSPECIAL-01','[Grills]','Adana KebabMAIN-01','[Drinks]','Turkish TeaDRINK-01']);
+ assert.equal(find(view.body,'img').length,0);
+ const hidden=find(view.body,'tbody')[0].children.find(tr=>tr.textContent.includes('Cigar'));
+ assert.ok(String(hidden.className).includes('is-muted'));assert.ok(hidden.textContent.includes('Hidden'));
+}));
+test('category tab and search narrow the list and are remembered',()=>fixture(async f=>{
+ const view=f.load();const tabs=find(view.body,'div').find(n=>n.attrs['aria-label']==='Filter by category');
+ byText(tabs,'button','Grills1').click();assert.equal(f.menuState.category,'Grills');
+ assert.deepEqual(groups(view),['[Grills]','Adana KebabMAIN-01']);
+ const search=find(view.body,'input').find(n=>n.attrs.type==='search');search.events.input({target:{value:'tea'}});
+ assert.equal(f.menuState.search,'tea');assert.ok(view.body.textContent.includes('No items match this search'));
+}));
+test('Edit opens the panel with name, code, price, category and the On sale switch',()=>fixture(async f=>{
+ const view=f.load();byLabel(view.body,'Edit Adana Kebab').click();
+ const panel=view.aside;assert.equal(panel.hidden,false);assert.equal(f.state.menuItem,3);
+ assert.ok(panel.textContent.includes('MAIN-01 · Grills'));
+ assert.equal(input(panel,'item_name').value,'Adana Kebab');assert.equal(input(panel,'item_code').value,'MAIN-01');
+ assert.equal(input(panel,'current_price').value,'420.00');assert.equal(input(panel,'category').value,'Grills');
+ const sw=find(panel,'button').find(b=>b.attrs.role==='switch');assert.equal(sw.attrs['aria-checked'],'true');
+ sw.click();assert.equal(sw.attrs['aria-checked'],'false');
+ assert.ok(byText(panel,'button','Delete item'));assert.ok(input(panel,'image'));
+}));
+test('saving sends the edited fields with PATCH and closes the panel',()=>fixture(async f=>{
+ const view=f.load();byLabel(view.body,'Edit Adana Kebab').click();const panel=view.aside;
+ input(panel,'item_name').value=' Adana Kebap ';input(panel,'current_price').value='430,50';
+ find(panel,'button').find(b=>b.attrs.role==='switch').click();
+ await find(panel,'form')[0].events.submit({preventDefault(){}});
+ const write=f.requests.find(r=>r.options?.method==='PATCH');assert.equal(write.path,'/menu-items/3');
+ assert.deepEqual(structuredClone(write.options.body),{item_code:'MAIN-01',item_name:'Adana Kebap',category:'Grills',current_price:'430.50',is_available:false});
+ assert.equal(view.aside.hidden,true);assert.equal(f.renders,1);
+}));
+test('Add item opens the same panel empty and posts a new item with a new category',()=>fixture(async f=>{
+ const view=f.load();view.actions[0].click();const panel=view.aside;
+ assert.ok(panel.textContent.includes('New item'));assert.equal(byText(panel,'button','Delete item'),undefined);
+ input(panel,'item_name').value='Ayran';input(panel,'item_code').value='DRINK-02';input(panel,'current_price').value='47.50';
+ const category=input(panel,'category');category.value=NEW_CATEGORY;category.events.change();
+ input(panel,'new_category').value='  Cold   Drinks ';
+ await find(panel,'form')[0].events.submit({preventDefault(){}});
+ const write=f.requests.find(r=>r.options?.method==='POST');assert.equal(write.path,'/menu-items');
+ assert.equal(write.options.body.category,'Cold Drinks');assert.equal(write.options.body.is_available,true);
+}));
+test('"…" menu hides or shows an item and delete asks for confirmation',()=>fixture(async f=>{
+ const view=f.load();
+ const more=byLabel(view.body,'More actions for Adana Kebab');more.click();
+ assert.equal(more.attrs['aria-expanded'],'true');
+ const menu=find(view.body,'div').find(n=>n.attrs.id===more.attrs['aria-controls']);
+ assert.deepEqual(menu.children.map(b=>b.textContent),['Hide','Delete']);
+ byText(menu,'button','Hide').click();assert.deepEqual(structuredClone(f.mutations[0]),['/menu-items/3','PATCH',{is_available:false},'Item hidden.']);
+ const hiddenMore=byLabel(view.body,'More actions for Cigar Börek');hiddenMore.click();
+ const hiddenMenu=find(view.body,'div').find(n=>n.attrs.id===hiddenMore.attrs['aria-controls']);assert.equal(hiddenMenu.children[0].textContent,'Show');
+ byText(hiddenMenu,'button','Delete').click();assert.equal(f.confirms[0].variant,'danger');assert.equal(f.requests.length,0);
+ await f.confirms[0].onConfirm();assert.equal(f.requests[0].options.method,'DELETE');assert.equal(f.requests[0].path,'/menu-items/4');
+}));

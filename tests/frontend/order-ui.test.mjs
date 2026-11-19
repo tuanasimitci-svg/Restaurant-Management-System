@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {el,button,empty,panel,table,field,values,money,cents,timeLabel,toggleClass,sumAmounts,icon,segmented,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,buttonClass,today,addDays,sheetFocus} from '../../backend/app/static/js/core.js';
-import {filterOrders,previewTotal,orderPayload,orderCategory,orderCategories,productCard,productMedia,editPayload,editPreview,lineAmount} from '../../backend/app/static/js/order-management.js';
+import {filterOrders,previewTotal,orderPayload,orderCategory,orderCategories,productCard,editPayload,editPreview,lineAmount} from '../../backend/app/static/js/order-management.js';
 const source=fs.readFileSync(new URL('../../backend/app/static/js/dashboard.js',import.meta.url),'utf8');
 const code=source.slice(source.indexOf('async function createOrder('),source.indexOf('async function paymentsPage('));
 class NodeDouble{
@@ -32,7 +32,7 @@ async function fixture(run,admin=false){
  const rows=[{order_id:50,table_id:9,table_number:42,status:'OPEN',ordered_at:'2026-10-18T12:00:00',total_amount:'70.00'}];
  const menu=[{menu_item_id:1,item_name:'Çorba',category:'Drink',current_price:'10.00',image_path:'uploads/menu/synthetic.png',is_available:1},{menu_item_id:2,item_name:'Pilav',category:'Main',current_price:'25.00',is_available:1}];
  const data={'/tables':[{table_id:9,table_number:42,is_active:1}],'/reservations':[],'/menu-items':menu,'/orders':rows};
- const context={sheetFocus,toggleClass,sumAmounts,icon,segmented,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,buttonClass,today,addDays,lineAmount,admin,state,employeeId:7,el,button,empty,panel,table,field,values,money,cents,timeLabel,filterOrders,previewTotal,orderPayload,orderCategory,orderCategories,productCard,productMedia,editPayload,editPreview,Event,
+ const context={sheetFocus,toggleClass,sumAmounts,icon,segmented,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,buttonClass,today,addDays,lineAmount,admin,state,employeeId:7,el,button,empty,panel,table,field,values,money,cents,timeLabel,filterOrders,previewTotal,orderPayload,orderCategory,orderCategories,productCard,editPayload,editPreview,Event,
   Map,Set,Number,String,Promise,label:(text,value)=>el('div',{},text,value),job:{WAITER:'Waiter'},name:()=> 'Synthetic Staff',status:v=>v,
   options:(rows,key,label)=>[['','Select'],...rows.map(r=>[r[key],label(r)])],
   select:(name,label,rows,key,display,nullable)=>({name,label,options:[['','Select'],...rows.map(r=>[r[key],display(r)])],numeric:true,nullable}),
@@ -51,7 +51,7 @@ async function fixture(run,admin=false){
 test('STAFF table carries through composer, basket POST and authoritative response',async()=>fixture(async f=>{
  await f.create();assert.equal(f.dialog.initial.table_id,9);
  assert.ok(!f.dialog.specs.some(s=>['customer_id','order_type','employee_id'].includes(s.name)));
- assert.equal(find(f.dialog.content,'img')[0].attrs.src,'/static/uploads/menu/synthetic.png');
+ assert.equal(find(f.dialog.content,'img').length,0);
  const inputs=find(f.dialog.content,'input');
  for(const input of inputs){input.value='2';input.events.input({target:input});}
  assert.ok(f.dialog.content.textContent.includes('70.00'));
@@ -111,13 +111,11 @@ test('ADMIN missing or blank order-creator names show Belirtilmemiş',async()=>{
  },true);
 });
 
-test('ADMIN and STAFF composer use the identical menu image path',async()=>{
- const images=[];
+test('ADMIN and STAFF composer list items without photos',async()=>{
  for(const admin of [true,false])await fixture(async f=>{
-  await f.create();images.push(find(f.dialog.content,'img').map(n=>n.attrs.src));
+  await f.create();assert.equal(find(f.dialog.content,'img').length,0);assert.equal(f.dialog.content.textContent.includes('No photo'),false);
+  assert.ok(find(f.dialog.content,'article').length>0);
  },admin);
- assert.deepEqual(images[0],images[1]);
- assert.deepEqual(images[0],['/static/uploads/menu/synthetic.png']);
 });
 
 test('STAFF sections and filter put main dishes before drinks and preserve quantities',async()=>fixture(async f=>{
@@ -135,15 +133,6 @@ test('STAFF sections and filter put main dishes before drinks and preserve quant
  assert.ok(content.textContent.includes('25.00'));
  await f.dialog.onSave({table_id:9});
  assert.deepEqual(structuredClone(f.requests.find(r=>r.path==='/orders').options.body.items),[{menu_item_id:2,quantity:1}]);
-}));
-
-test('missing and failed images show a placeholder, valid load hides it',async()=>fixture(async f=>{
- await f.create();const cards=find(f.dialog.content,'article');
- assert.equal(find(cards[0],'img').length,0);
- assert.ok(cards[0].textContent.includes('No photo'));
- const image=find(cards[1],'img')[0],placeholder=find(cards[1],'div').find(n=>n.className==='order-image-placeholder');
- image.events.load();assert.equal(placeholder.hidden,true);
- image.events.error({target:image});assert.equal(image.hidden,true);assert.equal(placeholder.hidden,false);
 }));
 
 test('two opened rows fetch their own IDs and keep safe product text separate',async()=>fixture(async f=>{

@@ -1,12 +1,5 @@
-import {cents,el,button,money,icon} from './core.js';
+import {cents,el,button,money} from './core.js';
 import {compareCategories} from './menu-management.js';
-
-export function productMedia(product) {
-  const placeholder=el('div',{className:'order-image-placeholder','aria-label':'No photo'},icon('image'),el('small',{},'No photo'));
-  const media=el('div',{className:'order-product-media'},placeholder);
-  if(product.image_path) media.append(el('img',{src:`/static/${product.image_path}`,alt:product.item_name,loading:'lazy',onload:()=>{placeholder.hidden=true;},onerror:e=>{e.target.hidden=true;placeholder.hidden=false;}}));
-  return media;
-}
 
 // Line amount: API line_total when present, otherwise exact unit price × quantity.
 export function lineAmount(item) {
@@ -20,7 +13,7 @@ export function productCard(product, initialQuantity, onChange) {
   const change=delta=>{input.value=String(Math.min(999,Math.max(0,(Number(input.value)||0)+delta)));onChange(Number(input.value));};
   const minus=button(null,()=>change(-1),'secondary','minus'),plus=button(null,()=>change(1),'secondary','plus');
   minus.setAttribute('aria-label',`Decrease ${product.item_name} quantity`);plus.setAttribute('aria-label',`Increase ${product.item_name} quantity`);
-  return el('article',{className:'order-product'},productMedia(product),el('small',{className:'order-product-category'},orderCategory(product.category)),el('strong',{},product.item_name),el('span',{className:'order-product-price'},money(product.unit_price??product.current_price)),el('div',{className:'order-quantity'},minus,input,plus));
+  return el('article',{className:'order-product'},el('small',{className:'order-product-category'},orderCategory(product.category)),el('strong',{},product.item_name),el('span',{className:'order-product-price'},money(product.unit_price??product.current_price)),el('div',{className:'order-quantity'},minus,input,plus));
 }
 
 export function editPayload(order, quantities, menu, additions) {
