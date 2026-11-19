@@ -116,7 +116,7 @@ initial password. Those two local accounts take the synthetic total from 59 to
 61. No real account is copied. Open http://127.0.0.1:5000/login locally.
 
 Checklist: 11 tables, 59 rows BEFORE account creation, 3 views, 7 triggers, 14 FKs,
-39 CHECKs, 11 menu items, 9 relative image paths, 0 accounts; after bootstrap, two
+39 CHECKs, 11 menu items, 8 relative image paths, 0 accounts; after bootstrap, two
 local accounts. Verify ADMIN/STAFF permissions, reservations, table/order details,
 partial/full amount payments, and denied overpayment/paid-order edits on demo only.
 BAKLAVA and SPECIAL-01 show placeholders; uploaded image filenames must retain

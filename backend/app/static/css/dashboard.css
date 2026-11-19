@@ -991,11 +991,6 @@ dialog::backdrop {
   text-align: center;
   line-height: 1.15;
 }
-.menu-image-fallback img {
-  width: 22px;
-  height: 22px;
-  object-fit: contain;
-}
 .menu-item-name strong {
   display: block;
   color: var(--olive);

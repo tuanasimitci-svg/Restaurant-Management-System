@@ -37,7 +37,7 @@ INSERT INTO Menu_Items(menu_item_id,item_code,item_name,category,current_price,i
 (1002,'SALAD-01','Çoban Salata','Salatalar',165.00,'uploads/menu/d2454187308041cfb44ccb4f7fe405f8.png'),
 (1003,'MAIN-01','Adana Kebap','Izgaralar',420.00,'uploads/menu/46d01cceca59422384f3a6e02f9cbb9b.png'),
 (1004,'MAIN-02','Tavuk Şiş','Izgaralar',345.00,'uploads/menu/634b22e0fc54472fa5fbc54dce9ba2d7.png'),
-(1005,'MAIN-03','Lahmacun','Pideler',185.00,'uploads/menu/f2f73ec287a24597bdde8411d8515721.png'),
+(1005,'MAIN-03','Lahmacun','Pideler',185.00,NULL),
 (1006,'DESSERT-01','Fırın Sütlaç','Tatlılar',135.00,'uploads/menu/9d258a5909d84d538ec307e6b233de55.png');
 -- I07: drinks and an unavailable item that has never been ordered.
 INSERT INTO Menu_Items(menu_item_id,item_code,item_name,category,current_price,is_available,image_path) VALUES

@@ -10,7 +10,7 @@ Start with [TEAM_BASELINE_SETUP.md](docs/TEAM_BASELINE_SETUP.md). The guarded
 `tools/install_baseline.py` refuses existing databases, recovered port 3308 and
 remote hosts; check-only is default. Never seed or reset an existing database.
 
-The synthetic dataset has 59 rows, 11 tables, zero accounts and nine menu images.
+The synthetic dataset has 59 rows, 11 tables, zero accounts and eight menu images.
 Every teammate provisions their own private local credentials. Never commit .env,
 passwords, real dumps, customer exports, recovery files or reference PDF/DOCX.
 

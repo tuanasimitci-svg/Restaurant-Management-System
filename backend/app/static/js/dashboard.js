@@ -68,7 +68,7 @@ function menuEntities(rows){
   const dialog=document.getElementById('editor-dialog');dialog.addEventListener('close',()=>{if(previewUrl)URL.revokeObjectURL(previewUrl);},{once:true});
  };
  const imageCell=row=>{
-  const fallbackNode=()=>el('span',{className:'menu-image-fallback'},el('img',{src:'/static/img/turquoise-emblem.png',alt:''}),el('span',{},'Görsel yok'));
+  const fallbackNode=()=>el('span',{className:'menu-image-fallback'},icon('image'),el('span',{},'Görsel yok'));
   if(!row.image_path)return fallbackNode();
   const image=el('img',{className:'menu-thumbnail',src:`/static/${row.image_path}`,alt:`${row.item_name} görseli`,onerror:()=>image.replaceWith(fallbackNode())});
   return image;
