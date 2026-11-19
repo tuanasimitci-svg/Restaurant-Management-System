@@ -91,6 +91,15 @@ function reservationDateFilter(selectedDate){
  const filters=el('div',{className:'toolbar'},el('div',{className:'field'},el('label',{for:'reservation-date-filter'},'Rezervasyon tarihi'),dateInput),clearFilter);
  return filters;
 }
+// Masalar day control: "Bugün" opens the date picker; with a chosen day a second
+// "Bugün" button (first in the group) returns to today.
+function floorDayControl(selectedDate){
+ const dateInput=el('input',{id:'reservation-date-filter',className:'date-input',type:'date',min:'1000-01-01',max:'9999-12-30',value:selectedDate,'aria-label':'Rezervasyon tarihi',onchange:()=>{if(!dateInput.reportValidity())return;cancelReservationOpening();state.reservationDate=dateInput.value;render();}});
+ const openPicker=()=>{try{dateInput.showPicker();}catch{dateInput.focus?.();}};
+ const picker=button(selectedDate?dayMonth(selectedDate):'Bugün',openPicker,'secondary','calendar');picker.setAttribute('aria-haspopup','dialog');
+ const clearFilter=selectedDate?button('Bugün',()=>{cancelReservationOpening();state.reservationDate='';render();},'ghost'):null;
+ return el('div',{className:'date-filter'},clearFilter,picker,dateInput);
+}
 function cancelReservationOpening(){
  const pending=state.reservationRequest;if(!pending)return;
  state.reservationRequest=null;state.reservationOpening=false;
@@ -128,31 +137,6 @@ async function reserveTable(tableId,trigger=null){
 function createTable(){
  cancelReservationOpening();formDialog('Yeni Masa Ekle',[numeric('table_number','Masa Numarası',1,65535),numeric('capacity','Kapasite',1,100),checkbox('is_active','Aktif')],{capacity:4,is_active:true},data=>mutate('/tables','POST',data));
 }
-async function viewTableOrders(tableId,tableNumber){
- if(dialogIsBusy())return;
- cancelReservationOpening();
- const content=el('div',{className:'table-orders-modal'});infoDialog(`Masa ${tableNumber} · Aktif Siparişler`,content);
- let busy=false;
- const load=async()=>{
-  if(busy)return;busy=true;content.replaceChildren(el('p',{role:'status'},'Siparişler yükleniyor…'));
-  try{
-   const [orders,menu]=await Promise.all([all(`/tables/${tableId}/orders`),all('/menu-items')]);
-   if(orders.some(order=>order.table_id!==tableId))throw new Error('Masa ile sipariş bilgileri eşleşmiyor.');
-   const panels=await Promise.all(orders.map(async order=>{
-    try{
-     const row=await request(`/orders/${order.order_id}`);
-     if(row.order_id!==order.order_id||row.table_id!==tableId)throw new Error('Masa ile sipariş bilgileri eşleşmiyor.');
-     if(!['OPEN','BILLED'].includes(row.status)||(row.status==='BILLED'&&cents(row.balance_due)===0n))return null;
-     return panel(`Sipariş #${row.order_id}`,null,el('div',{},orderProductsTable(row,menu),label('Sipariş Toplamı',money(row.total_amount)),label('Ödenen Tutar',money(row.paid_amount)),label('Kalan Borç',money(row.balance_due))));
-    }catch(error){return el('p',{role:'alert',className:'form-error'},`Sipariş #${order.order_id} alınamadı: ${error.message}`);}
-   }));
-   const visible=panels.filter(Boolean);content.replaceChildren(...(visible.length?visible:[empty('Bu masada aktif sipariş yok.')]));
-   content.append(button('Bilgileri Yenile',load));
-  }catch(error){content.replaceChildren(el('p',{role:'alert',className:'form-error'},`Siparişler yüklenemedi: ${error.message}`),button('Yeniden Dene',load));}
-  finally{busy=false;}
- };
- await load();
-}
 async function openTablePayments(tableId,tableNumber){
  if(dialogIsBusy())return;
  cancelReservationOpening();closeDialog();
@@ -160,16 +144,102 @@ async function openTablePayments(tableId,tableNumber){
  state.paymentTableContext={table_id:tableId,table_number:tableNumber};
  history.pushState({},'',`/payments?table_id=${tableId}`);await render();
 }
-async function floor(){const selectedDate=state.reservationDate,currentDay=today(),effectiveDate=selectedDate||currentDay;
+function surname(customer){return customer?String(customer.last_name||customer.first_name||'').trim():'';}
+function firstName(full){return String(full||'').trim().split(/\s+/)[0]||'';}
+function lineAmount(item){return item.line_total??`${cents(item.unit_price)*BigInt(item.quantity)/100n}.${String(cents(item.unit_price)*BigInt(item.quantity)%100n).padStart(2,'0')}`;}
+function toggleClass(node,name,on){const set=new Set(String(node.className||'').split(/\s+/).filter(Boolean));if(on)set.add(name);else set.delete(name);node.className=[...set].join(' ');}
+function sumMoney(values){const total=values.reduce((sum,v)=>sum+cents(v??'0'),0n);return `${total/100n}.${String(total%100n).padStart(2,'0')}`;}
+async function floor(){const TABLE_FILTERS=[['all','Tümü'],['occupied','Dolu'],['empty','Boş'],['reserved','Rezerve'],['inactive','Kapalı']];const selectedDate=state.reservationDate,currentDay=today(),effectiveDate=selectedDate||currentDay;
  const dayStart=`${effectiveDate}T00:00:00`,dayEnd=`${addDays(effectiveDate,1)}T00:00:00`;
- const [tables,reservations,currentReservations]=await Promise.all([all('/tables'),all(`/reservations?date=${encodeURIComponent(effectiveDate)}`),effectiveDate===currentDay?null:all(`/reservations?date=${encodeURIComponent(currentDay)}`)]);const now=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date()).replace(' ','T');
- const cards=tables.map(t=>{const bookings=reservations.filter(r=>r.table_id===t.table_id&&['CONFIRMED','SEATED'].includes(r.status)&&r.starts_at<dayEnd&&r.ends_at>dayStart);const reserved=Boolean(t.is_active&&bookings.length);const current=(currentReservations||reservations).some(r=>r.table_id===t.table_id&&['CONFIRMED','SEATED'].includes(r.status)&&r.starts_at<=now&&r.ends_at>now);const occupied=Boolean(t.is_occupied);const statusText=!t.is_active?'Kullanım Dışı':occupied?'Dolu':'Boş';
- const orderAction=button('Sipariş Aç',()=>createOrder(t.table_id),'primary');if(t.has_seated_party&&!occupied){orderAction.disabled=true;orderAction.setAttribute('title','Oturan rezervasyonun mevcut iş akışı tamamlanmadan yeni sipariş açılamaz.');}
-  const titleId=`table-title-${t.table_id}`;
-  return el('article',{className:`table-card${t.is_active?'':' is-inactive'}${reserved?' is-reserved':''}`,'aria-labelledby':titleId,'aria-describedby':reserved?'table-reservation-help':null},
-   el('header',{className:'table-card-header'},el('h3',{id:titleId},`Masa ${t.table_number}`),el('span',{className:'table-card-status'},el('span',{className:'visually-hidden'},'Durum: '),statusText)),reserved?el('span',{className:'table-reservation-badge'},'Rezerve'):null,
-   current?el('p',{className:'help-text'},'Bu saat için rezervasyon var.'):null,t.has_seated_party?el('p',{className:'help-text'},'Oturan rezervasyon var.'):null,el('dl',{className:'table-card-capacity'},el('dt',{},'Kapasite'),el('dd',{},`${t.capacity} kişi`)),bookings.length?el('details',{},el('summary',{},'Rezervasyonlar'),bookings.map(r=>el('p',{},`${timeLabel(r.starts_at)} · ${r.party_size} kişi`))):null,el('div',{className:'table-card-actions'},t.is_active?(occupied?[button('Siparişi Görüntüle',()=>viewTableOrders(t.table_id,t.table_number),'primary'),button('Ödeme Al',()=>openTablePayments(t.table_id,t.table_number))]:orderAction):null,admin?button('Masa Ayarları',()=>{cancelReservationOpening();formDialog('Masa Ayarları',[numeric('capacity','Kapasite',1,100),checkbox('is_active','Aktif')],t,data=>mutate(`/tables/${t.table_id}`,'PATCH',data));}):null,t.is_active?button('Rezervasyon Oluştur',event=>reserveTable(t.table_id,event?.currentTarget)):null));});
- return {actions:[go('reservations'),button('Masaları Yenile',()=>render()),...(admin?[button('Yeni Masa Ekle',createTable,'primary')]:[])],body:el('div',{},reservationDateFilter(selectedDate),el('p',{className:'help-text',id:'table-reservation-help'},'Rezerve: seçilen günde (varsayılan bugün) rezervasyonu olan masa.'),el('div',{className:'floor-grid'},cards))};}
+ // Tables and reservations decide status; orders and customers only add detail, so their failure hides that detail.
+ const [tables,reservations,currentReservations,orders,customers]=await Promise.all([all('/tables'),all(`/reservations?date=${encodeURIComponent(effectiveDate)}`),effectiveDate===currentDay?null:all(`/reservations?date=${encodeURIComponent(currentDay)}`),all('/orders').catch(()=>null),all('/customers').catch(()=>null)]);
+ const now=nowStamp(),customerById=new Map((customers||[]).map(c=>[c.customer_id,c]));
+ const info=tables.map(t=>{
+  const bookings=reservations.filter(r=>r.table_id===t.table_id&&['CONFIRMED','SEATED'].includes(r.status)&&r.starts_at<dayEnd&&r.ends_at>dayStart).sort((a,b)=>a.starts_at.localeCompare(b.starts_at));
+  const reserved=Boolean(t.is_active&&bookings.length),occupied=Boolean(t.is_occupied);
+  const active=(orders||[]).filter(o=>o.table_id===t.table_id&&['OPEN','BILLED'].includes(o.status)).sort((a,b)=>String(a.ordered_at).localeCompare(String(b.ordered_at)));
+  const kind=!t.is_active?'inactive':occupied?'occupied':reserved?'reserved':'empty';
+  const statusText=!t.is_active?'Kullanım Dışı':occupied?'Dolu':'Boş';
+  const next=bookings.find(b=>b.ends_at>now)||bookings[0];
+  return {t,bookings,reserved,occupied,active,kind,statusText,next,opened:active[0]?.ordered_at||null,waiter:active.find(o=>o.order_employee_name)?.order_employee_name||null,
+   total:active.length?sumMoney(active.map(o=>o.total_amount)):null,billed:active.some(o=>o.status==='BILLED')};
+ });
+ const tileBody=x=>{
+  if(x.kind==='inactive')return el('span',{className:'tile-line'},'Kullanım dışı');
+  if(x.kind==='empty')return el('span',{className:'tile-line'},'Boş');
+  if(x.kind==='reserved'){const b=x.next;return el('span',{className:'tile-bottom'},el('span',{className:'tile-line tile-reservation'},icon('clock'),[clock(b.starts_at),surname(customerById.get(b.customer_id))].filter(Boolean).join(' · ')),el('span',{className:'tile-line'},`${b.party_size} kişi`));}
+  const meta=[x.opened?elapsedLabel(x.opened,now):null,firstName(x.waiter)||null,x.reserved?'rez.':null].filter(Boolean).join(' · ');
+  return el('span',{className:'tile-bottom'},meta?el('span',{className:'tile-line'},meta):null,x.total!==null?el('span',{className:'tile-amount'},money(x.total),x.billed?el('span',{className:'tile-bill'},'Hesap'):null):null);
+ };
+ const tiles=new Map(info.map(x=>[x.t.table_id,el('button',{type:'button',className:`table-tile is-${x.kind}`,'data-table-id':x.t.table_id,'data-kind':x.kind,'data-reserved':String(x.reserved),'aria-pressed':'false',onclick:()=>selectTable(x.t.table_id)},
+  el('span',{className:'tile-top'},el('span',{className:'tile-no'},el('span',{className:'visually-hidden'},'Masa '),x.t.table_number),el('span',{className:'tile-cap'},icon('guests'),x.t.capacity,el('span',{className:'visually-hidden'},' kişi'))),
+  el('span',{className:'visually-hidden'},`Durum: ${x.statusText}`,x.reserved?', rezerve':''),tileBody(x))]));
+ const counts=Object.fromEntries(TABLE_FILTERS.map(([key])=>[key,key==='all'?info.length:info.filter(x=>x.kind===key).length]));
+ const filter=TABLE_FILTERS.some(([key])=>key===state.tableFilter)?state.tableFilter:'all';
+ const grid=el('div',{className:'table-grid'},[...tiles.values()]);
+ const applyFilter=key=>{state.tableFilter=key;for(const x of info)tiles.get(x.t.table_id).hidden=!(key==='all'||x.kind===key);for(const b of seg.children||[]){const on=(b.dataset?.value??b.attrs?.['data-value'])===key;toggleClass(b,'is-on',on);b.setAttribute('aria-pressed',String(on));}};
+ const seg=segmented('Duruma göre filtrele',TABLE_FILTERS.map(([value,label])=>({value,label,count:counts[value]})),filter,applyFilter);
+ const swatch=cls=>el('span',{className:`legend-swatch ${cls}`,'aria-hidden':'true'});
+ const legend=el('p',{className:'table-legend'},el('span',{},swatch('is-occupied'),'Dolu'),el('span',{},swatch('is-reserved'),'Bugün rezervasyonlu'),el('span',{},el('span',{className:'tile-bill'},'Hesap'),'Hesap hazırlandı, ödeme bekliyor'));
+ // Detail panel: side panel on desktop, bottom sheet on small screens.
+ const aside=el('aside',{className:'detail-panel',hidden:true,'aria-label':'Seçili masa',tabindex:'-1'});
+ function closePanel(){const id=state.selectedTable;aside.hidden=true;aside.replaceChildren();state.selectedTable=null;state.closePanel=null;for(const tile of tiles.values()){toggleClass(tile,'is-selected',false);tile.setAttribute('aria-pressed','false');}tiles.get(id)?.focus?.();}
+ async function selectTable(tableId,{focus=true}={}){
+  const x=info.find(i=>i.t.table_id===tableId);if(!x)return;
+  state.selectedTable=tableId;state.closePanel=closePanel;
+  for(const [id,tile] of tiles){const on=id===tableId;toggleClass(tile,'is-selected',on);tile.setAttribute('aria-pressed',String(on));}
+  aside.hidden=false;await fillPanel(x);if(focus)aside.focus?.();
+ }
+ async function fillPanel(x){
+  const t=x.t,row=(label,value,cls='')=>el('div',{className:`panel-row ${cls}`},el('span',{className:'panel-label'},label),el('span',{className:'panel-value'},value));
+  const close=el('button',{type:'button',className:'icon-button','aria-label':'Paneli kapat',onclick:closePanel},icon('x'));
+  const head=el('div',{className:'panel-head'},el('div',{},el('h2',{className:'panel-title'},`Masa ${t.table_number}`),el('p',{className:'muted'},`${t.capacity} kişilik`)),close);
+  const kindLabel={occupied:'Dolu',reserved:'Rezerve',empty:'Boş',inactive:'Kullanım dışı'}[x.kind];
+  const facts=el('div',{className:'panel-facts'},row('Durum',el('span',{className:`tag is-${x.kind}`},kindLabel)),
+   x.occupied&&x.opened?row('Açılış',[clock(x.opened),elapsedLabel(x.opened,now)].filter(Boolean).join(' · ')):null,x.occupied&&x.waiter?row('Garson',x.waiter):null);
+  const settings=admin?button('Masa ayarları',()=>{cancelReservationOpening();formDialog('Masa Ayarları',[numeric('capacity','Kapasite',1,100),checkbox('is_active','Aktif')],t,data=>mutate(`/tables/${t.table_id}`,'PATCH',data));},'ghost'):null;
+  if(x.kind==='inactive'){aside.replaceChildren(...[head,facts,settings?el('div',{className:'panel-links'},settings):null].filter(Boolean));return;}
+  const dayTitle=effectiveDate===currentDay?'Bugünkü rezervasyonlar':`${dayMonth(effectiveDate)} rezervasyonları`;
+  const bookingList=x.bookings.length?el('ul',{className:'panel-list'},x.bookings.map(b=>el('li',{},el('span',{className:'num'},`${clock(b.starts_at)}–${clock(b.ends_at)}`),el('span',{},[surname(customerById.get(b.customer_id)),`${b.party_size} kişi`].filter(Boolean).join(' · '))))):el('p',{className:'muted'},'Bu masa için rezervasyon yok.');
+  const reservationsSection=el('div',{className:'panel-section'},el('h3',{},dayTitle),bookingList,el('div',{className:'panel-links'},button('Rezervasyon oluştur',event=>reserveTable(t.table_id,event?.currentTarget),'ghost'),settings));
+  if(!x.occupied){
+   const open=button('Sipariş aç',()=>createOrder(t.table_id),'primary');
+   if(t.has_seated_party){open.disabled=true;open.setAttribute('title','Oturan rezervasyonun mevcut iş akışı tamamlanmadan yeni sipariş açılamaz.');}
+   aside.replaceChildren(head,facts,el('div',{className:'panel-actions'},open),reservationsSection);return;
+  }
+  const ordersBox=el('div',{className:'panel-orders'},el('p',{role:'status'},'Siparişler yükleniyor…'));
+  const actions=el('div',{className:'panel-actions'});
+  aside.replaceChildren(head,facts,ordersBox,actions,reservationsSection);
+  await loadTableOrders(t,ordersBox,actions);
+ }
+ async function loadTableOrders(t,box,actions){
+  box.replaceChildren(el('p',{role:'status'},'Siparişler yükleniyor…'));actions.replaceChildren();
+  try{
+   const list=await all(`/tables/${t.table_id}/orders`);
+   if(list.some(order=>order.table_id!==t.table_id))throw new Error('Masa ile sipariş bilgileri eşleşmiyor.');
+   const details=await Promise.all(list.map(async order=>{
+    try{const row=await request(`/orders/${order.order_id}`);
+     if(row.order_id!==order.order_id||row.table_id!==t.table_id)throw new Error('Masa ile sipariş bilgileri eşleşmiyor.');
+     return ['OPEN','BILLED'].includes(row.status)&&!(row.status==='BILLED'&&cents(row.balance_due)===0n)?row:null;
+    }catch(error){return {error,order_id:order.order_id};}
+   }));
+   const visible=details.filter(Boolean);
+   if(!visible.length){box.replaceChildren(empty('Bu masada aktif sipariş yok.'));return;}
+   box.replaceChildren(...visible.map(row=>row.error?el('p',{role:'alert',className:'form-error'},`Sipariş #${row.order_id} alınamadı: ${row.error.message}`):orderBlock(row)));
+   const editable=visible.find(row=>!row.error&&row.status==='OPEN'&&cents(row.paid_amount)===0n);
+   actions.replaceChildren(...[button('Ödeme al',()=>openTablePayments(t.table_id,t.table_number),'primary'),editable?button('Ürün ekle',()=>editOrder(editable.order_id),'secondary','plus'):null].filter(Boolean));
+  }catch(error){box.replaceChildren(el('p',{role:'alert',className:'form-error'},`Siparişler yüklenemedi: ${error.message}`),button('Yeniden Dene',()=>loadTableOrders(t,box,actions)));}
+ }
+ function orderBlock(row){
+  const editable=row.status==='OPEN'&&cents(row.paid_amount)===0n;
+  const totals=el('div',{className:'panel-totals'},el('div',{className:'panel-row'},el('span',{className:'panel-label'},'Ödenen'),el('span',{className:'num'},money(row.paid_amount))),el('div',{className:'panel-row is-total'},el('span',{},'Kalan'),el('span',{className:'num'},money(row.balance_due))));
+  return el('section',{className:'panel-order'},el('div',{className:'panel-row'},el('h3',{},`Sipariş #${row.order_id}`),editable?button('Düzenle',()=>editOrder(row.order_id),'ghost'):null),
+   row.items.length?el('ul',{className:'line-items'},row.items.map(item=>el('li',{},el('span',{className:'line-qty'},`${item.quantity}×`),el('span',{},item.item_name||'Ürün'),el('span',{className:'num'},money(lineAmount(item)))))):empty('Bu siparişte henüz ürün yok.'),totals);
+ }
+ if(state.selectedTable&&tiles.has(state.selectedTable))selectTable(state.selectedTable,{focus:false});
+ applyFilter(filter);
+ return {actions:[floorDayControl(selectedDate),...(admin?[button('Masa ekle',createTable,'secondary','plus')]:[])],body:el('div',{className:'floor'},seg,grid,legend),aside,selectTable};
+}
 async function bookings(){const selectedDate=state.reservationDate;const [rows,customers,tables]=await Promise.all([all(selectedDate?`/reservations?date=${encodeURIComponent(selectedDate)}`:'/reservations'),all('/customers'),all('/tables')]);
  const filters=reservationDateFilter(selectedDate);
  const customerNames=new Map(customers.map(c=>[c.customer_id,name(c)]));const tableNames=new Map(tables.map(t=>[t.table_id,t.table_number]));
