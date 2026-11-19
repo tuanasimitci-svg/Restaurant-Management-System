@@ -102,7 +102,7 @@ function editReservation(row,customers,tables,initial={}){
  const initialTable=tables.find(t=>t.table_id===initial.table_id);const start=row?.starts_at||`${initial.day||today()}T18:00:00`,end=row?.ends_at||`${initial.day||today()}T20:00:00`;const customerFields=row?[select('customer_id','Müşteri',customers,'customer_id',name)]:[{name:'customer_mode',label:'Müşteri seçeneği',options:[['existing','Mevcut müşteriyi seç'],['new','Yeni müşteri oluştur']]},select('customer_id','Müşteri',customers,'customer_id',name),...customerSpecs.filter(spec=>spec.name!=='email').map(spec=>({...spec,name:`new_${spec.name}`,label:`Yeni müşteri · ${spec.label}`}))];const specs=[...customerFields,date('day','Tarih'),{name:'start',label:'Başlangıç Saati',type:'time',required:true},date('endday','Bitiş Tarihi'),{name:'end',label:'Bitiş Saati',type:'time',required:true},numeric('party_size','Kişi Sayısı',1,100),select('table_id','Masa',tables.filter(t=>t.is_active),'table_id',t=>`Masa ${t.table_number} · ${t.capacity} kişi`)];
  formDialog(row?'Rezervasyonu Düzenle':'Rezervasyon Oluştur',specs,{...row,customer_mode:'existing',table_id:row?.table_id??initial.table_id,day:start.slice(0,10),endday:end.slice(0,10),start:start.slice(11,16),end:end.slice(11,16),party_size:row?.party_size||Math.min(2,initialTable?.capacity||2)},async data=>{const {day,endday,start,end,customer_mode,customer_id,new_first_name,new_last_name,new_phone,...rest}=data;const starts_at=`${day}T${start}:00`,ends_at=`${endday}T${end}:00`;if(ends_at<=starts_at)throw new Error('Bitiş zamanı başlangıçtan sonra olmalı.');
   const payload={...rest,starts_at,ends_at};if(!row&&customer_mode==='new'){if(!new_first_name||!new_last_name)throw new Error('Yeni müşterinin adı ve soyadı zorunludur.');payload.new_customer={first_name:new_first_name,last_name:new_last_name,phone:new_phone??null};}else payload.customer_id=customer_id;
-  await mutate(row?`/reservations/${row.reservation_id}`:'/reservations',row?'PATCH':'POST',payload);},null,initialTable?`İlk seçim: Masa ${initialTable.table_number} · ${initialTable.capacity} kişi. Masa ve zamanı değiştirebilirsiniz.`:null);
+  await mutate(row?`/reservations/${row.reservation_id}`:'/reservations',row?'PATCH':'POST',payload);});
  const dialog=document.getElementById('dialog-body');
  if(!row){const mode=dialog.querySelector('[name=customer_mode]');const syncCustomerMode=()=>{const isNew=mode.value==='new',existing=dialog.querySelector('[name=customer_id]');existing.disabled=isNew;existing.closest('.field').hidden=isNew;
   for(const key of ['first_name','last_name','phone']){const input=dialog.querySelector(`[name=new_${key}]`);input.disabled=!isNew;input.required=isNew&&['first_name','last_name'].includes(key);input.closest('.field').hidden=!isNew;}};mode.addEventListener('change',syncCustomerMode);syncCustomerMode();}
@@ -146,7 +146,7 @@ async function viewTableOrders(tableId,tableNumber){
      return panel(`Sipariş #${row.order_id}`,null,el('div',{},orderProductsTable(row,menu),label('Sipariş Toplamı',money(row.total_amount)),label('Ödenen Tutar',money(row.paid_amount)),label('Kalan Borç',money(row.balance_due))));
     }catch(error){return el('p',{role:'alert',className:'form-error'},`Sipariş #${order.order_id} alınamadı: ${error.message}`);}
    }));
-   const visible=panels.filter(Boolean);content.replaceChildren(...(visible.length?visible:[empty('Bu masada aktif sipariş bulunmuyor.','Sipariş kapanmış, ödenmiş veya iptal edilmiş olabilir.')]));
+   const visible=panels.filter(Boolean);content.replaceChildren(...(visible.length?visible:[empty('Bu masada aktif sipariş yok.')]));
    content.append(button('Bilgileri Yenile',load));
   }catch(error){content.replaceChildren(el('p',{role:'alert',className:'form-error'},`Siparişler yüklenemedi: ${error.message}`),button('Yeniden Dene',load));}
   finally{busy=false;}
@@ -168,8 +168,8 @@ async function floor(){const selectedDate=state.reservationDate,currentDay=today
   const titleId=`table-title-${t.table_id}`;
   return el('article',{className:`table-card${t.is_active?'':' is-inactive'}${reserved?' is-reserved':''}`,'aria-labelledby':titleId,'aria-describedby':reserved?'table-reservation-help':null},
    el('header',{className:'table-card-header'},el('h3',{id:titleId},`Masa ${t.table_number}`),el('span',{className:'table-card-status'},el('span',{className:'visually-hidden'},'Durum: '),statusText)),reserved?el('span',{className:'table-reservation-badge'},'Rezerve'):null,
-   current?el('p',{className:'notice'},'Bu saat için rezervasyon var.'):null,t.has_seated_party?el('p',{className:'notice'},'Oturan rezervasyon var; rezervasyon iş kuralları geçerlidir.'):null,el('dl',{className:'table-card-capacity'},el('dt',{},'Kapasite'),el('dd',{},`${t.capacity} kişi`)),bookings.length?el('details',{},el('summary',{},'Rezervasyonlar'),bookings.map(r=>el('p',{},`${timeLabel(r.starts_at)} · ${r.party_size} kişi`))):null,el('div',{className:'table-card-actions'},t.is_active?(occupied?[button('Siparişi Görüntüle',()=>viewTableOrders(t.table_id,t.table_number),'primary'),button('Ödeme Al',()=>openTablePayments(t.table_id,t.table_number))]:orderAction):null,admin?button('Masa Ayarları',()=>{cancelReservationOpening();formDialog('Masa Ayarları',[numeric('capacity','Kapasite',1,100),checkbox('is_active','Aktif')],t,data=>mutate(`/tables/${t.table_id}`,'PATCH',data));}):null,t.is_active?button('Rezervasyon Oluştur',event=>reserveTable(t.table_id,event?.currentTarget)):null));});
- return {actions:[go('reservations'),button('Masaları Yenile',()=>render()),...(admin?[button('Yeni Masa Ekle',createTable,'primary')]:[])],body:el('div',{},reservationDateFilter(selectedDate),el('p',{className:'notice',id:'table-reservation-help'},`${effectiveDate} günü için rezervasyonlar gösteriliyor. Rezerve etiketi masanın bütün gün dolu olduğu anlamına gelmez; saatleri rezervasyon ayrıntılarından kontrol edin. Tarih seçilmediğinde bugün gösterilir.`),el('div',{className:'floor-grid'},cards))};}
+   current?el('p',{className:'help-text'},'Bu saat için rezervasyon var.'):null,t.has_seated_party?el('p',{className:'help-text'},'Oturan rezervasyon var.'):null,el('dl',{className:'table-card-capacity'},el('dt',{},'Kapasite'),el('dd',{},`${t.capacity} kişi`)),bookings.length?el('details',{},el('summary',{},'Rezervasyonlar'),bookings.map(r=>el('p',{},`${timeLabel(r.starts_at)} · ${r.party_size} kişi`))):null,el('div',{className:'table-card-actions'},t.is_active?(occupied?[button('Siparişi Görüntüle',()=>viewTableOrders(t.table_id,t.table_number),'primary'),button('Ödeme Al',()=>openTablePayments(t.table_id,t.table_number))]:orderAction):null,admin?button('Masa Ayarları',()=>{cancelReservationOpening();formDialog('Masa Ayarları',[numeric('capacity','Kapasite',1,100),checkbox('is_active','Aktif')],t,data=>mutate(`/tables/${t.table_id}`,'PATCH',data));}):null,t.is_active?button('Rezervasyon Oluştur',event=>reserveTable(t.table_id,event?.currentTarget)):null));});
+ return {actions:[go('reservations'),button('Masaları Yenile',()=>render()),...(admin?[button('Yeni Masa Ekle',createTable,'primary')]:[])],body:el('div',{},reservationDateFilter(selectedDate),el('p',{className:'help-text',id:'table-reservation-help'},'Rezerve: seçilen günde (varsayılan bugün) rezervasyonu olan masa.'),el('div',{className:'floor-grid'},cards))};}
 async function bookings(){const selectedDate=state.reservationDate;const [rows,customers,tables]=await Promise.all([all(selectedDate?`/reservations?date=${encodeURIComponent(selectedDate)}`:'/reservations'),all('/customers'),all('/tables')]);
  const filters=reservationDateFilter(selectedDate);
  const customerNames=new Map(customers.map(c=>[c.customer_id,name(c)]));const tableNames=new Map(tables.map(t=>[t.table_id,t.table_number]));
@@ -195,7 +195,7 @@ async function createOrder(tableId=null){
   if(!admin)data.employee_id=employeeId;
   const payload=orderPayload(data,menu,quantities,reservations);
   const order=await request('/orders',{method:'POST',body:payload});state.order=order.order_id;history.pushState({},'','/orders');toast(`Sipariş oluşturuldu. Güncel toplam: ${money(order.total_amount)}`);await render();
- },null,'Tahmini tutar güncel menü fiyatlarına dayanır. Kesin tutarı veritabanı hesaplar; kayıt sırasında fiyat değişmiş olabilir.',el('div',{},category,available.length?grid:empty('Satışa açık ürün yok'),total));
+ },null,null,el('div',{},category,available.length?grid:empty('Satışa açık ürün yok'),total));
 }
 function orderFilters(){
  const current=state.orderFilters||{};
@@ -215,7 +215,7 @@ async function editOrder(orderId,trigger){
   if(row.order_id!==orderId)throw new Error('Sipariş bilgisi eşleşmiyor.');
   if(row.status!=='OPEN'||cents(row.paid_amount)>0n)throw new Error('Yalnızca ödeme alınmamış açık siparişler düzenlenebilir.');
   const quantities=new Map(row.items.map(item=>[item.line_number,item.quantity])),additions=new Map();
-  const total=el('p',{className:'notice',role:'status','aria-live':'polite'},'Tahmini toplam: '+money(row.total_amount));
+  const total=el('p',{role:'status','aria-live':'polite'},'Tahmini toplam: '+money(row.total_amount));
   const update=()=>{try{total.textContent='Tahmini toplam: '+money(editPreview(row,quantities,menu,additions));}catch(error){total.textContent=error.message;}};
   const existing=el('div',{className:'order-product-grid'},row.items.map(item=>productCard({...menu.find(m=>m.menu_item_id===item.menu_item_id),...item},item.quantity,q=>{quantities.set(item.line_number,q);update();})));
   const available=menu.filter(m=>m.is_available),categories=orderCategories(available);
@@ -227,8 +227,8 @@ async function editOrder(orderId,trigger){
   formDialog(`Sipariş #${orderId} Düzenle`,[],{},async()=>{
    const payload=editPayload(row,quantities,menu,additions);
    const saved=await request(`/orders/${orderId}/items`,{method:'PUT',body:payload});
-   state.order=orderId;toast(`Sipariş güncellendi. Kesin toplam: ${money(saved.total_amount)}`);await render();
-  },null,'Mevcut ürünün adedini 0 yaparak çıkarabilirsiniz. Eski birim fiyatlar korunur; yeni ürünler güncel fiyatıyla eklenir. Vazgeç ile hiçbir değişiklik kaydedilmez.',el('div',{},el('h3',{},'Mevcut Ürünler'),row.items.length?existing:empty('Siparişte ürün yok'),el('h3',{},'Yeni Ürün Ekle'),category,available.length?grid:empty('Satışa açık ürün yok'),total),'Değişiklikleri Kaydet');
+   state.order=orderId;toast(`Sipariş güncellendi. Toplam: ${money(saved.total_amount)}`);await render();
+  },null,'Ürünü çıkarmak için adedini 0 yapın.',el('div',{},el('h3',{},'Mevcut Ürünler'),row.items.length?existing:empty('Siparişte ürün yok'),el('h3',{},'Yeni Ürün Ekle'),category,available.length?grid:empty('Satışa açık ürün yok'),total),'Değişiklikleri Kaydet');
  }catch(error){toast(error.message,true);}finally{if(trigger)trigger.disabled=false;}
 }
 function orderProductsTable(row,menu){
@@ -236,7 +236,7 @@ function orderProductsTable(row,menu){
   const product={...menu.find(m=>m.menu_item_id===item.menu_item_id),...item};
   const lineTotal=item.line_total??`${cents(item.unit_price)*BigInt(item.quantity)/100n}.${String(cents(item.unit_price)*BigInt(item.quantity)%100n).padStart(2,'0')}`;
   return [el('div',{className:'order-detail-product'},productMedia(product),el('span',{},item.item_name||'Ürün')),item.quantity,money(item.unit_price),money(lineTotal)];
- })):empty('Bu siparişte henüz ürün bulunmuyor.','Açık siparişe Siparişi Düzenle ile ürün ekleyebilirsiniz.');
+ })):empty('Bu siparişte henüz ürün yok.');
 }
 function orderLinePanel(row,menu){
  const lines=orderProductsTable(row,menu);
@@ -302,8 +302,8 @@ async function paymentsPage(){
  if(state.paymentAttempt){
   const attempt=state.paymentAttempt,error=el('p',{role:'alert',className:'form-error'});let busy=false;
   const retry=button('Aynı Ödemeyi Doğrula',async()=>{if(busy)return;busy=true;retry.disabled=true;error.textContent='';try{await sendPayment(attempt);}catch(e){error.textContent=e.message;if(!state.paymentAttempt){toast(e.message,true);await render();}}finally{busy=false;if(state.paymentAttempt)retry.disabled=false;}},'primary');
-  content.append(el('p',{className:'notice'},`Sipariş #${attempt.order_id} için ${money(attempt.amount)} ödeme sonucunu doğrulayın. Aynı referans kullanılır; doğrulanana kadar yeni ödeme başlatılmaz.`),retry,error);
-  return {actions:[go('orders')],body:panel('Ödeme Al','Önceki ödeme isteğinin sonucunu doğrulayın.',content)};
+  content.append(el('p',{className:'help-text'},`Sipariş #${attempt.order_id} için ${money(attempt.amount)} ödemesi henüz doğrulanmadı.`),retry,error);
+  return {actions:[go('orders')],body:panel('Ödeme Al',null,content)};
  }
  if(state.paymentGroup===undefined&&typeof location!=='undefined')state.paymentGroup=paymentTableHint(location.search)||'';
  const group=groups.find(g=>g.key===state.paymentGroup);
@@ -318,7 +318,7 @@ async function paymentsPage(){
   const orderPicker=field({name:'payment_order',label:'Ödenecek Hesabı Seç',options:[['','Bu masanın hesabını seçin'],...group.orders.map(o=>[o.order_id,`Sipariş #${o.order_id} · ${money(o.balance_due)} kalan · ${timeLabel(o.ordered_at)}`])]},state.paymentOrder||'');
   orderPicker.input.addEventListener('change',e=>{state.paymentOrder=Number(e.target.value)||null;render();});content.append(orderPicker.wrapper);pickers.push(orderPicker.input);
  }
- if(unavailable)content.append(el('p',{className:'notice'},'Seçilen masada ödeme için hazırlanmış borçlu hesap bulunmuyor. Açık siparişin hesabını önce Siparişler ekranında hazırlayın.'));
+ if(unavailable)content.append(el('p',{className:'help-text'},'Bu masada ödenecek hesap yok. Önce Siparişler ekranında hesabı hazırlayın.'));
  if(selected){
   const row=await request(`/orders/${selected.order_id}`);
   if(row.order_id!==selected.order_id||paymentGroupKey(row)!==group.key)throw new Error('Seçilen masa ile hesap bilgileri eşleşmiyor. Sayfayı yenileyin.');
@@ -329,7 +329,7 @@ async function paymentsPage(){
    const specs=[...(admin?[select('employee_id','Ödemeyi Alan Çalışan',employees,'employee_id',e=>`${name(e)} · ${job[e.role]}`)]:[]),{...text('amount','Tutar (TL)',24),inputmode:'decimal'},{name:'method',label:'Ödeme Türü',options:[['CASH','Nakit'],['CARD','Kart']]}];
    const fields=specs.map(s=>field(s,s.name==='employee_id'?employeeId||employees[0]?.employee_id:s.name==='amount'?row.balance_due:undefined));
    const error=el('p',{role:'alert',className:'form-error'}),submit=el('button',{type:'submit',className:'button primary'},'Ödemeyi Kaydet');let busy=false;
-   const form=el('form',{className:'payment-form'},!admin?el('p',{className:'notice'},'Ödemeyi alan çalışan giriş yaptığınız hesaptan otomatik belirlenir.'):null,el('div',{className:'form-grid'},fields.map(f=>f.wrapper)),error,submit);
+   const form=el('form',{className:'payment-form'},el('div',{className:'form-grid'},fields.map(f=>f.wrapper)),error,submit);
    form.addEventListener('submit',async e=>{
     e.preventDefault();if(busy||(!state.paymentAttempt&&!form.reportValidity()))return;error.textContent='';
     try{
@@ -340,20 +340,20 @@ async function paymentsPage(){
     }catch(err){error.textContent=err.message;}
     finally{busy=false;submit.disabled=false;submit.textContent=state.paymentAttempt?'Aynı Ödemeyi Doğrula':'Ödemeyi Kaydet';pickers.forEach(p=>p.disabled=!!state.paymentAttempt);fields.forEach(f=>f.input.disabled=!!state.paymentAttempt);}
    });content.append(form);
-  }else content.append(el('p',{className:'notice'},'Bu hesap artık ödeme kabul etmiyor. Güncel masaları görmek için yenileyin.'),button('Listeyi Yenile',()=>render()));
-  content.append(panel('Bu Hesabın Ödemeleri','Kısmi ödemeler kalan borca dahildir.',await paymentHistoryTable(history)));
- }else content.append(empty(groups.length?(group?'Ödenecek hesabı seçin':'Ödeme almak için masa seçin'):'Ödeme bekleyen hesap yok','Yalnızca hazırlanmış ve borcu bulunan hesaplar listelenir. Açık siparişin hesabını önce Siparişler ekranında hazırlayın.'));
+  }else content.append(el('p',{className:'help-text'},'Bu hesap artık ödeme kabul etmiyor.'),button('Listeyi Yenile',()=>render()));
+  content.append(panel('Bu Hesabın Ödemeleri',null,await paymentHistoryTable(history)));
+ }else content.append(empty(groups.length?(group?'Ödenecek hesabı seçin':'Ödeme almak için masa seçin'):'Ödeme bekleyen hesap yok','Önce Siparişler ekranında hesabı hazırlayın.'));
  if(admin){
   content.append(await createPaymentHistory(state,render));
  }else{
   const paidOrders=orders.filter(o=>cents(o.paid_amount)>0n);
-  const historyPicker=field({name:'payment_history_order',label:'Geçmiş Ödemeler (salt okunur)',options:[['','Geçmiş hesabı seçin'],...paidOrders.map(o=>[o.order_id,`${paymentGroupLabel(o)} · Sipariş #${o.order_id}`])]},state.paymentHistoryOrder||'');
+  const historyPicker=field({name:'payment_history_order',label:'Geçmiş Ödemeler',options:[['','Geçmiş hesabı seçin'],...paidOrders.map(o=>[o.order_id,`${paymentGroupLabel(o)} · Sipariş #${o.order_id}`])]},state.paymentHistoryOrder||'');
   historyPicker.input.addEventListener('change',e=>{state.paymentHistoryOrder=Number(e.target.value)||null;render();});
   const historical=el('div',{},historyPicker.wrapper);
   if(paidOrders.some(o=>o.order_id===state.paymentHistoryOrder))historical.append(await paymentHistoryTable(await all(`/payments?order_id=${state.paymentHistoryOrder}`)));
-  content.append(panel('Ödeme Geçmişi','Tamamlanan hesaplar buradan görüntülenebilir; tekrar ödeme alınamaz.',historical));
+  content.append(panel('Ödeme Geçmişi',null,historical));
  }
- return {actions:[go('orders')],body:panel('Ödeme Al','Masa seçin; kesin toplam ve kalan borç sunucudan alınır.',content)};
+ return {actions:[go('orders')],body:panel('Ödeme Al',null,content)};
 }
 async function reportsPage(){return createReportsPage(state,render);}
 async function render(){cancelReservationOpening();const generation=++state.generation,page=location.pathname.slice(1)|| (admin?'dashboard':'tables');if(!titles[page])return;document.title=`${titles[page]} · TURQUOISE`;document.getElementById('page-title').textContent=titles[page];document.getElementById('breadcrumb-page').textContent=titles[page];document.querySelectorAll('#navigation a').forEach(a=>{const active=a.dataset.page===page;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});const body=document.getElementById('page-body');body.setAttribute('aria-busy','true');body.replaceChildren(el('p',{role:'status'},'Yükleniyor…'));document.getElementById('page-actions').replaceChildren();try{const loader={dashboard:overview,customers:()=>entities('customers'),menu:()=>entities('menu'),employees:employeesPage,tables:floor,reservations:bookings,orders:ordersPage,payments:paymentsPage,reports:reportsPage}[page];const view=await loader();if(generation!==state.generation)return;body.replaceChildren(view.body);document.getElementById('page-actions').replaceChildren(...view.actions);}catch(e){if(generation===state.generation)body.replaceChildren(errors(e));}finally{if(generation===state.generation)body.setAttribute('aria-busy','false');}}
@@ -380,7 +380,7 @@ async function employeesPage(){
  name(row),job[row.role],row.username||'Hesap yok',row.is_active&&(row.account_active??1)?'Aktif':'Pasif',
  row.user_id?(row.must_change_password?'İlk girişte değişecek':'Kişisel şifre'):'—',
  el('div',{className:'row-actions'},button('Düzenle',()=>edit(row)),row.user_id?button('Şifre Sıfırla',()=>reset(row)):button('Hesap Oluştur',()=>attach(row)),
- button(row.is_active&&(row.account_active??1)?'Pasif Yap':'Aktif Yap',()=>confirmDialog('Hesap Durumu','Pasifleştirme mevcut oturumları kapatır. Geçmiş sipariş ve ödemeler korunur.',
+ button(row.is_active&&(row.account_active??1)?'Pasif Yap':'Aktif Yap',()=>confirmDialog('Hesap Durumu','Hesabın açık oturumları kapanır. Geçmiş kayıtlar korunur.',
  ()=>mutate(`/staff-accounts/${row.employee_id}`,'PATCH',{is_active:!(row.is_active&&(row.account_active??1))}))))]));
- return {actions:[button('Yeni Çalışan',create,'primary')],body:el('div',{},el('p',{},'Her garson ve kasiyer için ayrı hesap oluşturun. Eski çalışanları silmek yerine pasifleştirin.'),body)};
+ return {actions:[button('Yeni Çalışan',create,'primary')],body:el('div',{},body)};
 }

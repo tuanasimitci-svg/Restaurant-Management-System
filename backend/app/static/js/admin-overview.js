@@ -52,15 +52,15 @@ export async function createDashboard(state,render) {
   form.addEventListener('submit',event=>{event.preventDefault();if(!form.reportValidity())return;try{const d=values(dates);dateRange(d.dashboard_start,d.dashboard_end);state.dashboardRange={preset:preset.input.value,start:d.dashboard_start,end:d.dashboard_end};render();}catch(e){error.textContent=e.message;}});
   const metricNames=['Seçilen Dönemin Cirosu','Tahsil Edilen Ödeme','Tamamlanan Sipariş','Ortalama Sipariş'];
   const metrics=metricNames.map(title=>{const body=el('div',{'aria-busy':'true'},loading());return {body,node:el('div',{className:'stat'},el('div',{className:'stat-label'},title),body)};});
-  const pie=slot('Kategoriye Göre Ciro','Dolu pasta grafiği · kategori, tutar ve yüzde');
-  const daily=slot('Günlük Ciro Değişimi','Kapanış tarihine göre · Türkiye saati (UTC+03)');
-  const top=slot('En Çok Satılan 5 Ürün','Satış anındaki fiyatlarla');
-  const recent=slot('Son Ödemeler','Seçilen dönem · ödeme tarihine göre',el('a',{href:'/payments',className:'button secondary'},'Tüm ödemeler'));
-  const live=slot('Şu An ve Bugün','Bu bilgiler seçilen geçmiş dönemden bağımsızdır.');
-  const body=el('div',{className:'admin-overview'},el('div',{className:'dashboard-intro'},el('h2',{},'Yönetici Paneli'),el('p',{},`${dateLabel(range.start)} – ${dateLabel(range.end)} · Türkiye saati`)),form,
+  const pie=slot('Kategoriye Göre Ciro',null);
+  const daily=slot('Günlük Ciro',null);
+  const top=slot('En Çok Satılan 5 Ürün',null);
+  const recent=slot('Son Ödemeler',null,el('a',{href:'/payments',className:'button secondary'},'Tüm ödemeler'));
+  const live=slot('Şu An ve Bugün',null);
+  const body=el('div',{className:'admin-overview'},form,
     el('div',{className:'stats dashboard-metrics'},metrics.map(s=>s.node)),
     el('div',{className:'dashboard-visuals'},pie.node,daily.node),
-    el('p',{className:'dashboard-accounting-note'},'Ciro: tamamen ödenmiş, kapanmış siparişler. Tahsilat: ödeme tarihinde alınan tutarlar; kısmi ödemeler dahildir. İptal/açık siparişler ciroya dahil değildir.'),
+    el('p',{className:'help-text'},'Ciro yalnızca ödenip kapanan siparişleri, tahsilat kısmi ödemeleri de içerir.'),
     el('div',{className:'dashboard-tables'},top.node,recent.node),live.node);
   const query=new URLSearchParams({start:`${range.start}T00:00:00`,end:`${addDays(range.end,1)}T00:00:00`});
   const periodSlots=[...metrics,pie,daily,top,recent];

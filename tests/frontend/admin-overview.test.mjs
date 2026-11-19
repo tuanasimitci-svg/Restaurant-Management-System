@@ -39,7 +39,7 @@ test('small categories become Other without losing a cent or exceeding six slice
 test('overview first shows section loading, then a full pie, daily bars, top five and recent payments',()=>fixture(async f=>{
  const view=await createDashboard(f.state,f.render);assert.ok(view.body.textContent.includes('Yükleniyor'));
  f.release();await view.settled;const text=view.body.textContent;
- for(const expected of ['Yönetici Paneli','Kategoriye Göre Ciro','150,00 ₺','190,00 ₺','75,00 ₺','66,67%','Masa 42','Kart','22.10.2026 12:30','Historical meal','Şu an aktif masa: 1'])assert.ok(text.includes(expected),expected);
+ for(const expected of ['Kategoriye Göre Ciro','150,00 ₺','190,00 ₺','75,00 ₺','66,67%','Masa 42','Kart','22.10.2026 12:30','Historical meal','Şu an aktif masa: 1'])assert.ok(text.includes(expected),expected);
  const slices=find(view.body,'path').filter(n=>n.attrs.d?.startsWith('M120 120'));assert.equal(slices.length,2);assert.equal(find(view.body,'circle').length,0);assert.ok(find(view.body,'rect').length>=1);
  assert.equal(find(view.body,'a').find(n=>n.textContent==='Tüm ödemeler').attrs.href,'/payments');
  assert.equal(f.calls.filter(url=>url.includes('/reports/dashboard')).length,1);

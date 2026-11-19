@@ -108,14 +108,14 @@ export function buttonClass(variant = 'secondary') {
 export function button(label, action, variant = 'secondary', symbol = null) {
   return el('button', {type: 'button', className: buttonClass(variant), onclick: action}, symbol ? icon(symbol) : null, label);
 }
-export function empty(title, description = 'Yeni kayıtlar burada görünecek.') {
-  return el('div', {className: 'empty-state'}, icon('receipt'), el('h3', {}, title), el('p', {}, description));
+export function empty(title, description = null) {
+  return el('div', {className: 'empty-state'}, icon('receipt'), el('h3', {}, title), description ? el('p', {}, description) : null);
 }
 export function panel(title, description, content, action = null) {
   return el('section', {className:'panel'}, el('div', {className:'panel-header'}, el('div', {}, el('h3', {}, title), description ? el('p', {}, description) : null), action), el('div', {className:'panel-body'}, content));
 }
 export function table(headers, rows, label = 'Restoran kayıtları') {
-  if (!rows.length) return empty('Kayıt yok', 'Bu görünümde kayıt bulunamadı.');
+  if (!rows.length) return empty('Kayıt yok');
   return el('div', {className:'table-wrap'}, el('table', {className:'data-table', 'aria-label':label}, el('thead', {}, el('tr', {}, headers.map(h => el('th', {scope:'col'}, h)))), el('tbody', {}, rows.map(row => el('tr', {}, row.map(cell => el('td', {}, cell)))))));
 }
 export function toast(message, isError = false) {
@@ -163,7 +163,7 @@ export function formDialog(title, specs, initial, onSave, validate = null, descr
   const error = el('div', {className:'form-error', role:'alert'});
   const save = el('button', {type:'submit', className:'button primary'}, saveLabel);
   const cancel = button('Vazgeç', closeDialog);
-  const form = el('form', {}, description ? el('p', {className:'notice'}, description) : null, el('div', {className:'form-grid'}, fields.map(f => f.wrapper)), content, error, el('div', {className:'form-actions'}, cancel, save));
+  const form = el('form', {}, description ? el('p', {className:'dialog-description'}, description) : null, el('div', {className:'form-grid'}, fields.map(f => f.wrapper)), content, error, el('div', {className:'form-actions'}, cancel, save));
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (dialogBusy || !form.reportValidity()) return;
@@ -197,7 +197,7 @@ export function infoDialog(title, content) {
   if (!dialog.open) dialog.showModal();
 }
 export function revenueChart(rows, title = 'Günlük satış') {
-  if (!rows.length) return empty('Bu dönemde satış yok', 'Tamamlanmış siparişlerin olduğu bir dönem seçin.');
+  if (!rows.length) return empty('Bu dönemde satış yok');
   // Chart coordinates use Number only for visualization; no financial writes/calculations use it.
   const maximum = Math.max(...rows.map(r => Number(r.sales_amount)), 1);
   const width = 600, height = 180, padding = 32, inner = width - padding * 2;
