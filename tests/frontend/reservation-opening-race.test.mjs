@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {el,button,all,addDays,timeLabel,request} from '../../backend/app/static/js/core.js';
+import {el,button,all,addDays,timeLabel,request,icon,dayMonth,dayShort,weekdayShort} from '../../backend/app/static/js/core.js';
 
 const source=fs.readFileSync(new URL('../../backend/app/static/js/dashboard.js',import.meta.url),'utf8');
 const helpers=source.slice(source.indexOf('const name='),source.indexOf('async function mutate('));
 const customerSpecs=source.slice(source.indexOf('const customerSpecs='),source.indexOf('function newCustomer('));
-const renderers=source.slice(source.indexOf('function reservationDateFilter('),source.indexOf('async function createOrder('));
+const renderers=source.slice(source.indexOf('function reservationDayLabel('),source.indexOf('async function createOrder('));
 const renderSource=source.slice(source.indexOf('async function render()'),source.indexOf('const mobile='));
 const keyboard=source.slice(source.indexOf("document.addEventListener('keydown'"),source.indexOf("document.getElementById('dialog-close').addEventListener"));
 const closeHooks=source.slice(source.indexOf("document.getElementById('dialog-close').addEventListener"),source.indexOf("document.getElementById('logout').addEventListener"));
@@ -35,7 +35,7 @@ const response=data=>({status:200,ok:true,json:async()=>({data})});
 async function fixture(run,{admin=false}={}){
   const saved={fetch:globalThis.fetch,document:globalThis.document,Node:globalThis.Node};
   const roots=Object.fromEntries(['editor-dialog','dialog-body','dialog-title','dialog-close','page-actions','page-body','page-title','breadcrumb-page','sidebar','mobile-toggle','content'].map(id=>[id,new NodeDouble('div')]));
-  const document={events:{},createElement:t=>new NodeDouble(t),createTextNode:s=>new NodeDouble('#text',s),
+  const document={events:{},createElement:t=>new NodeDouble(t),createElementNS:(_,t)=>new NodeDouble(t),createTextNode:s=>new NodeDouble('#text',s),
     getElementById:id=>roots[id]||null,querySelector:()=>null,querySelectorAll:()=>[],addEventListener(k,v){this.events[k]=v;}};
   globalThis.document=document;globalThis.Node=NodeDouble;
   const queues={'/api/customers':[],'/api/tables':[]},calls=[],forms=[],toasts=[];
@@ -53,7 +53,7 @@ async function fixture(run,{admin=false}={}){
   };
   const state={reservationDate:'2026-10-20',generation:0,reservationOpening:false,reservationRequest:null};
   const window={events:{},addEventListener(k,v){this.events[k]=v;}};
-  const context={state,admin,document,window,el,button,all,addDays,timeLabel,request,Intl,Date,Promise,Map,URL,encodeURIComponent,
+  const context={icon,dayMonth,dayShort,weekdayShort,state,admin,document,window,el,button,all,addDays,timeLabel,request,Intl,Date,Promise,Map,URL,encodeURIComponent,
     location:{pathname:'/tables',origin:'http://offline.invalid'},titles:{tables:'Tables',orders:'Orders',reservations:'Reservations',customers:'Customers'},
     today:()=> '2026-10-20',dialogIsBusy:()=>false,closeNav:()=>{},toast:(...args)=>toasts.push(args),
     closeDialog:()=>roots['editor-dialog'].close(),errors:e=>el('p',{},e.message),
@@ -103,18 +103,18 @@ test('actual link navigation and popstate invalidate the request',async()=>{
 
 test('changing date away and back invalidates the original request',async()=>{
   await fixture(async f=>{
-    const batch=f.batch(),op=f.open();const controls=f.context.reservationDateFilter(f.state.reservationDate);
+    const batch=f.batch(),op=f.open();const controls=f.context.reservationDayControl(f.state.reservationDate);
     const input=descendants(controls).find(n=>n.tag==='input');input.value='2026-10-21';input.events.change();await turn();
     assert.equal(op.trigger.disabled,false);input.value='2026-10-20';input.events.change();await turn();
     batch.finish();await op.promise;assert.equal(f.forms.length,0);
   });
 });
 
-test('clearing the date invalidates opening and restores controls immediately',async()=>{
+test('moving to another day invalidates opening and restores controls immediately',async()=>{
   await fixture(async f=>{
-    const batch=f.batch(),op=f.open(),controls=f.context.reservationDateFilter(f.state.reservationDate);
-    descendants(controls).find(n=>n.tag==='button').events.click();await turn();
-    assert.equal(f.state.reservationDate,'');assert.equal(op.trigger.disabled,false);
+    const batch=f.batch(),op=f.open(),controls=f.context.reservationDayControl(f.state.reservationDate);
+    descendants(controls).find(n=>n.tag==='button'&&n.attrs['aria-label']==='Previous day').events.click();await turn();
+    assert.equal(f.state.reservationDate,'2026-10-19');assert.equal(op.trigger.disabled,false);
     batch.finish();await op.promise;assert.equal(f.forms.length,0);
   });
 });

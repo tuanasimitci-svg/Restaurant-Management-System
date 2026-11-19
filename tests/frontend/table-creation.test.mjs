@@ -7,7 +7,7 @@ import {lineAmount} from '../../backend/app/static/js/order-management.js';
 import {el,button,all,addDays,timeLabel,request,formDialog,closeDialog,dialogIsBusy,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,toggleClass,sumAmounts,sheetFocus} from '../../backend/app/static/js/core.js';
 const source=fs.readFileSync(new URL('../../backend/app/static/js/dashboard.js',import.meta.url),'utf8');
 const helpers=source.slice(source.indexOf('const name='),source.indexOf('async function mutate('));
-const renderers=source.slice(source.indexOf('function reservationDateFilter('),source.indexOf('async function createOrder('));
+const renderers=source.slice(source.indexOf('function reservationDayLabel('),source.indexOf('async function createOrder('));
 const descendants=n=>[n,...n.children.flatMap(descendants)];
 class NodeDouble{
   constructor(tag,text=''){Object.assign(this,{tag,text,children:[],attrs:{},events:{},disabled:false,open:false});this.value='';}

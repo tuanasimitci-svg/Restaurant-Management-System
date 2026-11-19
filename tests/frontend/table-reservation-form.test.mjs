@@ -4,13 +4,14 @@ import {test} from 'node:test';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {lineAmount} from '../../backend/app/static/js/order-management.js';
-import {el,button,all,addDays,timeLabel,request,formDialog,closeDialog,dialogIsBusy,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,toggleClass,sumAmounts,sheetFocus} from '../../backend/app/static/js/core.js';
+import {el,button,all,addDays,timeLabel,request,formDialog,closeDialog,dialogIsBusy,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,toggleClass,sumAmounts,sheetFocus,dotStatus,detailPanel,panelRow,listView,phoneLabel,phoneHref,dayShort,weekdayShort,buttonClass,empty} from '../../backend/app/static/js/core.js';
 
 const source=fs.readFileSync(new URL('../../backend/app/static/js/dashboard.js',import.meta.url),'utf8');
 const helpers=source.slice(source.indexOf('const name='),source.indexOf('async function mutate('));
 const customerFieldsSource=source.slice(source.indexOf('const customerSpecs='),source.indexOf('function newCustomer('));
-const renderers=source.slice(source.indexOf('function reservationDateFilter('),source.indexOf('async function createOrder('));
+const renderers=source.slice(source.indexOf('function reservationDayLabel('),source.indexOf('async function createOrder('));
 const date='2026-10-20';
+const openEdit=async view=>{descendants(view.body).find(n=>n.tag==='button'&&n.attrs?.class==='row-link'||n.className==='row-link').events.click({});descendants(view.aside).find(n=>n.tag==='button'&&n.textContent==='Edit reservation').events.click();};
 const descendants=n=>[n,...n.children.flatMap(descendants)];
 class NodeDouble{
   constructor(tag,text=''){Object.assign(this,{tag,text,children:[],attrs:{},events:{},disabled:false,open:false});this.value='';}
@@ -83,7 +84,7 @@ async function fixture(run,{admin=false,selectedDate=date,capacity=4}={}){
     assert.fail('Unexpected request '+url);
   };
   const state={reservationDate:selectedDate,reservationOpening:false,generation:0};
-  const context={sheetFocus,toggleClass,sumAmounts,lineAmount,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,editOrder:async()=>{},state,admin,el,button,all,addDays,timeLabel,request,formDialog,dialogIsBusy,document,Intl,Date:FixedDate,Promise,Map,encodeURIComponent,
+  const context={empty,dotStatus,detailPanel,panelRow,listView,phoneLabel,phoneHref,dayShort,weekdayShort,buttonClass,sheetFocus,toggleClass,sumAmounts,lineAmount,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,editOrder:async()=>{},state,admin,el,button,all,addDays,timeLabel,request,formDialog,dialogIsBusy,document,Intl,Date:FixedDate,Promise,Map,encodeURIComponent,
     today:()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'}).format(new FixedDate()),
     titles:{customers:'Customers',reservations:'Reservations'},toast:(...a)=>toasts.push(a),
     table:(headers,rows)=>el('div',{},rows.flat()),status:v=>v,
@@ -181,7 +182,7 @@ test('missing or inactive selected table cannot open the reservation form',async
 
 test('list editing still uses original values and PATCH for ADMIN and STAFF',async()=>{
   for(const admin of [false,true])await fixture(async f=>{
-    const view=await f.bookings();const edit=descendants(view.body).find(n=>n.tag==='button'&&n.textContent==='Edit');edit.events.click();await turn();
+    const view=await f.bookings();await openEdit(view);await turn();
     assert.equal(f.roots['dialog-title'].textContent,'Edit reservation');assert.equal(f.field('table_id').value,'31');
     assert.equal(f.field('day').value,'2026-10-22');assert.equal(f.field('start').value,'17:00');assert.equal(f.field('customer_id').value,'51');
     assert.equal(f.field('new_email'),null);assert.equal(f.field('email'),null);
@@ -244,7 +245,7 @@ test('new customer duplicate submit and cancellation retain shared form protecti
 
 test('editing keeps existing-customer PATCH without exposing a new-customer mode',async()=>{
   await fixture(async f=>{
-    const view=await f.bookings();descendants(view.body).find(n=>n.tag==='button'&&n.textContent==='Edit').events.click();await turn();
+    const view=await f.bookings();await openEdit(view);await turn();
     assert.equal(f.field('customer_mode'),null);assert.equal(f.field('new_first_name'),null);
     await f.submit();assert.equal(f.writes()[0].method,'PATCH');assert.equal(Object.hasOwn(f.writes()[0].body,'new_customer'),false);
   });

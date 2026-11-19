@@ -39,6 +39,10 @@ export const ICON_PATHS = {
   search: [C(11, 11, 8), 'm21 21-4.3-4.3'],
   filter: ['M4 6h16', 'M7 12h10', 'M10 18h4'],
   chevron: ['m9 18 6-6-6-6'],
+  'chevron-left': ['m15 18-6-6 6-6'],
+  more: [C(12, 12, 1), C(19, 12, 1), C(5, 12, 1)],
+  eye: ['M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0', C(12, 12, 3)],
+  'eye-off': ['M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49', 'M14.084 14.158a3 3 0 0 1-4.242-4.242', 'M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143', 'm2 2 20 20'],
 };
 export function svg(tag, attrs = {}, ...children) {
   const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -92,6 +96,8 @@ export function elapsedLabel(from, now = nowStamp()) {
 }
 const dayFormat = options => day => new Intl.DateTimeFormat('en-GB', {timeZone: 'UTC', ...options}).format(new Date(`${String(day).slice(0, 10)}T12:00:00Z`));
 export const dayMonth = dayFormat({day: 'numeric', month: 'long'});
+export const dayShort = dayFormat({day: 'numeric', month: 'short'});
+export const weekdayShort = dayFormat({weekday: 'short'});
 export const weekday = dayFormat({weekday: 'long'});
 export const dayMonthYear = dayFormat({day: 'numeric', month: 'long', year: 'numeric'});
 export function headerStamp(now = nowStamp()) {
@@ -319,4 +325,131 @@ export function revenueChart(rows, title = 'Daily sales') {
     if (rows.length <= 10 || index % Math.ceil(rows.length/8) === 0) chart.append(svg('text', {class:'chart-label',x:padding+index*step+step/2,y:163,'text-anchor':'middle'}, row.sales_date.slice(5)));
   });
   return el('div', {}, chart, el('details', {}, el('summary', {}, 'Show table'), table(['Date','Order','Revenue'],rows.map(r => [r.sales_date,r.order_count,money(r.sales_amount)]),'Daily sales data')));
+}
+
+// Status with a coloured dot ("On sale", "Confirmed", …). tone picks the dot colour class.
+export function dotStatus(text, tone = '') {
+  return el('span', {className: `order-status${tone ? ` is-${tone}` : ''}`}, el('i', {'aria-hidden': 'true'}), text);
+}
+// Initials avatar followed by the full name.
+export function initials(fullName) {
+  const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] || '') + (parts.length > 1 ? parts.at(-1)[0] : '')).toLocaleUpperCase('en-US');
+}
+export function personCell(fullName) {
+  return el('span', {className: 'person'}, el('span', {className: 'avatar', 'aria-hidden': 'true'}, initials(fullName)), el('span', {}, fullName));
+}
+// "…" menu: a disclosure button with a short list of real buttons. Escape or an outside click closes it.
+let menuSeq = 0;
+export function moreMenu(subject, items) {
+  const id = `more-menu-${++menuSeq}`;
+  const list = el('div', {className: 'more-menu', id, hidden: true});
+  const toggle = el('button', {type: 'button', className: 'icon-button more-toggle', 'aria-label': `More actions for ${subject}`, 'aria-expanded': 'false', 'aria-controls': id}, icon('more'));
+  const wrapper = el('div', {className: 'more-wrap'}, toggle, list);
+  const outside = event => { if (!wrapper.contains?.(event.target)) close(); };
+  function close(focus = false) {
+    list.hidden = true; toggle.setAttribute('aria-expanded', 'false');
+    globalThis.document?.removeEventListener?.('click', outside, true);
+    if (focus) toggle.focus?.();
+  }
+  function open() {
+    list.hidden = false; toggle.setAttribute('aria-expanded', 'true');
+    globalThis.document?.addEventListener?.('click', outside, true);
+    list.querySelector?.('button')?.focus?.();
+  }
+  toggle.addEventListener('click', event => { event?.stopPropagation?.(); if (list.hidden) open(); else close(); });
+  wrapper.addEventListener('keydown', event => { if (event.key === 'Escape' && !list.hidden) { event.stopPropagation?.(); close(true); } });
+  for (const item of items.filter(Boolean)) {
+    list.append(el('button', {type: 'button', className: `more-item${item.danger ? ' is-danger' : ''}`, onclick: event => { event?.stopPropagation?.(); close(); item.action(toggle); }}, item.label));
+  }
+  wrapper.close = close; wrapper.toggle = toggle;
+  return wrapper;
+}
+// Right-hand detail panel (a bottom sheet on small screens). The page keeps the close function in
+// state.closePanel so Escape and the close button behave the same way everywhere.
+export function detailPanel(label) {
+  const aside = el('aside', {className: 'detail-panel', hidden: true, 'aria-label': label, tabindex: '-1'});
+  const sheet = sheetFocus(aside);
+  let onClose = null;
+  const api = {
+    aside,
+    get isOpen() { return !aside.hidden; },
+    open(nodes, {opener = null, focus = true, close = null} = {}) {
+      onClose = close;
+      aside.hidden = false;
+      aside.replaceChildren(...nodes.filter(Boolean));
+      if (focus) { sheet.open(opener); aside.focus?.(); }
+    },
+    close() {
+      if (aside.hidden) return false;
+      aside.hidden = true; aside.replaceChildren();
+      const done = onClose; onClose = null; done?.();
+      return sheet.close();
+    },
+    head(title, subtitle, onCloseClick) {
+      return el('div', {className: 'panel-head'},
+        el('div', {}, el('h2', {className: 'panel-title'}, title), subtitle ? el('p', {className: 'muted'}, subtitle) : null),
+        el('button', {type: 'button', className: 'icon-button', 'aria-label': 'Close panel', onclick: onCloseClick}, icon('x')));
+    },
+  };
+  return api;
+}
+export function panelRow(labelText, value, className = '') {
+  return el('div', {className: `panel-row${className ? ` ${className}` : ''}`}, el('span', {className: 'panel-label'}, labelText), value);
+}
+// One list, two layouts: a table on wide screens and tappable rows on small screens.
+// entries: {group} headings or rows {key, cells:[[content, className?]], className, open(opener), link,
+//  mobile:{title, aside, lines, meta, status}, actions:[nodes]}.
+export function listView(label, headers, entries, emptyNode) {
+  const rows = entries.filter(entry => !entry.group);
+  if (!rows.length) return {node: emptyNode, rows: new Map(), items: new Map()};
+  const columns = headers.length + 1, trs = new Map(), items = new Map();
+  const tbody = el('tbody', {}), list = el('ul', {className: 'order-list', 'aria-label': label});
+  for (const entry of entries) {
+    if (entry.group) {
+      tbody.append(el('tr', {className: `group-row${entry.className ? ` ${entry.className}` : ''}`}, el('td', {colspan: columns}, entry.group)));
+      list.append(el('li', {className: `order-list-group${entry.className ? ` ${entry.className}` : ''}`}, entry.group));
+      continue;
+    }
+    const cells = entry.cells.map(([content, className], index) => {
+      const linked = index === 0 && entry.open && !entry.actions;
+      return el('td', {className: className || null}, linked ? el('button', {type: 'button', className: 'row-link', 'aria-label': entry.link || null, onclick: event => entry.open(event?.currentTarget)}, content) : content);
+    });
+    const tr = el('tr', {className: ['order-row', entry.className].filter(Boolean).join(' '), onclick: event => {
+      if (event?.target?.closest?.('button,a,input,select')) return;
+      entry.open?.(tr.querySelector?.('button'));
+    }}, cells, el('td', {className: entry.actions ? 'row-tools' : 'chevron-cell'}, entry.actions || icon('chevron')));
+    if (!entry.open) toggleClass(tr, 'order-row', false);
+    const m = entry.mobile || {};
+    const content = [
+      el('span', {className: 'oi-line'}, el('span', {className: 'oi-title'}, m.title), m.aside ?? null),
+      ...(m.lines || []).map(line => el('span', {className: 'oi-items'}, line)),
+      m.meta || m.status ? el('span', {className: 'oi-line'}, el('span', {className: 'oi-meta'}, m.meta ?? ''), m.status ?? null) : null,
+    ];
+    const item = entry.open
+      ? el('button', {type: 'button', className: 'order-item', onclick: event => entry.open(event?.currentTarget)}, content)
+      : el('div', {className: 'order-item'}, content);
+    const li = el('li', {className: ['list-entry', entry.className].filter(Boolean).join(' ')}, item, entry.mobileActions || null);
+    tbody.append(tr); list.append(li);
+    if (entry.key !== undefined) { trs.set(entry.key, tr); items.set(entry.key, item); }
+  }
+  const head = el('thead', {}, el('tr', {}, headers.map(h => {
+    const [title, className] = Array.isArray(h) ? h : [h, null];
+    return el('th', {scope: 'col', className}, title);
+  }), el('th', {scope: 'col'}, el('span', {className: 'visually-hidden'}, 'Actions'))));
+  const node = el('div', {className: 'list-view table-wrap'}, list, el('table', {className: 'orders-table', 'aria-label': label}, head, tbody));
+  return {node, rows: trs, items};
+}
+// Phone numbers for display only: Turkish numbers as "+90 532 418 77 30"; anything else unchanged.
+export function phoneLabel(value) {
+  const raw = String(value ?? '').trim();
+  let digits = raw.replace(/\D/g, '');
+  if (digits.length === 10 && digits[0] === '5') digits = `90${digits}`;
+  else if (digits.length === 11 && digits[0] === '0') digits = `9${digits}`;
+  if (digits.length !== 12 || !digits.startsWith('90')) return raw;
+  return `+90 ${digits.slice(2, 5)} ${digits.slice(5, 8)} ${digits.slice(8, 10)} ${digits.slice(10)}`;
+}
+export function phoneHref(value) {
+  const raw = String(value ?? '').trim();
+  return `tel:${raw.startsWith('+') ? '+' : ''}${raw.replace(/\D/g, '')}`;
 }

@@ -2,7 +2,7 @@ import {createDashboard} from './admin-overview.js';
 import {createReportsPage,createPaymentHistory} from './admin-reporting.js';
 import {paymentGroups,selectedPayment,paymentGroupKey,paymentGroupLabel,acceptsPayment,paymentTableHint} from './payment-management.js';
 import {filterOrders,previewTotal,orderPayload,orderCategory,orderCategories,productCard,productMedia,editPayload,editPreview,lineAmount} from './order-management.js';
-import {el,money,cents,today,addDays,timeLabel,status,request,all,button,buttonClass,empty,panel,table,toast,field,values,formDialog,confirmDialog,closeDialog,dialogIsBusy,infoDialog,revenueChart,icon,headerStamp,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,segmented,toggleClass,sumAmounts,sheetFocus} from './core.js';
+import {el,money,cents,today,addDays,timeLabel,status,request,all,button,buttonClass,empty,panel,table,toast,field,values,formDialog,confirmDialog,closeDialog,dialogIsBusy,infoDialog,revenueChart,icon,headerStamp,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,segmented,toggleClass,sumAmounts,sheetFocus,dotStatus,personCell,moreMenu,detailPanel,panelRow,listView,phoneLabel,phoneHref,dayShort,weekdayShort} from './core.js';
 import {NEW_CATEGORY,categorySelection,imageUploadFailureMessage,menuCategories,menuItemMatches,resolveCategory} from './menu-management.js';
 const admin=document.querySelector('meta[name="account-role"]').content==='ADMIN';
 const employeeId=Number(document.querySelector('meta[name="employee-id"]').content)||null;
@@ -85,11 +85,20 @@ function menuEntities(rows){
  categoryFilter.addEventListener('change',apply);search.addEventListener('input',apply);apply();
  return {actions:[button('Add item',()=>edit(null),'primary')],body:el('div',{className:'menu-management'},el('div',{className:'menu-toolbar'},search,categoryFilter,count),body)};
 }
-function reservationDateFilter(selectedDate){
- const dateInput=el('input',{id:'reservation-date-filter',type:'date',min:'1000-01-01',max:'9999-12-30',value:selectedDate,onchange:()=>{if(!dateInput.reportValidity())return;cancelReservationOpening();state.reservationDate=dateInput.value;render();}});
- const clearFilter=button('Clear filter',()=>{cancelReservationOpening();state.reservationDate='';render();});clearFilter.disabled=!selectedDate;
- const filters=el('div',{className:'toolbar'},el('div',{className:'field'},el('label',{for:'reservation-date-filter'},'Reservation date'),dateInput),clearFilter);
- return filters;
+// Reservations day control: previous day / "Today, 19 Nov" (opens the date picker) / next day.
+function reservationDayLabel(day,current=today()){
+ const prefix=day===current?'Today':day===addDays(current,1)?'Tomorrow':day===addDays(current,-1)?'Yesterday':weekdayShort(day);
+ return `${prefix}, ${dayShort(day)}`;
+}
+function reservationDayControl(selectedDate){
+ const current=today(),day=selectedDate||current;
+ const setDay=value=>{cancelReservationOpening();state.reservationDate=value===current?'':value;state.reservation=null;render();};
+ const dateInput=el('input',{id:'reservation-date-filter',className:'date-input',type:'date',min:'1000-01-01',max:'9999-12-30',value:day,'aria-label':'Reservation date',onchange:()=>{if(!dateInput.value||!dateInput.reportValidity())return;setDay(dateInput.value);}});
+ const openPicker=()=>{try{dateInput.showPicker();}catch{dateInput.focus?.();}};
+ const prev=el('button',{type:'button',className:'icon-button day-step','aria-label':'Previous day',onclick:()=>setDay(addDays(day,-1))},icon('chevron-left'));
+ const next=el('button',{type:'button',className:'icon-button day-step','aria-label':'Next day',onclick:()=>setDay(addDays(day,1))},icon('chevron'));
+ const picker=button(reservationDayLabel(day,current),openPicker,'secondary','calendar');picker.setAttribute('aria-haspopup','dialog');picker.className+=' day-picker';
+ return el('div',{className:'day-control'},prev,picker,next,dateInput);
 }
 // Masalar day control: "Today" opens the date picker; with a chosen day a second
 // "Today" button (first in the group) returns to today.
@@ -242,11 +251,54 @@ async function floor(){const TABLE_FILTERS=[['all','All'],['occupied','Occupied'
  applyFilter(filter);
  return {actions:[floorDayControl(selectedDate),...(admin?[el('button',{type:'button',className:'button secondary collapse-label','aria-label':'Add table',onclick:createTable},icon('plus'),el('span',{className:'button-label'},'Add table'))]:[])],body:el('div',{className:'floor'},seg,grid,legend),aside,selectTable};
 }
-async function bookings(){const selectedDate=state.reservationDate;const [rows,customers,tables]=await Promise.all([all(selectedDate?`/reservations?date=${encodeURIComponent(selectedDate)}`:'/reservations'),all('/customers'),all('/tables')]);
- const filters=reservationDateFilter(selectedDate);
- const customerNames=new Map(customers.map(c=>[c.customer_id,name(c)]));const tableNames=new Map(tables.map(t=>[t.table_id,t.table_number]));
- const edit=row=>editReservation(row,customers,tables);
- return {actions:[button('New reservation',()=>edit(null),'primary'),button('New customer',()=>newCustomer()),admin?go('customers'):null].filter(Boolean),body:el('div',{},filters,table(['Customer','Table','Time','Party','Status','Actions'],rows.map(r=>[customerNames.get(r.customer_id)||'Customer',`Table ${tableNames.get(r.table_id)||r.table_id}`,`${timeLabel(r.starts_at)} – ${timeLabel(r.ends_at)}`,r.party_size,status(r.status),r.status==='CONFIRMED'?el('div',{className:'row-actions'},button('Edit',()=>edit(r)),button('Cancelled',()=>confirmDialog('Cancel reservation','Cancel this reservation?',()=>mutate(`/reservations/${r.reservation_id}/cancel`,'POST',{}),'danger'),'danger')):'—'])))};}
+function reservationStatus(value){const [text,tone]={CONFIRMED:['Confirmed','confirmed'],SEATED:['Seated','seated'],COMPLETED:['Completed',''],NO_SHOW:['No-show','noshow'],CANCELLED:['Cancelled','']}[value]||[value,''];return dotStatus(text,tone);}
+async function bookings(){
+ const selectedDate=state.reservationDate,current=today(),day=selectedDate||current,now=nowStamp();
+ const [rows,customers,tables]=await Promise.all([all(`/reservations?date=${encodeURIComponent(day)}`),all('/customers'),all('/tables')]);
+ const customerById=new Map(customers.map(c=>[c.customer_id,c]));const tableNames=new Map(tables.map(t=>[t.table_id,t.table_number]));
+ const guest=r=>{const c=customerById.get(r.customer_id);return c?name(c):'Guest';};
+ const tableLabel=r=>`Table ${tableNames.get(r.table_id)??r.table_id}`;
+ const timeRange=r=>`${clock(r.starts_at)} – ${clock(r.ends_at)}`;
+ const sorted=[...rows].sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at))||a.reservation_id-b.reservation_id);
+ const TABS=[['all','All'],['CONFIRMED','Upcoming'],['SEATED','Seated'],['COMPLETED','Completed'],['NO_SHOW','No-show'],['CANCELLED','Cancelled']];
+ const filter=TABS.some(([key])=>key===state.reservationStatus)?state.reservationStatus:'all';
+ const counts=Object.fromEntries(TABS.map(([key])=>[key,key==='all'?sorted.length:sorted.filter(r=>r.status===key).length]));
+ const tabs=segmented('Filter by status',TABS.map(([value,label])=>({value,label,count:counts[value]})),filter,value=>{state.reservationStatus=value;render();});
+ const visible=sorted.filter(r=>filter==='all'||r.status===filter);
+ const edit=row=>editReservation(row,customers,tables,{day});
+ const panel=detailPanel('Selected reservation');
+ let list=null;
+ function closePanel(){const id=state.reservation;state.reservation=null;state.closePanel=null;for(const tr of list?.rows.values()||[])toggleClass(tr,'is-selected',false);if(!panel.close())list?.rows.get(id)?.querySelector?.('button')?.focus?.();}
+ function openReservation(r,{opener=null,focus=true}={}){
+  state.reservation=r.reservation_id;state.closePanel=closePanel;
+  for(const [id,tr] of list.rows)toggleClass(tr,'is-selected',id===r.reservation_id);
+  const c=customerById.get(r.customer_id),editable=r.status==='CONFIRMED';
+  const startsIn=r.starts_at>now?elapsedLabel(now,r.starts_at):null;
+  const viewCustomer=admin&&c?el('a',{href:'/customers',className:buttonClass('ghost'),onclick:()=>{state.customerSearch=name(c);}},'View customer'):null;
+  const guestRows=c?el('div',{className:'panel-section'},el('h3',{},'Guest'),el('div',{className:'panel-facts'},
+   panelRow('Phone',c.phone?el('a',{href:phoneHref(c.phone),className:'num'},phoneLabel(c.phone)):el('span',{className:'muted'},'—')),
+   panelRow('Email',c.email?el('span',{},c.email):el('span',{className:'muted'},'—'))),viewCustomer?el('div',{className:'panel-links'},viewCustomer):null):null;
+  const actions=editable?el('div',{className:'panel-actions'},button('Edit reservation',()=>edit(r),'secondary'),
+   button('Cancel reservation',()=>confirmDialog('Cancel reservation',`Cancel the reservation for ${guest(r)}?`,()=>mutate(`/reservations/${r.reservation_id}/cancel`,'POST',{},'Reservation cancelled.'),'danger'),'danger')):null;
+  panel.open([panel.head(guest(r),`${tableLabel(r)} · ${r.party_size} ${r.party_size===1?'guest':'guests'}`,closePanel),
+   el('div',{className:'panel-facts'},panelRow('Status',reservationStatus(r.status)),panelRow('Time',el('span',{className:'num'},timeRange(r))),
+    startsIn?panelRow('Starts',el('span',{className:'num'},`in ${startsIn}`)):null),guestRows,actions],{opener,focus});
+ }
+ const entries=[];let nowShown=day!==current;
+ const nowEntry={group:`Now · ${clock(now)}`,className:'now-row'};
+ for(const r of visible){
+  if(!nowShown&&r.starts_at>now){entries.push(nowEntry);nowShown=true;}
+  const cancelled=r.status==='CANCELLED';
+  entries.push({key:r.reservation_id,className:cancelled?'is-muted':null,link:`${guest(r)}, ${timeRange(r)}`,open:opener=>openReservation(r,{opener}),
+   cells:[[timeRange(r),'num'],[el('span',{className:cancelled?'is-cancelled':null},guest(r))],[tableLabel(r)],[r.party_size,'num'],[reservationStatus(r.status)]],
+   mobile:{title:el('span',{className:cancelled?'is-cancelled':null},guest(r)),aside:el('span',{className:'num'},timeRange(r)),meta:`${tableLabel(r)} · ${r.party_size} ${r.party_size===1?'guest':'guests'}`,status:reservationStatus(r.status)}});
+ }
+ if(!nowShown&&visible.length)entries.push(nowEntry);
+ list=listView('Reservations',['Time','Guest','Table',['Party','num'],'Status'],entries,empty(rows.length?'No reservations with this status':'No reservations on this day'));
+ const preselected=visible.find(r=>r.reservation_id===state.reservation);if(preselected)openReservation(preselected,{focus:false});else state.reservation=null;
+ return {actions:[button('New reservation',()=>edit(null),'primary','plus')],
+  body:el('div',{className:'reservations'},el('div',{className:'orders-toolbar'},reservationDayControl(selectedDate),el('div',{className:'order-tabs'},tabs)),list.node),aside:panel.aside};
+}
 async function createOrder(tableId=null){
  const [tables,employees,reservations,menu]=await Promise.all([all('/tables'),request('/employee-options'),all('/reservations'),all('/menu-items')]);
  if(dialogIsBusy())return;
