@@ -14,7 +14,8 @@ export function paymentQuery(filters, offset = 0) {
   return query.toString();
 }
 
-const colors = ['#087f8c','#d17b32','#7456a6','#b64265','#3275b5','#668533','#8c563f','#4a7a73'];
+// Brand chart palette; the values live in dashboard.css (--chart-1 … --chart-8).
+const colors = Array.from({length:8},(_,i)=>`var(--chart-${i+1})`);
 export function categoryShares(rows) {
   const positive = rows.filter(row => cents(row.revenue) > 0n);
   const total = positive.reduce((sum,row) => sum+cents(row.revenue),0n);
@@ -28,11 +29,11 @@ export function categoryPie(rows,{formatMoney=money,emptyMessage='Bu dönemde sa
   let angle=-Math.PI/2;
   for (const row of shares) {
     const end=angle+row.fraction*Math.PI*2;
-    const shape=shares.length===1?svg('circle',{cx:120,cy:120,r:105,fill:row.color}):svg('path',{d:`M120 120 L${120+105*Math.cos(angle)} ${120+105*Math.sin(angle)} A105 105 0 ${row.fraction>0.5?1:0} 1 ${120+105*Math.cos(end)} ${120+105*Math.sin(end)} Z`,fill:row.color,tabindex:0});
+    const shape=shares.length===1?svg('circle',{cx:120,cy:120,r:105,style:`fill:${row.color}`}):svg('path',{d:`M120 120 L${120+105*Math.cos(angle)} ${120+105*Math.sin(angle)} A105 105 0 ${row.fraction>0.5?1:0} 1 ${120+105*Math.cos(end)} ${120+105*Math.sin(end)} Z`,style:`fill:${row.color}`,tabindex:0});
     shape.append(svg('title',{},`${row.category}: ${formatMoney(row.revenue)} (${row.percentage})`));chart.append(shape);angle=end;
   }
   return el('div',{className:'category-revenue'},chart,table(['Kategori','Ciro','Pay'],shares.map(row=>[
-    el('span',{className:'category-key'},svg('svg',{width:16,height:16,'aria-hidden':'true'},svg('rect',{width:16,height:16,rx:3,fill:row.color})),row.category),formatMoney(row.revenue),row.percentage
+    el('span',{className:'category-key'},svg('svg',{width:16,height:16,'aria-hidden':'true'},svg('rect',{width:16,height:16,rx:3,style:`fill:${row.color}`})),row.category),formatMoney(row.revenue),row.percentage
   ]),'Kategori ciro dağılımı'));
 }
 

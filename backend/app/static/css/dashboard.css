@@ -38,6 +38,16 @@
   --info-tint: var(--turquoise-tint);
   --focus-ring: var(--turquoise-deep);
 
+  /* Chart palette (brand colours plus light/dark steps) */
+  --chart-1: var(--turquoise-deep);
+  --chart-2: var(--terracotta);
+  --chart-3: var(--olive);
+  --chart-4: var(--turquoise-light);
+  --chart-5: #C49A45;
+  --chart-6: #E0A48F;
+  --chart-7: #075A69;
+  --chart-8: #7E9A8C;
+
   /* Shape */
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -985,30 +995,33 @@ dialog::backdrop {
   overflow-wrap: anywhere;
   text-align: center;
 }
-/* Reserved / inactive table colours are replaced with palette tones in a later commit. */
 .table-card.is-inactive {
-  background: #f0f1f2;
-  border-color: #b5bbc0;
-  border-inline-start: 4px solid #7b858d;
+  background: var(--sand);
+  border-color: var(--border-strong);
+  border-inline-start: 4px solid var(--text-muted);
+  color: var(--text-muted);
+}
+.table-card.is-inactive h3 {
+  color: var(--text-muted);
 }
 .table-card.is-inactive .table-card-status {
-  background: #e2e5e7;
-  border-color: #b5bbc0;
-  color: #37424a;
+  background: var(--olive-tint);
+  border-color: var(--border-strong);
+  color: var(--text-muted);
 }
 .table-card.is-reserved:not(.is-inactive) {
-  background: #edf7ef;
-  border-color: #73a87d;
-  border-inline-start: 4px solid #2f6b3d;
+  background: var(--info-tint);
+  border-color: var(--turquoise-light);
+  border-inline-start: 4px solid var(--turquoise-deep);
 }
 .table-reservation-badge {
   align-self: flex-start;
   max-width: 100%;
   padding: var(--space-1) var(--space-3);
-  border: 1px solid #73a87d;
+  border: 1px solid var(--turquoise-light);
   border-radius: var(--radius-md);
-  background: #dceedd;
-  color: #245530;
+  background: var(--surface);
+  color: var(--info-text);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
 }
