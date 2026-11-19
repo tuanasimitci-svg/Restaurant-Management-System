@@ -1,7 +1,7 @@
 import {cents} from './core.js';
 
 export const paymentGroupKey = order => order.table_id == null ? 'takeaway' : `table:${order.table_id}`;
-export const paymentGroupLabel = order => order.table_id == null ? 'Paket Siparişler' : `Masa ${order.table_number ?? order.table_id}`;
+export const paymentGroupLabel = order => order.table_id == null ? 'Takeaway' : `Table ${order.table_number ?? order.table_id}`;
 export const acceptsPayment = order => order.status === 'BILLED' && cents(order.balance_due) > 0n;
 
 export function paymentTableHint(search) {

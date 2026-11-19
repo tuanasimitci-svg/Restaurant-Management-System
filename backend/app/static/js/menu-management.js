@@ -34,7 +34,7 @@ export function categorySelection(categories, currentCategory) {
 
 export function resolveCategory(selection, customCategory) {
   const normalized = normalizeCategory(selection === NEW_CATEGORY ? customCategory : selection);
-  if (!normalized || normalized.length > 60) throw new Error('Kategori boş olmamalı ve 60 karakteri aşmamalı.');
+  if (!normalized || normalized.length > 60) throw new Error('Category must not be empty or longer than 60 characters.');
   return normalized;
 }
 
@@ -48,5 +48,5 @@ export function menuItemMatches(row, selectedCategory, search = '') {
 
 export function imageUploadFailureMessage(error) {
   const detail = error instanceof Error && error.message ? ` ${error.message}` : '';
-  return `Ürün kaydı korundu; görsel yüklenemedi.${detail}`;
+  return `The item was saved; the photo could not be uploaded.${detail}`;
 }

@@ -51,14 +51,14 @@ export function icon(name) {
 }
 export function cents(value) {
   const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(String(value));
-  if (!match) throw new Error('En fazla iki ondalık basamaklı, pozitif bir tutar girin.');
+  if (!match) throw new Error('Enter a positive amount with at most two decimals.');
   return BigInt(match[1]) * 100n + BigInt((match[2] || '').padEnd(2, '0'));
 }
 export function money(value) {
   const raw = String(value ?? '0');
   const negative = raw.startsWith('-');
   const amount = cents(negative ? raw.slice(1) : raw);
-  return `${negative ? '−' : ''}₺${(amount / 100n).toLocaleString('tr-TR')},${String(amount % 100n).padStart(2, '0')}`;
+  return `${negative ? '−' : ''}₺${(amount / 100n).toLocaleString('en-US')}.${String(amount % 100n).padStart(2, '0')}`;
 }
 export function today() {
   const parts = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(new Date());
@@ -88,9 +88,9 @@ export function elapsedLabel(from, now = nowStamp()) {
   const minutes = elapsedMinutes(from, now);
   if (minutes === null) return null;
   const hours = Math.floor(minutes / 60), rest = minutes % 60;
-  return hours ? `${hours} sa${rest ? ` ${rest} dk` : ''}` : `${rest} dk`;
+  return hours ? `${hours} h${rest ? ` ${rest} min` : ''}` : `${rest} min`;
 }
-const dayFormat = options => day => new Intl.DateTimeFormat('tr-TR', {timeZone: 'UTC', ...options}).format(new Date(`${String(day).slice(0, 10)}T12:00:00Z`));
+const dayFormat = options => day => new Intl.DateTimeFormat('en-GB', {timeZone: 'UTC', ...options}).format(new Date(`${String(day).slice(0, 10)}T12:00:00Z`));
 export const dayMonth = dayFormat({day: 'numeric', month: 'long'});
 export const weekday = dayFormat({weekday: 'long'});
 export const dayMonthYear = dayFormat({day: 'numeric', month: 'long', year: 'numeric'});
@@ -98,7 +98,7 @@ export function headerStamp(now = nowStamp()) {
   return `${weekday(now)}, ${dayMonth(now)} · ${clock(now)}`;
 }
 export function percentLabel(fraction) {
-  return `%${(Math.round(fraction * 1000) / 10).toLocaleString('tr-TR', {minimumFractionDigits: 1, maximumFractionDigits: 1})}`;
+  return `${(Math.round(fraction * 1000) / 10).toFixed(1)}%`;
 }
 // Segmented control: one real button per option, the current one marked with aria-pressed.
 // On narrow screens the group scrolls sideways; reveal() keeps the selected option in view.
@@ -127,14 +127,17 @@ export function sumAmounts(values) {
   const total = values.reduce((sum, value) => sum + cents(value ?? '0'), 0n);
   return `${total / 100n}.${String(total % 100n).padStart(2, '0')}`;
 }
+// Date and time in tables: "19 Nov, 16:56" (24-hour clock).
+const shortDay = dayFormat({day: 'numeric', month: 'short'});
 export function timeLabel(value) {
   if (!value) return '—';
-  return String(value).replace('T', ' ').slice(0, 16);
+  const text = String(value).replace(' ', 'T');
+  return text.length > 10 ? `${shortDay(text)}, ${text.slice(11, 16)}` : shortDay(text);
 }
 export function status(value) {
   const text = String(value);
   const allowed = ['OPEN','BILLED','CLOSED','CANCELLED','CONFIRMED','SEATED','COMPLETED','NO_SHOW','AVAILABLE','OCCUPIED','RESERVED','INACTIVE','UNAVAILABLE'];
-  const labels={OPEN:'Açık',BILLED:'Ödeme Bekliyor',CLOSED:'Tamamlandı',CANCELLED:'İptal',CONFIRMED:'Onaylı',SEATED:'Oturan',COMPLETED:'Tamamlandı',NO_SHOW:'Gelmedi',AVAILABLE:'Boş',OCCUPIED:'Dolu',RESERVED:'Rezerve'};
+  const labels={OPEN:'Open',BILLED:'Awaiting payment',CLOSED:'Completed',CANCELLED:'Cancelled',CONFIRMED:'Confirmed',SEATED:'Seated',COMPLETED:'Completed',NO_SHOW:'No-show',AVAILABLE:'Free',OCCUPIED:'Occupied',RESERVED:'Reserved'};
   return el('span', {className: `badge ${allowed.includes(text) ? text.toLowerCase() : ''}`}, labels[text]||text);
 }
 export async function request(path, {method = 'GET', body} = {}) {
@@ -147,18 +150,18 @@ export async function request(path, {method = 'GET', body} = {}) {
       ...(body !== undefined ? {body: multipart ? body : JSON.stringify(body)} : {}), signal: controller.signal, cache: 'no-store', credentials: 'same-origin'});
     if (response.status === 204) return null;
     let payload;
-    try { payload = await response.json(); } catch { throw new Error('Sunucudan beklenmeyen yanıt alındı.'); }
+    try { payload = await response.json(); } catch { throw new Error('Unexpected response from the server.'); }
     if (!response.ok) {
       if(payload.error?.code==='password_change_required'&&globalThis.location)globalThis.location.assign('/change-password');
       if(response.status===401&&!path.startsWith('/auth/')&&globalThis.location)globalThis.location.assign('/login');
-      const error = new Error(payload.error?.message || `İstek başarısız (${response.status}).`);
+      const error = new Error(payload.error?.message || `Request failed (${response.status}).`);
       error.status = response.status;
       throw error;
     }
     return payload.data;
   } catch (error) {
     if (error.name === 'AbortError' || error instanceof TypeError) {
-      throw new Error(method === 'GET' ? 'Sunucuya erişilemiyor. Bağlantınızı kontrol edin.' : 'Bağlantı kesildi. İşlem tamamlanmış olabilir; tekrar denemeden önce yenileyip kontrol edin. Ödeme referansını değiştirmeyin.');
+      throw new Error(method === 'GET' ? 'Cannot reach the server. Check your connection.' : 'Connection lost. The action may have completed; refresh and check before trying again. Do not change the payment reference.');
     }
     throw error;
   } finally { clearTimeout(timeout); }
@@ -167,11 +170,11 @@ export async function all(path) {
   const result = [];
   for (let offset = 0; offset <= 1000000; offset += 500) {
     const rows = await request(`${path}${path.includes('?') ? '&' : '?'}limit=500&offset=${offset}`);
-    if (!Array.isArray(rows)) throw new Error('Sunucu liste döndürmedi.');
+    if (!Array.isArray(rows)) throw new Error('The server did not return a list.');
     result.push(...rows);
     if (rows.length < 500) return result;
   }
-  throw new Error('Kayıt listesi desteklenen sınırı aşıyor.');
+  throw new Error('The list is larger than supported.');
 }
 // Four button variants: primary (main action), secondary (outlined, default),
 // ghost (text only) and danger (delete/cancel). Unknown values fall back to secondary.
@@ -188,12 +191,12 @@ export function empty(title, description = null) {
 export function panel(title, description, content, action = null) {
   return el('section', {className:'panel'}, el('div', {className:'panel-header'}, el('div', {}, el('h3', {}, title), description ? el('p', {}, description) : null), action), el('div', {className:'panel-body'}, content));
 }
-export function table(headers, rows, label = 'Restoran kayıtları') {
-  if (!rows.length) return empty('Kayıt yok');
+export function table(headers, rows, label = 'Restaurant records') {
+  if (!rows.length) return empty('No records');
   return el('div', {className:'table-wrap'}, el('table', {className:'data-table', 'aria-label':label}, el('thead', {}, el('tr', {}, headers.map(h => el('th', {scope:'col'}, h)))), el('tbody', {}, rows.map(row => el('tr', {}, row.map(cell => el('td', {}, cell)))))));
 }
 export function toast(message, isError = false) {
-  const node = el('div', {className:`toast ${isError ? 'error' : ''}`, role:isError ? 'alert' : 'status'}, message, el('button', {'aria-label':'Bildirimi kapat', onclick:() => node.remove()}, icon('x')));
+  const node = el('div', {className:`toast ${isError ? 'error' : ''}`, role:isError ? 'alert' : 'status'}, message, el('button', {'aria-label':'Dismiss notification', onclick:() => node.remove()}, icon('x')));
   document.getElementById('toasts').append(node);
   setTimeout(() => node.remove(), isError ? 12000 : 6000);
 }
@@ -230,13 +233,13 @@ export function values(fields) {
 }
 let dialogBusy = false;
 export function closeDialog() { if (!dialogBusy) document.getElementById('editor-dialog').close(); }
-export function formDialog(title, specs, initial, onSave, validate = null, description = null, content = null, saveLabel = 'Kaydet') {
+export function formDialog(title, specs, initial, onSave, validate = null, description = null, content = null, saveLabel = 'Save') {
   const dialog = document.getElementById('editor-dialog');
   document.getElementById('dialog-title').textContent = title;
   const fields = specs.map(spec => field(spec, initial?.[spec.name]));
   const error = el('div', {className:'form-error', role:'alert'});
   const save = el('button', {type:'submit', className:'button primary'}, saveLabel);
-  const cancel = button('Vazgeç', closeDialog);
+  const cancel = button('Cancel', closeDialog);
   const form = el('form', {}, description ? el('p', {className:'dialog-description'}, description) : null, el('div', {className:'form-grid'}, fields.map(f => f.wrapper)), content, error, el('div', {className:'form-actions'}, cancel, save));
   form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -247,7 +250,7 @@ export function formDialog(title, specs, initial, onSave, validate = null, descr
       if (validate) validate(data);
       dialogBusy = true; save.disabled = true; cancel.disabled = true;
       document.getElementById('dialog-close').disabled = true;
-      save.textContent = 'Kaydediliyor…';
+      save.textContent = 'Saving…';
       await onSave(data);
       dialogBusy = false; dialog.close();
     } catch (err) { error.textContent = err.message; }
@@ -259,7 +262,7 @@ export function formDialog(title, specs, initial, onSave, validate = null, descr
 export function confirmDialog(title, description, onConfirm, variant = 'primary') {
   formDialog(title, [], {}, onConfirm, null, description);
   const submit = document.querySelector('#dialog-body button[type="submit"]');
-  submit.textContent = 'Onayla';
+  submit.textContent = 'Confirm';
   submit.className = buttonClass(variant);
 }
 export function dialogIsBusy() { return dialogBusy; }
@@ -267,11 +270,11 @@ export function infoDialog(title, content) {
   if (dialogBusy) return;
   const dialog = document.getElementById('editor-dialog');
   document.getElementById('dialog-title').textContent = title;
-  document.getElementById('dialog-body').replaceChildren(content, el('div', {className:'form-actions'}, button('Kapat', closeDialog)));
+  document.getElementById('dialog-body').replaceChildren(content, el('div', {className:'form-actions'}, button('Close', closeDialog)));
   if (!dialog.open) dialog.showModal();
 }
-export function revenueChart(rows, title = 'Günlük satış') {
-  if (!rows.length) return empty('Bu dönemde satış yok');
+export function revenueChart(rows, title = 'Daily sales') {
+  if (!rows.length) return empty('No sales in this period');
   // Chart coordinates use Number only for visualization; no financial writes/calculations use it.
   const maximum = Math.max(...rows.map(r => Number(r.sales_amount)), 1);
   const width = 600, height = 180, padding = 32, inner = width - padding * 2;
@@ -281,8 +284,8 @@ export function revenueChart(rows, title = 'Günlük satış') {
   rows.forEach((row, index) => {
     const barHeight = Number(row.sales_amount) / maximum * 115;
     const x = padding + index * step + step * .2;
-    chart.append(svg('rect', {class:'chart-bar', x,y:140-barHeight,width:Math.max(step*.6,1),height:barHeight,rx:4}, svg('title', {}, `${row.sales_date}: ${money(row.sales_amount)}, ${row.order_count} sipariş`)));
+    chart.append(svg('rect', {class:'chart-bar', x,y:140-barHeight,width:Math.max(step*.6,1),height:barHeight,rx:4}, svg('title', {}, `${row.sales_date}: ${money(row.sales_amount)}, ${row.order_count} orders`)));
     if (rows.length <= 10 || index % Math.ceil(rows.length/8) === 0) chart.append(svg('text', {class:'chart-label',x:padding+index*step+step/2,y:163,'text-anchor':'middle'}, row.sales_date.slice(5)));
   });
-  return el('div', {}, chart, el('details', {}, el('summary', {}, 'Tabloyu göster'), table(['Tarih','Sipariş','Ciro'],rows.map(r => [r.sales_date,r.order_count,money(r.sales_amount)]),'Günlük satış verileri')));
+  return el('div', {}, chart, el('details', {}, el('summary', {}, 'Show table'), table(['Date','Order','Revenue'],rows.map(r => [r.sales_date,r.order_count,money(r.sales_amount)]),'Daily sales data')));
 }

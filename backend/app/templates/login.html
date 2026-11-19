@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="csrf-token" content="{{ csrf }}">
-  <title>TURQUOISE · Giriş</title>
+  <title>TURQUOISE · Sign in</title>
   <link rel="icon" type="image/png" href="{{ url_for('static',filename='img/turquoise-favicon.png') }}">
   <link rel="stylesheet" href="{{ url_for('static',filename='css/dashboard.css') }}">
   <script type="module" src="{{ url_for('static',filename='js/login.js') }}"></script>
@@ -12,19 +12,19 @@
 <body class="login-page">
   <main class="login-card">
     <img class="login-wordmark" src="{{ url_for('static',filename='img/turquoise-full-wordmark.png') }}" alt="TURQUOISE Turkish Restaurant">
-    <h1>Giriş yap</h1>
+    <h1>Sign in</h1>
     <form id="login-form">
       <fieldset class="role-choices">
-        <legend>Giriş türü</legend>
-        <label><input type="radio" name="role" value="ADMIN" checked> Yönetici Girişi</label>
-        <label><input type="radio" name="role" value="STAFF"> Garson / Kasiyer Girişi</label>
+        <legend>Account type</legend>
+        <label><input type="radio" name="role" value="ADMIN" checked> Manager</label>
+        <label><input type="radio" name="role" value="STAFF"> Waiter / Cashier</label>
       </fieldset>
-      <div class="field"><label for="username">Kullanıcı adı</label><input id="username" name="username" autocomplete="username" required minlength="3" maxlength="80"></div>
-      <div class="field"><label for="password">Şifre</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256"></div>
+      <div class="field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" required minlength="3" maxlength="80"></div>
+      <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256"></div>
       <p id="login-error" class="form-error" role="alert"></p>
-      <button class="button primary" type="submit">Giriş Yap</button>
+      <button class="button primary" type="submit">Sign in</button>
     </form>
-    <p class="muted login-help">Hesap oluşturma için yöneticinize başvurun.</p>
+    <p class="muted login-help">Need an account? Ask your manager.</p>
   </main>
 </body>
 </html>

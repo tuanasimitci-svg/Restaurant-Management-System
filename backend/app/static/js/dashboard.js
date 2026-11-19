@@ -6,44 +6,44 @@ import {el,money,cents,today,addDays,timeLabel,status,request,all,button,buttonC
 import {NEW_CATEGORY,categorySelection,imageUploadFailureMessage,menuCategories,menuItemMatches,resolveCategory} from './menu-management.js';
 const admin=document.querySelector('meta[name="account-role"]').content==='ADMIN';
 const employeeId=Number(document.querySelector('meta[name="employee-id"]').content)||null;
-const titles={dashboard:'Genel Bakış',reports:'Satış Raporları',menu:'Menü',employees:'Çalışanlar',tables:'Masalar',reservations:'Rezervasyonlar',orders:'Siparişler',payments:'Ödemeler',customers:'Müşteriler'};
+const titles={dashboard:'Overview',reports:'Sales reports',menu:'Menu',employees:'Staff',tables:'Tables',reservations:'Reservations',orders:'Orders',payments:'Payments',customers:'Customers'};
 const state={order:null,paymentOrder:null,generation:0,reservationDate:'',reservationOpening:false,reservationRequest:null};
 const menuState={category:'',search:''};
 const name=r=>`${r.first_name} ${r.last_name}`;
 const label=(text,value)=>el('div',{className:'bill-row'},text,value);
-const options=(rows,key,display)=>[['','Seçin'],...rows.map(r=>[r[key],display(r)])];
+const options=(rows,key,display)=>[['','Select'],...rows.map(r=>[r[key],display(r)])];
 const select=(key,title,rows,id,display,nullable=false)=>({name:key,label:title,options:options(rows,id,display),numeric:true,nullable,required:!nullable});
 const numeric=(key,title,min=1,max=999)=>({name:key,label:title,type:'number',numeric:true,min,maximum:max,required:true,step:'1'});
 const text=(key,title,max,required=true)=>({name:key,label:title,max,required});
 const date=(key,title)=>({name:key,label:title,type:'date',required:true});
 const checkbox=(key,title)=>({name:key,label:title,type:'checkbox'});
 const go=(page,title)=>el('a',{href:`/${page}`,className:'button secondary'},title||titles[page]);
-async function mutate(path,method,body,message='İşlem kaydedildi.'){await request(path,{method,body});toast(message);await render();}
+async function mutate(path,method,body,message='Saved.'){await request(path,{method,body});toast(message);await render();}
 const names=rows=>new Map(rows.map(r=>[r.employee_id,name(r)]));
-const job={MANAGER:'Yönetici',WAITER:'Garson',CASHIER:'Kasiyer',CHEF:'Aşçı'};
-function errors(error){return el('div',{className:'error-state',role:'alert'},el('h3',{},'İşlem tamamlanamadı'),el('p',{},error.message),button('Yeniden Dene',render,'primary'));}
-function stepper(value,onChange){const input=el('input',{type:'number',min:1,max:999,value,'aria-label':'Ürün adedi'});const minus=button(null,()=>change(-1),'secondary','minus');const plus=button(null,()=>change(1),'secondary','plus');minus.setAttribute('aria-label','Adedi azalt');plus.setAttribute('aria-label','Adedi artır');let busy=false;
+const job={MANAGER:'Manager',WAITER:'Waiter',CASHIER:'Cashier',CHEF:'Chef'};
+function errors(error){return el('div',{className:'error-state',role:'alert'},el('h3',{},'Could not complete the action'),el('p',{},error.message),button('Try again',render,'primary'));}
+function stepper(value,onChange){const input=el('input',{type:'number',min:1,max:999,value,'aria-label':'Item quantity'});const minus=button(null,()=>change(-1),'secondary','minus');const plus=button(null,()=>change(1),'secondary','plus');minus.setAttribute('aria-label','Decrease quantity');plus.setAttribute('aria-label','Increase quantity');let busy=false;
  async function save(){if(busy||!input.reportValidity())return;busy=true;minus.disabled=plus.disabled=input.disabled=true;try{await onChange(Number(input.value));}catch(e){toast(e.message,true);input.value=value;}finally{busy=false;minus.disabled=plus.disabled=input.disabled=false;}}
  function change(delta){input.value=Math.min(999,Math.max(1,Number(input.value)+delta));save();}input.addEventListener('change',save);return el('div',{className:'quantity-stepper'},minus,input,plus);}
-const customerSpecs=[text('first_name','Ad',80),text('last_name','Soyad',80),{...text('phone','Telefon',25,false),nullable:true},{...text('email','E-posta',254,false),type:'email',nullable:true}];
-function newCustomer(after=render){cancelReservationOpening();formDialog('Yeni Müşteri',customerSpecs,{},async data=>{await request('/customers',{method:'POST',body:data});toast('Müşteri eklendi.');await after();});}
+const customerSpecs=[text('first_name','First name',80),text('last_name','Last name',80),{...text('phone','Phone',25,false),nullable:true},{...text('email','Email',254,false),type:'email',nullable:true}];
+function newCustomer(after=render){cancelReservationOpening();formDialog('New customer',customerSpecs,{},async data=>{await request('/customers',{method:'POST',body:data});toast('Customer added.');await after();});}
 async function overview(){return createDashboard(state,render);}
 async function entities(kind){const endpoint={menu:'/menu-items',employees:'/employees',customers:'/customers'}[kind],rows=await all(endpoint);if(kind==='menu')return menuEntities(rows);let specs,key,headers,cells;
- if(kind==='customers'){key='customer_id';specs=customerSpecs;headers=['Ad Soyad','Telefon','E-posta'];cells=r=>[name(r),r.phone||'—',r.email||'—'];}
- if(kind==='employees'){key='employee_id';specs=[text('employee_code','Çalışan Kodu',30),...customerSpecs.filter(s=>s.name!=='phone'),{name:'role',label:'Görev',options:Object.entries(job)},date('hired_on','İşe Başlama'),checkbox('is_active','Aktif')];headers=['Ad Soyad','Görev','Durum'];cells=r=>[name(r),job[r.role],r.is_active?'Aktif':'Pasif'];}
- const edit=row=>formDialog(row?'Düzenle':'Yeni Kayıt',specs,row||{is_active:true,is_available:true,hired_on:today()},data=>mutate(row?`${endpoint}/${row[key]}`:endpoint,row?'PATCH':'POST',data));
- const body=table([...headers,'İşlemler'],rows.map(r=>[...cells(r),el('div',{className:'row-actions'},button('Düzenle',()=>edit(r)),kind!=='customers'?button((r.is_active??r.is_available)?'Pasif Yap':'Aktif Yap',()=>confirmDialog('Durumu Değiştir','Bu kaydın durumunu değiştirmek istiyor musunuz?',()=>mutate(`${endpoint}/${r[key]}`,'PATCH',{[kind==='menu'?'is_available':'is_active']:!(r.is_active??r.is_available)}))):null,button('Sil',()=>confirmDialog('Kaydı Sil','Geçmiş işlemlerde kullanılan kayıtlar silinemez. Silmek istiyor musunuz?',()=>mutate(`${endpoint}/${r[key]}`,'DELETE'),'danger'),'danger'))]));
- const search=el('input',{type:'search',placeholder:'Ara…','aria-label':'Kayıtlarda ara',oninput:e=>body.querySelectorAll?.('tbody tr').forEach(tr=>{tr.hidden=!tr.textContent.toLocaleLowerCase('tr-TR').includes(e.target.value.toLocaleLowerCase('tr-TR'));})});
- return {actions:[button('Yeni Kayıt',()=>edit(null),'primary')],body:el('div',{},search,body)};}
+ if(kind==='customers'){key='customer_id';specs=customerSpecs;headers=['Name','Phone','Email'];cells=r=>[name(r),r.phone||'—',r.email||'—'];}
+ if(kind==='employees'){key='employee_id';specs=[text('employee_code','Staff code',30),...customerSpecs.filter(s=>s.name!=='phone'),{name:'role',label:'Role',options:Object.entries(job)},date('hired_on','Start date'),checkbox('is_active','Active')];headers=['Name','Role','Status'];cells=r=>[name(r),job[r.role],r.is_active?'Active':'Inactive'];}
+ const edit=row=>formDialog(row?'Edit':'New record',specs,row||{is_active:true,is_available:true,hired_on:today()},data=>mutate(row?`${endpoint}/${row[key]}`:endpoint,row?'PATCH':'POST',data));
+ const body=table([...headers,'Actions'],rows.map(r=>[...cells(r),el('div',{className:'row-actions'},button('Edit',()=>edit(r)),kind!=='customers'?button((r.is_active??r.is_available)?'Deactivate':'Activate',()=>confirmDialog('Change status','Change the status of this record?',()=>mutate(`${endpoint}/${r[key]}`,'PATCH',{[kind==='menu'?'is_available':'is_active']:!(r.is_active??r.is_available)}))):null,button('Delete',()=>confirmDialog('Delete record','Records used in past transactions cannot be deleted. Delete it?',()=>mutate(`${endpoint}/${r[key]}`,'DELETE'),'danger'),'danger'))]));
+ const search=el('input',{type:'search',placeholder:'Search…','aria-label':'Search records',oninput:e=>body.querySelectorAll?.('tbody tr').forEach(tr=>{tr.hidden=!tr.textContent.toLocaleLowerCase('tr-TR').includes(e.target.value.toLocaleLowerCase('tr-TR'));})});
+ return {actions:[button('New record',()=>edit(null),'primary')],body:el('div',{},search,body)};}
 function menuEntities(rows){
  const categories=menuCategories(rows);
  const edit=row=>{
-  const specs=[text('item_code','Ürün Kodu',30),text('item_name','Ürün Adı',120),
-   {name:'category',label:'Kategori',options:[...categories.map(value=>[value,value]),[NEW_CATEGORY,'Yeni kategori oluştur…']],default:categorySelection(categories,row?.category)},
-   {...text('new_category','Yeni kategori adı',60,false),max:60},
-   {...text('current_price','Fiyat (TL)',20),inputmode:'decimal'},checkbox('is_available','Satışta'),
-   {name:'image',label:'Ürün görseli (isteğe bağlı)',type:'file',accept:'image/png,image/jpeg,image/webp',help:'PNG, JPEG veya WebP · en fazla 5 MB'}];
-  formDialog(row?'Ürünü Düzenle':'Yeni Menü Ürünü',specs,{...row,is_available:row?.is_available??true},async data=>{
+  const specs=[text('item_code','Code',30),text('item_name','Name',120),
+   {name:'category',label:'Category',options:[...categories.map(value=>[value,value]),[NEW_CATEGORY,'New category…']],default:categorySelection(categories,row?.category)},
+   {...text('new_category','New category name',60,false),max:60},
+   {...text('current_price','Price (₺)',20),inputmode:'decimal'},checkbox('is_available','On sale'),
+   {name:'image',label:'Photo (optional)',type:'file',accept:'image/png,image/jpeg,image/webp',help:'PNG, JPEG or WebP · up to 5 MB'}];
+  formDialog(row?'Edit item':'New item',specs,{...row,is_available:row?.is_available??true},async data=>{
    const categoryValue=resolveCategory(data.category,data.new_category),image=data.image;
    const payload={item_code:data.item_code,item_name:data.item_name,category:categoryValue,current_price:data.current_price,is_available:data.is_available};
    let saved;
@@ -51,7 +51,7 @@ function menuEntities(rows){
    if(image&&!row){const form=new FormData();form.append('payload',JSON.stringify(payload));form.append('image',image,'upload');saved=await request('/menu-items',{method:'POST',body:form});}
    else {saved=await request(row?`/menu-items/${row.menu_item_id}`:'/menu-items',{method:row?'PATCH':'POST',body:payload});
     if(image){const form=new FormData();form.append('image',image,'upload');try{await request(`/menu-items/${saved.menu_item_id}/image`,{method:'POST',body:form});}catch(error){if(row)throw new Error(imageUploadFailureMessage(error));throw error;}}}
-   toast(row?'Menü ürünü güncellendi.':'Menü ürünü eklendi.');await render();
+   toast(row?'Item updated.':'Item added.');await render();
   });
   const categoryInput=document.getElementById('field-category');
   const customWrapper=document.getElementById('field-new_category').parentElement;
@@ -59,7 +59,7 @@ function menuEntities(rows){
   const syncCategory=()=>{const custom=categoryInput.value===NEW_CATEGORY;customWrapper.hidden=!custom;customInput.required=custom;customInput.disabled=!custom;};
   categoryInput.addEventListener('change',syncCategory);syncCategory();
   const imageInput=document.getElementById('field-image');
-  const preview=el('img',{className:'menu-image-preview',alt:'Seçilen ürün görseli önizlemesi'});
+  const preview=el('img',{className:'menu-image-preview',alt:'Selected photo preview'});
   const fallback='/static/img/turquoise-emblem.png';
   preview.src=row?.image_path?`/static/${row.image_path}`:fallback;
   imageInput.parentElement.append(preview);
@@ -68,36 +68,36 @@ function menuEntities(rows){
   const dialog=document.getElementById('editor-dialog');dialog.addEventListener('close',()=>{if(previewUrl)URL.revokeObjectURL(previewUrl);},{once:true});
  };
  const imageCell=row=>{
-  const fallbackNode=()=>el('span',{className:'menu-image-fallback'},icon('image'),el('span',{},'Görsel yok'));
+  const fallbackNode=()=>el('span',{className:'menu-image-fallback'},icon('image'),el('span',{},'No photo'));
   if(!row.image_path)return fallbackNode();
-  const image=el('img',{className:'menu-thumbnail',src:`/static/${row.image_path}`,alt:`${row.item_name} görseli`,onerror:()=>image.replaceWith(fallbackNode())});
+  const image=el('img',{className:'menu-thumbnail',src:`/static/${row.image_path}`,alt:`${row.item_name} photo`,onerror:()=>image.replaceWith(fallbackNode())});
   return image;
  };
- const body=table(['Görsel','Ürün','Kategori','Fiyat','Durum','İşlemler'],rows.map(row=>[
-  imageCell(row),el('div',{className:'menu-item-name'},el('strong',{},row.item_name),el('small',{},row.item_code)),row.category,money(row.current_price),row.is_available?'Satışta':'Pasif',
-  el('div',{className:'row-actions'},button('Düzenle',()=>edit(row)),button(row.is_available?'Pasif Yap':'Aktif Yap',()=>confirmDialog('Durumu Değiştir','Bu ürünün satış durumunu değiştirmek istiyor musunuz?',()=>mutate(`/menu-items/${row.menu_item_id}`,'PATCH',{is_available:!row.is_available}))),button('Sil',()=>confirmDialog('Menü Ürününü Sil','Geçmiş siparişlerde kullanılan ürünler silinemez. Silmek istiyor musunuz?',()=>mutate(`/menu-items/${row.menu_item_id}`,'DELETE'),'danger'),'danger'))
+ const body=table(['Photo','Item','Category','Price','Status','Actions'],rows.map(row=>[
+  imageCell(row),el('div',{className:'menu-item-name'},el('strong',{},row.item_name),el('small',{},row.item_code)),row.category,money(row.current_price),row.is_available?'On sale':'Inactive',
+  el('div',{className:'row-actions'},button('Edit',()=>edit(row)),button(row.is_available?'Deactivate':'Activate',()=>confirmDialog('Change status','Change whether this item is on sale?',()=>mutate(`/menu-items/${row.menu_item_id}`,'PATCH',{is_available:!row.is_available}))),button('Delete',()=>confirmDialog('Delete item','Items used in past orders cannot be deleted. Delete it?',()=>mutate(`/menu-items/${row.menu_item_id}`,'DELETE'),'danger'),'danger'))
  ]));
- const categoryFilter=el('select',{'aria-label':'Kategoriye göre filtrele'},el('option',{value:''},'Tüm kategoriler'),categories.map(value=>el('option',{value},value)));
+ const categoryFilter=el('select',{'aria-label':'Filter by category'},el('option',{value:''},'All categories'),categories.map(value=>el('option',{value},value)));
  categoryFilter.value=menuState.category;
- const search=el('input',{type:'search',placeholder:'Ürün ara…','aria-label':'Menü ürünlerinde ara',value:menuState.search});
+ const search=el('input',{type:'search',placeholder:'Search items…','aria-label':'Search menu',value:menuState.search});
  const count=el('span',{className:'menu-result-count','aria-live':'polite'});
- const apply=()=>{menuState.category=categoryFilter.value;menuState.search=search.value;let visible=0;body.querySelectorAll('tbody tr').forEach((tr,index)=>{tr.hidden=!menuItemMatches(rows[index],categoryFilter.value,search.value);if(!tr.hidden)visible++;});count.textContent=`${visible} / ${rows.length} ürün`;};
+ const apply=()=>{menuState.category=categoryFilter.value;menuState.search=search.value;let visible=0;body.querySelectorAll('tbody tr').forEach((tr,index)=>{tr.hidden=!menuItemMatches(rows[index],categoryFilter.value,search.value);if(!tr.hidden)visible++;});count.textContent=`${visible} / ${rows.length} items`;};
  categoryFilter.addEventListener('change',apply);search.addEventListener('input',apply);apply();
- return {actions:[button('Menü Ürünü Ekle',()=>edit(null),'primary')],body:el('div',{className:'menu-management'},el('div',{className:'menu-toolbar'},search,categoryFilter,count),body)};
+ return {actions:[button('Add item',()=>edit(null),'primary')],body:el('div',{className:'menu-management'},el('div',{className:'menu-toolbar'},search,categoryFilter,count),body)};
 }
 function reservationDateFilter(selectedDate){
  const dateInput=el('input',{id:'reservation-date-filter',type:'date',min:'1000-01-01',max:'9999-12-30',value:selectedDate,onchange:()=>{if(!dateInput.reportValidity())return;cancelReservationOpening();state.reservationDate=dateInput.value;render();}});
- const clearFilter=button('Filtreyi Temizle',()=>{cancelReservationOpening();state.reservationDate='';render();});clearFilter.disabled=!selectedDate;
- const filters=el('div',{className:'toolbar'},el('div',{className:'field'},el('label',{for:'reservation-date-filter'},'Rezervasyon tarihi'),dateInput),clearFilter);
+ const clearFilter=button('Clear filter',()=>{cancelReservationOpening();state.reservationDate='';render();});clearFilter.disabled=!selectedDate;
+ const filters=el('div',{className:'toolbar'},el('div',{className:'field'},el('label',{for:'reservation-date-filter'},'Reservation date'),dateInput),clearFilter);
  return filters;
 }
-// Masalar day control: "Bugün" opens the date picker; with a chosen day a second
-// "Bugün" button (first in the group) returns to today.
+// Masalar day control: "Today" opens the date picker; with a chosen day a second
+// "Today" button (first in the group) returns to today.
 function floorDayControl(selectedDate){
- const dateInput=el('input',{id:'reservation-date-filter',className:'date-input',type:'date',min:'1000-01-01',max:'9999-12-30',value:selectedDate,'aria-label':'Rezervasyon tarihi',onchange:()=>{if(!dateInput.reportValidity())return;cancelReservationOpening();state.reservationDate=dateInput.value;render();}});
+ const dateInput=el('input',{id:'reservation-date-filter',className:'date-input',type:'date',min:'1000-01-01',max:'9999-12-30',value:selectedDate,'aria-label':'Reservation date',onchange:()=>{if(!dateInput.reportValidity())return;cancelReservationOpening();state.reservationDate=dateInput.value;render();}});
  const openPicker=()=>{try{dateInput.showPicker();}catch{dateInput.focus?.();}};
- const picker=button(selectedDate?dayMonth(selectedDate):'Bugün',openPicker,'secondary','calendar');picker.setAttribute('aria-haspopup','dialog');
- const clearFilter=selectedDate?button('Bugün',()=>{cancelReservationOpening();state.reservationDate='';render();},'ghost'):null;
+ const picker=button(selectedDate?dayMonth(selectedDate):'Today',openPicker,'secondary','calendar');picker.setAttribute('aria-haspopup','dialog');
+ const clearFilter=selectedDate?button('Today',()=>{cancelReservationOpening();state.reservationDate='';render();},'ghost'):null;
  return el('div',{className:'date-filter'},clearFilter,picker,dateInput);
 }
 function cancelReservationOpening(){
@@ -108,15 +108,15 @@ function cancelReservationOpening(){
 }
 function editReservation(row,customers,tables,initial={}){
  cancelReservationOpening();
- const initialTable=tables.find(t=>t.table_id===initial.table_id);const start=row?.starts_at||`${initial.day||today()}T18:00:00`,end=row?.ends_at||`${initial.day||today()}T20:00:00`;const customerFields=row?[select('customer_id','Müşteri',customers,'customer_id',name)]:[{name:'customer_mode',label:'Müşteri seçeneği',options:[['existing','Mevcut müşteriyi seç'],['new','Yeni müşteri oluştur']]},select('customer_id','Müşteri',customers,'customer_id',name),...customerSpecs.filter(spec=>spec.name!=='email').map(spec=>({...spec,name:`new_${spec.name}`,label:`Yeni müşteri · ${spec.label}`}))];const specs=[...customerFields,date('day','Tarih'),{name:'start',label:'Başlangıç Saati',type:'time',required:true},date('endday','Bitiş Tarihi'),{name:'end',label:'Bitiş Saati',type:'time',required:true},numeric('party_size','Kişi Sayısı',1,100),select('table_id','Masa',tables.filter(t=>t.is_active),'table_id',t=>`Masa ${t.table_number} · ${t.capacity} kişi`)];
- formDialog(row?'Rezervasyonu Düzenle':'Rezervasyon Oluştur',specs,{...row,customer_mode:'existing',table_id:row?.table_id??initial.table_id,day:start.slice(0,10),endday:end.slice(0,10),start:start.slice(11,16),end:end.slice(11,16),party_size:row?.party_size||Math.min(2,initialTable?.capacity||2)},async data=>{const {day,endday,start,end,customer_mode,customer_id,new_first_name,new_last_name,new_phone,...rest}=data;const starts_at=`${day}T${start}:00`,ends_at=`${endday}T${end}:00`;if(ends_at<=starts_at)throw new Error('Bitiş zamanı başlangıçtan sonra olmalı.');
-  const payload={...rest,starts_at,ends_at};if(!row&&customer_mode==='new'){if(!new_first_name||!new_last_name)throw new Error('Yeni müşterinin adı ve soyadı zorunludur.');payload.new_customer={first_name:new_first_name,last_name:new_last_name,phone:new_phone??null};}else payload.customer_id=customer_id;
+ const initialTable=tables.find(t=>t.table_id===initial.table_id);const start=row?.starts_at||`${initial.day||today()}T18:00:00`,end=row?.ends_at||`${initial.day||today()}T20:00:00`;const customerFields=row?[select('customer_id','Customer',customers,'customer_id',name)]:[{name:'customer_mode',label:'Customer',options:[['existing','Existing customer'],['new','New customer']]},select('customer_id','Customer',customers,'customer_id',name),...customerSpecs.filter(spec=>spec.name!=='email').map(spec=>({...spec,name:`new_${spec.name}`,label:`New customer · ${spec.label}`}))];const specs=[...customerFields,date('day','Date'),{name:'start',label:'Start time',type:'time',required:true},date('endday','End date'),{name:'end',label:'End time',type:'time',required:true},numeric('party_size','Party size',1,100),select('table_id','Table',tables.filter(t=>t.is_active),'table_id',t=>`Table ${t.table_number} · ${t.capacity} guests`)];
+ formDialog(row?'Edit reservation':'New reservation',specs,{...row,customer_mode:'existing',table_id:row?.table_id??initial.table_id,day:start.slice(0,10),endday:end.slice(0,10),start:start.slice(11,16),end:end.slice(11,16),party_size:row?.party_size||Math.min(2,initialTable?.capacity||2)},async data=>{const {day,endday,start,end,customer_mode,customer_id,new_first_name,new_last_name,new_phone,...rest}=data;const starts_at=`${day}T${start}:00`,ends_at=`${endday}T${end}:00`;if(ends_at<=starts_at)throw new Error('The end time must be after the start.');
+  const payload={...rest,starts_at,ends_at};if(!row&&customer_mode==='new'){if(!new_first_name||!new_last_name)throw new Error('Enter the new customer\'s first and last name.');payload.new_customer={first_name:new_first_name,last_name:new_last_name,phone:new_phone??null};}else payload.customer_id=customer_id;
   await mutate(row?`/reservations/${row.reservation_id}`:'/reservations',row?'PATCH':'POST',payload);});
  const dialog=document.getElementById('dialog-body');
  if(!row){const mode=dialog.querySelector('[name=customer_mode]');const syncCustomerMode=()=>{const isNew=mode.value==='new',existing=dialog.querySelector('[name=customer_id]');existing.disabled=isNew;existing.closest('.field').hidden=isNew;
   for(const key of ['first_name','last_name','phone']){const input=dialog.querySelector(`[name=new_${key}]`);input.disabled=!isNew;input.required=isNew&&['first_name','last_name'].includes(key);input.closest('.field').hidden=!isNew;}};mode.addEventListener('change',syncCustomerMode);syncCustomerMode();}
  let generation=0;async function availability(){const token=++generation,day=dialog.querySelector('[name=day]').value,endday=dialog.querySelector('[name=endday]').value,start=dialog.querySelector('[name=start]').value,end=dialog.querySelector('[name=end]').value,party=Number(dialog.querySelector('[name=party_size]').value),selection=dialog.querySelector('[name=table_id]');if(!day||!endday||!start||!end)return;
- try{const results=await Promise.all(tables.filter(t=>t.is_active).map(async t=>[t,await request(`/tables/${t.table_id}/availability?starts_at=${day}T${start}:00&ends_at=${endday}T${end}:00`)]));if(token!==generation)return;for(const [t,a] of results){const option=[...selection.options].find(o=>Number(o.value)===t.table_id);if(!option)continue;const ownOnly=row&&a.conflicting_reservations.every(r=>r.reservation_id===row.reservation_id);option.disabled=t.capacity<party||(!a.available&&!ownOnly);option.textContent=`Masa ${t.table_number} · ${t.capacity} kişi${option.disabled?' · Uygun değil':''}`;}if(selection.selectedOptions[0]?.disabled)selection.value='';}catch(e){toast(e.message,true);}}
+ try{const results=await Promise.all(tables.filter(t=>t.is_active).map(async t=>[t,await request(`/tables/${t.table_id}/availability?starts_at=${day}T${start}:00&ends_at=${endday}T${end}:00`)]));if(token!==generation)return;for(const [t,a] of results){const option=[...selection.options].find(o=>Number(o.value)===t.table_id);if(!option)continue;const ownOnly=row&&a.conflicting_reservations.every(r=>r.reservation_id===row.reservation_id);option.disabled=t.capacity<party||(!a.available&&!ownOnly);option.textContent=`Table ${t.table_number} · ${t.capacity} guests${option.disabled?' · Unavailable':''}`;}if(selection.selectedOptions[0]?.disabled)selection.value='';}catch(e){toast(e.message,true);}}
  for(const key of ['day','endday','start','end','party_size'])dialog.querySelector(`[name=${key}]`).addEventListener('change',availability);availability();}
 async function reserveTable(tableId,trigger=null){
  if(dialogIsBusy()||document.getElementById('editor-dialog')?.open)return;
@@ -124,18 +124,18 @@ async function reserveTable(tableId,trigger=null){
  if(previous&&previous.tableId===tableId&&previous.page===page&&previous.date===date&&previous.generation===generation)return;
  cancelReservationOpening();
  const pending={tableId,page,date,generation,trigger,label:trigger?.textContent,cancelButton:null};
- state.reservationRequest=pending;state.reservationOpening=true;if(trigger){trigger.disabled=true;trigger.textContent='Açılıyor…';}
- const actions=document.getElementById('page-actions');if(actions){pending.cancelButton=button('Form Açılışını İptal Et',cancelReservationOpening);actions.append(pending.cancelButton);}
+ state.reservationRequest=pending;state.reservationOpening=true;if(trigger){trigger.disabled=true;trigger.textContent='Opening…';}
+ const actions=document.getElementById('page-actions');if(actions){pending.cancelButton=button('Cancel opening',cancelReservationOpening);actions.append(pending.cancelButton);}
  const valid=()=>state.reservationRequest===pending&&location.pathname===page&&state.reservationDate===date&&state.generation===generation&&!dialogIsBusy()&&!document.getElementById('editor-dialog')?.open;
  const selectedDay=date||today();
  try{const [customers,tables]=await Promise.all([all('/customers'),all('/tables')]);
   if(!valid())return;
-  const selected=tables.find(t=>t.table_id===tableId);if(!selected?.is_active)throw new Error('Seçilen masa kullanılamıyor.');
+  const selected=tables.find(t=>t.table_id===tableId);if(!selected?.is_active)throw new Error('The selected table is not available.');
   cancelReservationOpening();editReservation(null,customers,tables,{table_id:tableId,day:selectedDay});
  }catch(error){if(valid())toast(error.message,true);}finally{if(state.reservationRequest===pending)cancelReservationOpening();}
 }
 function createTable(){
- cancelReservationOpening();formDialog('Yeni Masa Ekle',[numeric('table_number','Masa Numarası',1,65535),numeric('capacity','Kapasite',1,100),checkbox('is_active','Aktif')],{capacity:4,is_active:true},data=>mutate('/tables','POST',data));
+ cancelReservationOpening();formDialog('Add table',[numeric('table_number','Table number',1,65535),numeric('capacity','Capacity',1,100),checkbox('is_active','Active')],{capacity:4,is_active:true},data=>mutate('/tables','POST',data));
 }
 async function openTablePayments(tableId,tableNumber){
  if(dialogIsBusy())return;
@@ -146,7 +146,7 @@ async function openTablePayments(tableId,tableNumber){
 }
 function surname(customer){return customer?String(customer.last_name||customer.first_name||'').trim():'';}
 function firstName(full){return String(full||'').trim().split(/\s+/)[0]||'';}
-async function floor(){const TABLE_FILTERS=[['all','Tümü'],['occupied','Dolu'],['empty','Boş'],['reserved','Rezerve'],['inactive','Kapalı']];const selectedDate=state.reservationDate,currentDay=today(),effectiveDate=selectedDate||currentDay;
+async function floor(){const TABLE_FILTERS=[['all','All'],['occupied','Occupied'],['empty','Free'],['reserved','Reserved'],['inactive','Out of service']];const selectedDate=state.reservationDate,currentDay=today(),effectiveDate=selectedDate||currentDay;
  const dayStart=`${effectiveDate}T00:00:00`,dayEnd=`${addDays(effectiveDate,1)}T00:00:00`;
  // Tables and reservations decide status; orders and customers only add detail, so their failure hides that detail.
  const [tables,reservations,currentReservations,orders,customers]=await Promise.all([all('/tables'),all(`/reservations?date=${encodeURIComponent(effectiveDate)}`),effectiveDate===currentDay?null:all(`/reservations?date=${encodeURIComponent(currentDay)}`),all('/orders').catch(()=>null),all('/customers').catch(()=>null)]);
@@ -156,30 +156,30 @@ async function floor(){const TABLE_FILTERS=[['all','Tümü'],['occupied','Dolu']
   const reserved=Boolean(t.is_active&&bookings.length),occupied=Boolean(t.is_occupied);
   const active=(orders||[]).filter(o=>o.table_id===t.table_id&&['OPEN','BILLED'].includes(o.status)).sort((a,b)=>String(a.ordered_at).localeCompare(String(b.ordered_at)));
   const kind=!t.is_active?'inactive':occupied?'occupied':reserved?'reserved':'empty';
-  const statusText=!t.is_active?'Kullanım Dışı':occupied?'Dolu':'Boş';
+  const statusText=!t.is_active?'Out of service':occupied?'Occupied':'Free';
   const next=bookings.find(b=>b.ends_at>now)||bookings[0];
   return {t,bookings,reserved,occupied,active,kind,statusText,next,opened:active[0]?.ordered_at||null,waiter:active.find(o=>o.order_employee_name)?.order_employee_name||null,
    total:active.length?sumAmounts(active.map(o=>o.total_amount)):null,billed:active.some(o=>o.status==='BILLED')};
  });
  const tileBody=x=>{
-  if(x.kind==='inactive')return el('span',{className:'tile-line'},'Kullanım dışı');
-  if(x.kind==='empty')return el('span',{className:'tile-line'},'Boş');
-  if(x.kind==='reserved'){const b=x.next;return el('span',{className:'tile-bottom'},el('span',{className:'tile-line tile-reservation'},icon('clock'),[clock(b.starts_at),surname(customerById.get(b.customer_id))].filter(Boolean).join(' · ')),el('span',{className:'tile-line'},`${b.party_size} kişi`));}
-  const meta=[x.opened?elapsedLabel(x.opened,now):null,firstName(x.waiter)||null,x.reserved?'rez.':null].filter(Boolean).join(' · ');
-  return el('span',{className:'tile-bottom'},meta?el('span',{className:'tile-line'},meta):null,x.total!==null?el('span',{className:'tile-amount'},money(x.total),x.billed?el('span',{className:'tile-bill'},'Hesap'):null):null);
+  if(x.kind==='inactive')return el('span',{className:'tile-line'},'Out of service');
+  if(x.kind==='empty')return el('span',{className:'tile-line'},'Free');
+  if(x.kind==='reserved'){const b=x.next;return el('span',{className:'tile-bottom'},el('span',{className:'tile-line tile-reservation'},icon('clock'),[clock(b.starts_at),surname(customerById.get(b.customer_id))].filter(Boolean).join(' · ')),el('span',{className:'tile-line'},`${b.party_size} guests`));}
+  const meta=[x.opened?elapsedLabel(x.opened,now):null,firstName(x.waiter)||null,x.reserved?'reserved':null].filter(Boolean).join(' · ');
+  return el('span',{className:'tile-bottom'},meta?el('span',{className:'tile-line'},meta):null,x.total!==null?el('span',{className:'tile-amount'},money(x.total),x.billed?el('span',{className:'tile-bill'},'Bill'):null):null);
  };
  const tiles=new Map(info.map(x=>[x.t.table_id,el('button',{type:'button',className:`table-tile is-${x.kind}`,'data-table-id':x.t.table_id,'data-kind':x.kind,'data-reserved':String(x.reserved),'aria-pressed':'false',onclick:()=>selectTable(x.t.table_id)},
-  el('span',{className:'tile-top'},el('span',{className:'tile-no'},el('span',{className:'visually-hidden'},'Masa '),x.t.table_number),el('span',{className:'tile-cap'},icon('guests'),x.t.capacity,el('span',{className:'visually-hidden'},' kişi'))),
-  el('span',{className:'visually-hidden'},`Durum: ${x.statusText}`,x.reserved?', rezerve':''),tileBody(x))]));
+  el('span',{className:'tile-top'},el('span',{className:'tile-no'},el('span',{className:'visually-hidden'},'Table '),x.t.table_number),el('span',{className:'tile-cap'},icon('guests'),x.t.capacity,el('span',{className:'visually-hidden'},' guests'))),
+  el('span',{className:'visually-hidden'},`Status: ${x.statusText}`,x.reserved?', reserved':''),tileBody(x))]));
  const counts=Object.fromEntries(TABLE_FILTERS.map(([key])=>[key,key==='all'?info.length:info.filter(x=>x.kind===key).length]));
  const filter=TABLE_FILTERS.some(([key])=>key===state.tableFilter)?state.tableFilter:'all';
  const grid=el('div',{className:'table-grid'},[...tiles.values()]);
  const applyFilter=key=>{state.tableFilter=key;for(const x of info)tiles.get(x.t.table_id).hidden=!(key==='all'||x.kind===key);for(const b of seg.children||[]){const on=(b.dataset?.value??b.attrs?.['data-value'])===key;toggleClass(b,'is-on',on);b.setAttribute('aria-pressed',String(on));}seg.reveal?.();};
- const seg=segmented('Duruma göre filtrele',TABLE_FILTERS.map(([value,label])=>({value,label,count:counts[value]})),filter,applyFilter);
+ const seg=segmented('Filter by status',TABLE_FILTERS.map(([value,label])=>({value,label,count:counts[value]})),filter,applyFilter);
  const swatch=cls=>el('span',{className:`legend-swatch ${cls}`,'aria-hidden':'true'});
- const legend=el('p',{className:'table-legend'},el('span',{},swatch('is-occupied'),'Dolu'),el('span',{},swatch('is-reserved'),'Bugün rezervasyonlu'),el('span',{},el('span',{className:'tile-bill'},'Hesap'),'Hesap hazırlandı, ödeme bekliyor'));
+ const legend=el('p',{className:'table-legend'},el('span',{},swatch('is-occupied'),'Occupied'),el('span',{},swatch('is-reserved'),'Reserved today'),el('span',{},el('span',{className:'tile-bill'},'Bill'),'Bill prepared, awaiting payment'));
  // Detail panel: side panel on desktop, bottom sheet on small screens.
- const aside=el('aside',{className:'detail-panel',hidden:true,'aria-label':'Seçili masa',tabindex:'-1'});
+ const aside=el('aside',{className:'detail-panel',hidden:true,'aria-label':'Selected table',tabindex:'-1'});
  function closePanel(){const id=state.selectedTable;aside.hidden=true;aside.replaceChildren();state.selectedTable=null;state.closePanel=null;for(const tile of tiles.values()){toggleClass(tile,'is-selected',false);tile.setAttribute('aria-pressed','false');}tiles.get(id)?.focus?.();}
  async function selectTable(tableId,{focus=true}={}){
   const x=info.find(i=>i.t.table_id===tableId);if(!x)return;
@@ -189,84 +189,84 @@ async function floor(){const TABLE_FILTERS=[['all','Tümü'],['occupied','Dolu']
  }
  async function fillPanel(x){
   const t=x.t,row=(label,value,cls='')=>el('div',{className:`panel-row ${cls}`},el('span',{className:'panel-label'},label),el('span',{className:'panel-value'},value));
-  const close=el('button',{type:'button',className:'icon-button','aria-label':'Paneli kapat',onclick:closePanel},icon('x'));
-  const head=el('div',{className:'panel-head'},el('div',{},el('h2',{className:'panel-title'},`Masa ${t.table_number}`),el('p',{className:'muted'},`${t.capacity} kişilik`)),close);
-  const kindLabel={occupied:'Dolu',reserved:'Rezerve',empty:'Boş',inactive:'Kullanım dışı'}[x.kind];
-  const facts=el('div',{className:'panel-facts'},row('Durum',el('span',{className:`tag is-${x.kind}`},kindLabel)),
-   x.occupied&&x.opened?row('Açılış',[clock(x.opened),elapsedLabel(x.opened,now)].filter(Boolean).join(' · ')):null,x.occupied&&x.waiter?row('Garson',x.waiter):null);
-  const settings=admin?button('Masa ayarları',()=>{cancelReservationOpening();formDialog('Masa Ayarları',[numeric('capacity','Kapasite',1,100),checkbox('is_active','Aktif')],t,data=>mutate(`/tables/${t.table_id}`,'PATCH',data));},'ghost'):null;
+  const close=el('button',{type:'button',className:'icon-button','aria-label':'Close panel',onclick:closePanel},icon('x'));
+  const head=el('div',{className:'panel-head'},el('div',{},el('h2',{className:'panel-title'},`Table ${t.table_number}`),el('p',{className:'muted'},`Seats ${t.capacity}`)),close);
+  const kindLabel={occupied:'Occupied',reserved:'Reserved',empty:'Free',inactive:'Out of service'}[x.kind];
+  const facts=el('div',{className:'panel-facts'},row('Status',el('span',{className:`tag is-${x.kind}`},kindLabel)),
+   x.occupied&&x.opened?row('Opened',[clock(x.opened),elapsedLabel(x.opened,now)].filter(Boolean).join(' · ')):null,x.occupied&&x.waiter?row('Waiter',x.waiter):null);
+  const settings=admin?button('Table settings',()=>{cancelReservationOpening();formDialog('Table settings',[numeric('capacity','Capacity',1,100),checkbox('is_active','Active')],t,data=>mutate(`/tables/${t.table_id}`,'PATCH',data));},'ghost'):null;
   if(x.kind==='inactive'){aside.replaceChildren(...[head,facts,settings?el('div',{className:'panel-links'},settings):null].filter(Boolean));return;}
-  const dayTitle=effectiveDate===currentDay?'Bugünkü rezervasyonlar':`${dayMonth(effectiveDate)} rezervasyonları`;
-  const bookingList=x.bookings.length?el('ul',{className:'panel-list'},x.bookings.map(b=>el('li',{},el('span',{className:'num'},`${clock(b.starts_at)}–${clock(b.ends_at)}`),el('span',{},[surname(customerById.get(b.customer_id)),`${b.party_size} kişi`].filter(Boolean).join(' · '))))):el('p',{className:'muted'},'Bu masa için rezervasyon yok.');
-  const reservationsSection=el('div',{className:'panel-section'},el('h3',{},dayTitle),bookingList,el('div',{className:'panel-links'},button('Rezervasyon oluştur',event=>reserveTable(t.table_id,event?.currentTarget),'ghost'),settings));
+  const dayTitle=effectiveDate===currentDay?'Today\'s reservations':`Reservations on ${dayMonth(effectiveDate)}`;
+  const bookingList=x.bookings.length?el('ul',{className:'panel-list'},x.bookings.map(b=>el('li',{},el('span',{className:'num'},`${clock(b.starts_at)}–${clock(b.ends_at)}`),el('span',{},[surname(customerById.get(b.customer_id)),`${b.party_size} guests`].filter(Boolean).join(' · '))))):el('p',{className:'muted'},'No reservations for this table.');
+  const reservationsSection=el('div',{className:'panel-section'},el('h3',{},dayTitle),bookingList,el('div',{className:'panel-links'},button('New reservation',event=>reserveTable(t.table_id,event?.currentTarget),'ghost'),settings));
   if(!x.occupied){
-   const open=button('Sipariş aç',()=>createOrder(t.table_id),'primary');
-   if(t.has_seated_party){open.disabled=true;open.setAttribute('title','Oturan rezervasyonun mevcut iş akışı tamamlanmadan yeni sipariş açılamaz.');}
+   const open=button('Open order',()=>createOrder(t.table_id),'primary');
+   if(t.has_seated_party){open.disabled=true;open.setAttribute('title','A new order cannot be opened until the seated reservation is finished.');}
    aside.replaceChildren(head,facts,el('div',{className:'panel-actions'},open),reservationsSection);return;
   }
-  const ordersBox=el('div',{className:'panel-orders'},el('p',{role:'status'},'Siparişler yükleniyor…'));
+  const ordersBox=el('div',{className:'panel-orders'},el('p',{role:'status'},'Loading orders…'));
   const actions=el('div',{className:'panel-actions'});
   aside.replaceChildren(head,facts,ordersBox,actions,reservationsSection);
   await loadTableOrders(t,ordersBox,actions);
  }
  async function loadTableOrders(t,box,actions){
-  box.replaceChildren(el('p',{role:'status'},'Siparişler yükleniyor…'));actions.replaceChildren();
+  box.replaceChildren(el('p',{role:'status'},'Loading orders…'));actions.replaceChildren();
   try{
    const list=await all(`/tables/${t.table_id}/orders`);
-   if(list.some(order=>order.table_id!==t.table_id))throw new Error('Masa ile sipariş bilgileri eşleşmiyor.');
+   if(list.some(order=>order.table_id!==t.table_id))throw new Error('Order details do not match the table.');
    const details=await Promise.all(list.map(async order=>{
     try{const row=await request(`/orders/${order.order_id}`);
-     if(row.order_id!==order.order_id||row.table_id!==t.table_id)throw new Error('Masa ile sipariş bilgileri eşleşmiyor.');
+     if(row.order_id!==order.order_id||row.table_id!==t.table_id)throw new Error('Order details do not match the table.');
      return ['OPEN','BILLED'].includes(row.status)&&!(row.status==='BILLED'&&cents(row.balance_due)===0n)?row:null;
     }catch(error){return {error,order_id:order.order_id};}
    }));
    const visible=details.filter(Boolean);
-   if(!visible.length){box.replaceChildren(empty('Bu masada aktif sipariş yok.'));return;}
-   box.replaceChildren(...visible.map(row=>row.error?el('p',{role:'alert',className:'form-error'},`Sipariş #${row.order_id} alınamadı: ${row.error.message}`):orderBlock(row)));
+   if(!visible.length){box.replaceChildren(empty('No active orders at this table.'));return;}
+   box.replaceChildren(...visible.map(row=>row.error?el('p',{role:'alert',className:'form-error'},`Could not load order #${row.order_id}: ${row.error.message}`):orderBlock(row)));
    // Open order: prepare the bill first (existing bill flow); billed order: take payment.
    const open=visible.find(row=>!row.error&&row.status==='OPEN'&&cents(row.paid_amount)===0n);
    const billed=visible.find(row=>!row.error&&row.status==='BILLED'&&cents(row.balance_due)>0n);
-   const prepare=open?button('Hesabı hazırla',()=>confirmDialog('Hesabı Hazırla','Ürünler artık değiştirilemeyecek. Devam edilsin mi?',()=>mutate(`/orders/${open.order_id}/bill`,'POST',{})),'primary'):null;
-   const pay=billed?button('Ödeme al',()=>openTablePayments(t.table_id,t.table_number),open?'secondary':'primary'):null;
-   actions.replaceChildren(...[prepare,pay,open?button('Ürün ekle',()=>editOrder(open.order_id),'secondary','plus'):null].filter(Boolean));
-  }catch(error){box.replaceChildren(el('p',{role:'alert',className:'form-error'},`Siparişler yüklenemedi: ${error.message}`),button('Yeniden Dene',()=>loadTableOrders(t,box,actions)));}
+   const prepare=open?button('Prepare bill',()=>confirmDialog('Prepare bill','Items can no longer be changed. Continue?',()=>mutate(`/orders/${open.order_id}/bill`,'POST',{})),'primary'):null;
+   const pay=billed?button('Take payment',()=>openTablePayments(t.table_id,t.table_number),open?'secondary':'primary'):null;
+   actions.replaceChildren(...[prepare,pay,open?button('Add items',()=>editOrder(open.order_id),'secondary','plus'):null].filter(Boolean));
+  }catch(error){box.replaceChildren(el('p',{role:'alert',className:'form-error'},`Could not load orders: ${error.message}`),button('Try again',()=>loadTableOrders(t,box,actions)));}
  }
  function orderBlock(row){
   const editable=row.status==='OPEN'&&cents(row.paid_amount)===0n;
-  const totals=el('div',{className:'panel-totals'},el('div',{className:'panel-row'},el('span',{className:'panel-label'},'Ödenen'),el('span',{className:'num'},money(row.paid_amount))),el('div',{className:'panel-row is-total'},el('span',{},'Kalan'),el('span',{className:'num'},money(row.balance_due))));
-  return el('section',{className:'panel-order'},el('div',{className:'panel-row'},el('h3',{},`Sipariş #${row.order_id}`),editable?button('Düzenle',()=>editOrder(row.order_id),'ghost'):null),
-   row.items.length?el('ul',{className:'line-items'},row.items.map(item=>el('li',{},el('span',{className:'line-qty'},`${item.quantity}×`),el('span',{},item.item_name||'Ürün'),el('span',{className:'num'},money(lineAmount(item)))))):empty('Bu siparişte henüz ürün yok.'),totals);
+  const totals=el('div',{className:'panel-totals'},el('div',{className:'panel-row'},el('span',{className:'panel-label'},'Paid'),el('span',{className:'num'},money(row.paid_amount))),el('div',{className:'panel-row is-total'},el('span',{},'Remaining'),el('span',{className:'num'},money(row.balance_due))));
+  return el('section',{className:'panel-order'},el('div',{className:'panel-row'},el('h3',{},`Order #${row.order_id}`),editable?button('Edit',()=>editOrder(row.order_id),'ghost'):null),
+   row.items.length?el('ul',{className:'line-items'},row.items.map(item=>el('li',{},el('span',{className:'line-qty'},`${item.quantity}×`),el('span',{},item.item_name||'Item'),el('span',{className:'num'},money(lineAmount(item)))))):empty('No items on this order yet.'),totals);
  }
  if(state.selectedTable&&tiles.has(state.selectedTable))selectTable(state.selectedTable,{focus:false});
  applyFilter(filter);
- return {actions:[floorDayControl(selectedDate),...(admin?[el('button',{type:'button',className:'button secondary collapse-label','aria-label':'Masa ekle',onclick:createTable},icon('plus'),el('span',{className:'button-label'},'Masa ekle'))]:[])],body:el('div',{className:'floor'},seg,grid,legend),aside,selectTable};
+ return {actions:[floorDayControl(selectedDate),...(admin?[el('button',{type:'button',className:'button secondary collapse-label','aria-label':'Add table',onclick:createTable},icon('plus'),el('span',{className:'button-label'},'Add table'))]:[])],body:el('div',{className:'floor'},seg,grid,legend),aside,selectTable};
 }
 async function bookings(){const selectedDate=state.reservationDate;const [rows,customers,tables]=await Promise.all([all(selectedDate?`/reservations?date=${encodeURIComponent(selectedDate)}`:'/reservations'),all('/customers'),all('/tables')]);
  const filters=reservationDateFilter(selectedDate);
  const customerNames=new Map(customers.map(c=>[c.customer_id,name(c)]));const tableNames=new Map(tables.map(t=>[t.table_id,t.table_number]));
  const edit=row=>editReservation(row,customers,tables);
- return {actions:[button('Rezervasyon Oluştur',()=>edit(null),'primary'),button('Yeni Müşteri',()=>newCustomer()),admin?go('customers'):null].filter(Boolean),body:el('div',{},filters,table(['Müşteri','Masa','Saat','Kişi','Durum','İşlemler'],rows.map(r=>[customerNames.get(r.customer_id)||'Müşteri',`Masa ${tableNames.get(r.table_id)||r.table_id}`,`${timeLabel(r.starts_at)} – ${timeLabel(r.ends_at)}`,r.party_size,status(r.status),r.status==='CONFIRMED'?el('div',{className:'row-actions'},button('Düzenle',()=>edit(r)),button('İptal',()=>confirmDialog('Rezervasyon İptali','Bu rezervasyonu iptal etmek istiyor musunuz?',()=>mutate(`/reservations/${r.reservation_id}/cancel`,'POST',{}),'danger'),'danger')):'—'])))};}
+ return {actions:[button('New reservation',()=>edit(null),'primary'),button('New customer',()=>newCustomer()),admin?go('customers'):null].filter(Boolean),body:el('div',{},filters,table(['Customer','Table','Time','Party','Status','Actions'],rows.map(r=>[customerNames.get(r.customer_id)||'Customer',`Table ${tableNames.get(r.table_id)||r.table_id}`,`${timeLabel(r.starts_at)} – ${timeLabel(r.ends_at)}`,r.party_size,status(r.status),r.status==='CONFIRMED'?el('div',{className:'row-actions'},button('Edit',()=>edit(r)),button('Cancelled',()=>confirmDialog('Cancel reservation','Cancel this reservation?',()=>mutate(`/reservations/${r.reservation_id}/cancel`,'POST',{}),'danger'),'danger')):'—'])))};}
 async function createOrder(tableId=null){
  const [tables,employees,reservations,menu]=await Promise.all([all('/tables'),request('/employee-options'),all('/reservations'),all('/menu-items')]);
  if(dialogIsBusy())return;
  const available=menu.filter(m=>m.is_available),quantities=new Map();
- const total=el('p',{role:'status','aria-live':'polite'},'Tahmini toplam: '+money('0'));
+ const total=el('p',{role:'status','aria-live':'polite'},'Estimated total: '+money('0'));
  const grid=el('div',{className:'order-category-list'});
  const categories=orderCategories(available);
- const category=el('select',{'aria-label':'Ürün kategorisi'},el('option',{value:''},'Tüm Kategoriler'),categories.map(c=>el('option',{value:c},c)));
+ const category=el('select',{'aria-label':'Item category'},el('option',{value:''},'All categories'),categories.map(c=>el('option',{value:c},c)));
  const cards=available.map(m=>({category:orderCategory(m.category),node:productCard(m,0,quantity=>{
   quantities.set(m.menu_item_id,quantity);
-  try{total.textContent='Tahmini toplam: '+money(previewTotal(menu,quantities));}catch(error){total.textContent=[...quantities.values()].every(q=>q===0)?'Tahmini toplam: '+money('0'):error.message;}
+  try{total.textContent='Estimated total: '+money(previewTotal(menu,quantities));}catch(error){total.textContent=[...quantities.values()].every(q=>q===0)?'Estimated total: '+money('0'):error.message;}
  })}));
  const show=()=>grid.replaceChildren(...categories.filter(c=>!category.value||c===category.value).map(c=>el('section',{className:'order-category-section'},el('h3',{},c),el('div',{className:'order-product-grid'},cards.filter(card=>card.category===c).map(card=>card.node)))));
  category.addEventListener('change',show);show();
- const specs=[select('table_id','Masa (boş bırakılırsa paket sipariş)',tables.filter(t=>t.is_active&&!t.is_occupied&&!t.has_seated_party),'table_id',t=>`Masa ${t.table_number}`,true),select('reservation_id','Rezervasyon (isteğe bağlı)',reservations.filter(r=>r.status==='CONFIRMED'),'reservation_id',r=>`#${r.reservation_id} · ${timeLabel(r.starts_at)}`,true)];
- if(admin)specs.push(select('employee_id','Siparişi Alan',employees,'employee_id',e=>`${name(e)} · ${job[e.role]}`));
- formDialog('Ürünlerle Sipariş Oluştur',specs,{table_id:tableId,employee_id:employeeId||employees[0]?.employee_id},async data=>{
+ const specs=[select('table_id','Table (leave empty for takeaway)',tables.filter(t=>t.is_active&&!t.is_occupied&&!t.has_seated_party),'table_id',t=>`Table ${t.table_number}`,true),select('reservation_id','Reservation (optional)',reservations.filter(r=>r.status==='CONFIRMED'),'reservation_id',r=>`#${r.reservation_id} · ${timeLabel(r.starts_at)}`,true)];
+ if(admin)specs.push(select('employee_id','Taken by',employees,'employee_id',e=>`${name(e)} · ${job[e.role]}`));
+ formDialog('New order',specs,{table_id:tableId,employee_id:employeeId||employees[0]?.employee_id},async data=>{
   if(!admin)data.employee_id=employeeId;
   const payload=orderPayload(data,menu,quantities,reservations);
-  const order=await request('/orders',{method:'POST',body:payload});state.order=order.order_id;history.pushState({},'','/orders');toast(`Sipariş oluşturuldu. Güncel toplam: ${money(order.total_amount)}`);await render();
- },null,null,el('div',{},category,available.length?grid:empty('Satışa açık ürün yok'),total));
+  const order=await request('/orders',{method:'POST',body:payload});state.order=order.order_id;history.pushState({},'','/orders');toast(`Order created. Total: ${money(order.total_amount)}`);await render();
+ },null,null,el('div',{},category,available.length?grid:empty('No items on sale'),total));
 }
 async function editOrder(orderId,trigger){
  if(dialogIsBusy())return;
@@ -275,44 +275,44 @@ async function editOrder(orderId,trigger){
  try{
   const [row,menu]=await Promise.all([request(`/orders/${orderId}`),all('/menu-items')]);
   if(state.generation!==generation||state.editRequest!==editRequest)return;
-  if(row.order_id!==orderId)throw new Error('Sipariş bilgisi eşleşmiyor.');
-  if(row.status!=='OPEN'||cents(row.paid_amount)>0n)throw new Error('Yalnızca ödeme alınmamış açık siparişler düzenlenebilir.');
+  if(row.order_id!==orderId)throw new Error('Order details do not match.');
+  if(row.status!=='OPEN'||cents(row.paid_amount)>0n)throw new Error('Only open orders without payments can be edited.');
   const quantities=new Map(row.items.map(item=>[item.line_number,item.quantity])),additions=new Map();
-  const total=el('p',{role:'status','aria-live':'polite'},'Tahmini toplam: '+money(row.total_amount));
-  const update=()=>{try{total.textContent='Tahmini toplam: '+money(editPreview(row,quantities,menu,additions));}catch(error){total.textContent=error.message;}};
+  const total=el('p',{role:'status','aria-live':'polite'},'Estimated total: '+money(row.total_amount));
+  const update=()=>{try{total.textContent='Estimated total: '+money(editPreview(row,quantities,menu,additions));}catch(error){total.textContent=error.message;}};
   const existing=el('div',{className:'order-product-grid'},row.items.map(item=>productCard({...menu.find(m=>m.menu_item_id===item.menu_item_id),...item},item.quantity,q=>{quantities.set(item.line_number,q);update();})));
   const available=menu.filter(m=>m.is_available),categories=orderCategories(available);
   const cards=available.map(item=>({category:orderCategory(item.category),node:productCard(item,0,q=>{additions.set(item.menu_item_id,q);update();})}));
   const grid=el('div',{className:'order-category-list'});
-  const category=el('select',{'aria-label':'Eklenecek ürün kategorisi'},el('option',{value:''},'Tüm Kategoriler'),categories.map(c=>el('option',{value:c},c)));
+  const category=el('select',{'aria-label':'Category of items to add'},el('option',{value:''},'All categories'),categories.map(c=>el('option',{value:c},c)));
   const show=()=>grid.replaceChildren(...categories.filter(c=>!category.value||category.value===c).map(c=>el('section',{className:'order-category-section'},el('h3',{},c),el('div',{className:'order-product-grid'},cards.filter(card=>card.category===c).map(card=>card.node)))));
   category.addEventListener('change',show);show();
-  formDialog(`Sipariş #${orderId} Düzenle`,[],{},async()=>{
+  formDialog(`Edit order #${orderId}`,[],{},async()=>{
    const payload=editPayload(row,quantities,menu,additions);
    const saved=await request(`/orders/${orderId}/items`,{method:'PUT',body:payload});
-   state.order=orderId;toast(`Sipariş güncellendi. Toplam: ${money(saved.total_amount)}`);await render();
-  },null,'Ürünü çıkarmak için adedini 0 yapın.',el('div',{},el('h3',{},'Mevcut Ürünler'),row.items.length?existing:empty('Siparişte ürün yok'),el('h3',{},'Yeni Ürün Ekle'),category,available.length?grid:empty('Satışa açık ürün yok'),total),'Değişiklikleri Kaydet');
+   state.order=orderId;toast(`Order updated. Total: ${money(saved.total_amount)}`);await render();
+  },null,'Set the quantity to 0 to remove an item.',el('div',{},el('h3',{},'Current items'),row.items.length?existing:empty('No items on the order'),el('h3',{},'Add items'),category,available.length?grid:empty('No items on sale'),total),'Save changes');
  }catch(error){toast(error.message,true);}finally{if(trigger)trigger.disabled=false;}
 }
-const ORDER_STATUS={OPEN:['Açık','is-open'],BILLED:['Ödeme bekliyor','is-billed'],CLOSED:['Tamamlandı','is-closed'],CANCELLED:['İptal','is-cancelled']};
+const ORDER_STATUS={OPEN:['Open','is-open'],BILLED:['Awaiting payment','is-billed'],CLOSED:['Completed','is-closed'],CANCELLED:['Cancelled','is-cancelled']};
 function orderStatusLabel(value){const [text,cls]=ORDER_STATUS[value]||[value,''];return el('span',{className:`order-status ${cls}`},el('i',{'aria-hidden':'true'}),text);}
-function orderTableLabel(order){return order.table_number==null?'Paket':`Masa ${order.table_number}`;}
+function orderTableLabel(order){return order.table_number==null?'Takeaway':`Table ${order.table_number}`;}
 function orderDayLabel(day,current=today()){
- if(day===current)return `Bugün · ${dayMonth(day)}`;
- if(day===addDays(current,-1))return `Dün · ${dayMonth(day)}`;
- return `${day.slice(0,4)===current.slice(0,4)?dayMonth(day):dayMonthYear(day)} ${weekday(day)}`;
+ if(day===current)return `Today · ${dayMonth(day)}`;
+ if(day===addDays(current,-1))return `Yesterday · ${dayMonth(day)}`;
+ return `${weekday(day)}, ${day.slice(0,4)===current.slice(0,4)?dayMonth(day):dayMonthYear(day)}`;
 }
 function summaryNodes(summary){return [el('span',{},summary.text),...(summary.more?[el('span',{className:'muted'},` +${summary.more}`)]:[])];}
 function itemsSummary(items){
- const parts=items.map(item=>`${item.item_name||'Ürün'} ×${item.quantity}`);
+ const parts=items.map(item=>`${item.item_name||'Item'} ×${item.quantity}`);
  return {text:parts.slice(0,3).join(', '),more:Math.max(0,parts.length-3)};
 }
 // Popover form used by the date and filter buttons; values merge into state.orderFilters.
 function orderFilterPopover(id,specs){
  const current=state.orderFilters||{},fields=specs.map(s=>field(s,current[s.name]||'')),error=el('p',{role:'alert',className:'form-error'});
- const close=el('button',{type:'button',className:'icon-button popover-close','aria-label':'Filtreyi kapat',onclick:()=>{form.hidden=true;form.onclosepopover?.();}},icon('x'));
+ const close=el('button',{type:'button',className:'icon-button popover-close','aria-label':'Close filter',onclick:()=>{form.hidden=true;form.onclosepopover?.();}},icon('x'));
  const form=el('form',{className:'filter-popover',id,hidden:true},close,el('div',{className:'filter-fields'},fields.map(f=>f.wrapper)),
-  el('div',{className:'filter-actions'},el('button',{type:'submit',className:buttonClass('primary')},'Uygula'),button('Temizle',()=>{const next={...current};for(const s of specs)delete next[s.name];state.orderFilters=next;render();},'ghost')),error);
+  el('div',{className:'filter-actions'},el('button',{type:'submit',className:buttonClass('primary')},'Apply'),button('Clear',()=>{const next={...current};for(const s of specs)delete next[s.name];state.orderFilters=next;render();},'ghost')),error);
  form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;try{const next={...current,...values(fields)};filterOrders([],next);state.orderFilters=next;render();}catch(err){error.textContent=err.message;}});
  return form;
 }
@@ -321,64 +321,64 @@ async function ordersPage(){
  const sorted=[...allOrders].sort((a,b)=>String(b.ordered_at).localeCompare(String(a.ordered_at))||b.order_id-a.order_id);
  const ranged=filterOrders(sorted,state.orderFilters),now=nowStamp(),day=today();
  const openCount=allOrders.filter(o=>o.status==='OPEN').length,billedCount=allOrders.filter(o=>o.status==='BILLED').length;
- const STATUS_TABS=[['all','Tümü'],['OPEN','Açık'],['BILLED','Ödeme bekliyor'],['CLOSED','Tamamlandı'],['CANCELLED','İptal']];
+ const STATUS_TABS=[['all','All'],['OPEN','Open'],['BILLED','Awaiting payment'],['CLOSED','Completed'],['CANCELLED','Cancelled']];
  const statusFilter=STATUS_TABS.some(([key])=>key===state.orderStatus)?state.orderStatus:'all';
  const summaries=state.orderItemSummaries||(state.orderItemSummaries=new Map());
- const headers=['No','Masa','Saat','Süre','Ürünler',...(admin?['Garson']:[]),'Tutar','Durum'];
+ const headers=['No','Table','Time','Duration','Items',...(admin?['Waiter']:[]),'Amount','Status'];
  const columns=headers.length+1;
- const search=el('input',{type:'search',placeholder:'Sipariş no, masa veya garson','aria-label':'Siparişlerde ara',value:state.orderSearch||'',oninput:e=>{state.orderSearch=e.target.value;draw();}});
+ const search=el('input',{type:'search',placeholder:'Order no., table or waiter','aria-label':'Search orders',value:state.orderSearch||'',oninput:e=>{state.orderSearch=e.target.value;draw();}});
  const matches=order=>{const q=String(state.orderSearch||'').trim().toLocaleLowerCase('tr-TR');if(!q)return true;
   return [`#${order.order_id}`,String(order.order_id),orderTableLabel(order),admin?String(order.order_employee_name||''):''].some(v=>v.toLocaleLowerCase('tr-TR').includes(q));};
  const range=state.orderFilters||{};
- const dateLabel=range.start||range.end?[range.start?dayMonth(range.start):'…',range.end?dayMonth(range.end):'…'].join(' – '):'Tüm tarihler';
- const datePopover=orderFilterPopover('order-date-filter',[{name:'start',label:'Başlangıç',type:'date'},{name:'end',label:'Bitiş',type:'date'}]);
- const morePopover=admin?orderFilterPopover('order-more-filter',[{name:'table',label:'Masa numarası',type:'number',min:1,step:'1'},{name:'minimum',label:'En az tutar (₺)',inputmode:'decimal'},{name:'maximum',label:'En çok tutar (₺)',inputmode:'decimal'}]):null;
+ const dateLabel=range.start||range.end?[range.start?dayMonth(range.start):'…',range.end?dayMonth(range.end):'…'].join(' – '):'All dates';
+ const datePopover=orderFilterPopover('order-date-filter',[{name:'start',label:'Start',type:'date'},{name:'end',label:'End',type:'date'}]);
+ const morePopover=admin?orderFilterPopover('order-more-filter',[{name:'table',label:'Table number',type:'number',min:1,step:'1'},{name:'minimum',label:'Minimum amount (₺)',inputmode:'decimal'},{name:'maximum',label:'Maximum amount (₺)',inputmode:'decimal'}]):null;
  const toggleFor=(label,symbol,popover)=>{const control=button(label,()=>{const opening=popover.hidden;for(const p of [datePopover,morePopover].filter(Boolean))p.hidden=true;for(const b of toggles)b.setAttribute('aria-expanded','false');popover.hidden=!opening;control.setAttribute('aria-expanded',String(opening));},'secondary',symbol);control.setAttribute('aria-expanded','false');control.setAttribute('aria-controls',popover.attrs?.id??popover.id);return control;};
- const toggles=[toggleFor(dateLabel,'calendar',datePopover),...(morePopover?[toggleFor('Filtre','filter',morePopover)]:[])];
+ const toggles=[toggleFor(dateLabel,'calendar',datePopover),...(morePopover?[toggleFor('Filter','filter',morePopover)]:[])];
  const tabs=el('div',{className:'order-tabs'});
  const tbody=el('tbody',{}),wrap=el('div',{className:'table-wrap'});
- const aside=el('aside',{className:'detail-panel',hidden:true,'aria-label':'Seçili sipariş',tabindex:'-1'});
+ const aside=el('aside',{className:'detail-panel',hidden:true,'aria-label':'Selected order',tabindex:'-1'});
  const rows=new Map();let panelVersion=0;
  function closePanel(){panelVersion++;const id=state.order;aside.hidden=true;aside.replaceChildren();state.order=null;state.closePanel=null;for(const r of rows.values())toggleClass(r,'is-selected',false);rows.get(id)?.querySelector?.('button')?.focus?.();}
  async function openOrder(order,{focus=true}={}){
   const version=++panelVersion;state.order=order.order_id;state.closePanel=closePanel;
   for(const [id,r] of rows)toggleClass(r,'is-selected',id===order.order_id);
   aside.hidden=false;
-  const close=el('button',{type:'button',className:'icon-button','aria-label':'Paneli kapat',onclick:closePanel},icon('x'));
-  const head=el('div',{className:'panel-head'},el('div',{},el('h2',{className:'panel-title'},`Sipariş #${order.order_id}`),el('p',{className:'muted'},`${orderTableLabel(order)} · ${dayMonth(order.ordered_at)} ${clock(order.ordered_at)}`)),close);
-  const body=el('div',{className:'panel-orders'},el('p',{role:'status'},'Ürünler yükleniyor…'));
+  const close=el('button',{type:'button',className:'icon-button','aria-label':'Close panel',onclick:closePanel},icon('x'));
+  const head=el('div',{className:'panel-head'},el('div',{},el('h2',{className:'panel-title'},`Order #${order.order_id}`),el('p',{className:'muted'},`${orderTableLabel(order)} · ${dayMonth(order.ordered_at)} ${clock(order.ordered_at)}`)),close);
+  const body=el('div',{className:'panel-orders'},el('p',{role:'status'},'Loading items…'));
   aside.replaceChildren(head,body);if(focus)aside.focus?.();
   try{
    const row=await request(`/orders/${order.order_id}`);
    if(version!==panelVersion)return;
-   if(row.order_id!==order.order_id)throw new Error('Sipariş bilgisi eşleşmiyor.');
+   if(row.order_id!==order.order_id)throw new Error('Order details do not match.');
    const editable=row.status==='OPEN'&&cents(row.paid_amount)===0n,unpaid=cents(row.paid_amount)===0n;
-   const facts=el('div',{className:'panel-facts'},el('div',{className:'panel-row'},el('span',{className:'panel-label'},'Durum'),orderStatusLabel(row.status)),
-    admin?el('div',{className:'panel-row'},el('span',{className:'panel-label'},'Garson'),el('span',{},order.order_employee_name?.trim()||'Belirtilmemiş')):null,
-    ['OPEN','BILLED'].includes(row.status)?el('div',{className:'panel-row'},el('span',{className:'panel-label'},'Süre'),el('span',{className:'num'},elapsedLabel(order.ordered_at,now)||'—')):null);
-   const lines=row.items.length?el('ul',{className:'line-items'},row.items.map(item=>el('li',{},el('span',{className:'line-qty'},`${item.quantity}×`),el('span',{},item.item_name||'Ürün'),el('span',{className:'num'},money(lineAmount(item)))))):empty('Bu siparişte henüz ürün yok.');
+   const facts=el('div',{className:'panel-facts'},el('div',{className:'panel-row'},el('span',{className:'panel-label'},'Status'),orderStatusLabel(row.status)),
+    admin?el('div',{className:'panel-row'},el('span',{className:'panel-label'},'Waiter'),el('span',{},order.order_employee_name?.trim()||'Not set')):null,
+    ['OPEN','BILLED'].includes(row.status)?el('div',{className:'panel-row'},el('span',{className:'panel-label'},'Duration'),el('span',{className:'num'},elapsedLabel(order.ordered_at,now)||'—')):null);
+   const lines=row.items.length?el('ul',{className:'line-items'},row.items.map(item=>el('li',{},el('span',{className:'line-qty'},`${item.quantity}×`),el('span',{},item.item_name||'Item'),el('span',{className:'num'},money(lineAmount(item)))))):empty('No items on this order yet.');
    const totals=el('div',{className:'panel-totals'},
-    el('div',{className:'panel-row'},el('span',{className:'panel-label'},'Toplam'),el('span',{className:'num'},money(row.total_amount))),
-    el('div',{className:'panel-row'},el('span',{className:'panel-label'},'Ödenen'),el('span',{className:'num'},money(row.paid_amount))),
-    el('div',{className:'panel-row is-total'},el('span',{},'Kalan'),el('span',{className:'num'},money(row.balance_due))));
+    el('div',{className:'panel-row'},el('span',{className:'panel-label'},'Total'),el('span',{className:'num'},money(row.total_amount))),
+    el('div',{className:'panel-row'},el('span',{className:'panel-label'},'Paid'),el('span',{className:'num'},money(row.paid_amount))),
+    el('div',{className:'panel-row is-total'},el('span',{},'Remaining'),el('span',{className:'num'},money(row.balance_due))));
    const actions=el('div',{className:'panel-actions'},
-    editable?button('Hesabı hazırla',()=>confirmDialog('Hesabı Hazırla','Ürünler artık değiştirilemeyecek. Devam edilsin mi?',()=>mutate(`/orders/${row.order_id}/bill`,'POST',{})),'primary'):null,
-    row.status==='BILLED'?(row.table_id?button('Ödeme al',()=>openTablePayments(row.table_id,row.table_number??order.table_number),'primary'):el('a',{href:'/payments',className:buttonClass('primary')},'Ödeme al')):null,
-    editable?button('Düzenle',()=>editOrder(row.order_id),'secondary'):null,
-    ['OPEN','BILLED'].includes(row.status)&&unpaid?button('Siparişi iptal et',()=>confirmDialog('Sipariş İptali','Ödenmemiş sipariş iptal edilsin mi?',()=>mutate(`/orders/${row.order_id}/cancel`,'POST',{}),'danger'),'danger'):null);
+    editable?button('Prepare bill',()=>confirmDialog('Prepare bill','Items can no longer be changed. Continue?',()=>mutate(`/orders/${row.order_id}/bill`,'POST',{})),'primary'):null,
+    row.status==='BILLED'?(row.table_id?button('Take payment',()=>openTablePayments(row.table_id,row.table_number??order.table_number),'primary'):el('a',{href:'/payments',className:buttonClass('primary')},'Take payment')):null,
+    editable?button('Edit',()=>editOrder(row.order_id),'secondary'):null,
+    ['OPEN','BILLED'].includes(row.status)&&unpaid?button('Cancel order',()=>confirmDialog('Cancel order','Cancel this unpaid order?',()=>mutate(`/orders/${row.order_id}/cancel`,'POST',{}),'danger'),'danger'):null);
    body.replaceChildren(facts,lines,totals,actions);
-  }catch(error){if(version!==panelVersion)return;body.replaceChildren(el('p',{role:'alert',className:'form-error'},`Ürünler yüklenemedi: ${error.message}`),button('Yeniden Dene',()=>openOrder(order,{focus:false})));}
+  }catch(error){if(version!==panelVersion)return;body.replaceChildren(el('p',{role:'alert',className:'form-error'},`Could not load items: ${error.message}`),button('Try again',()=>openOrder(order,{focus:false})));}
  }
  function orderRow(order){
   const open=['OPEN','BILLED'].includes(order.status);
-  const link=el('button',{type:'button',className:'row-link','aria-label':`Sipariş #${order.order_id} ayrıntıları`,onclick:()=>openOrder(order)},`#${order.order_id}`);
+  const link=el('button',{type:'button',className:'row-link','aria-label':`Order #${order.order_id} details`,onclick:()=>openOrder(order)},`#${order.order_id}`);
   const items=el('td',{className:'items'});const cached=summaries.get(order.order_id);
   if(Array.isArray(order.item_lines))items.append(...summaryNodes(itemsSummary(order.item_lines)));
   else if(cached&&cached.key===`${order.status}|${order.total_amount}`)items.append(...summaryNodes(cached));
   const tr=el('tr',{className:'order-row',onclick:e=>{if(e?.target?.closest?.('button'))return;openOrder(order);}},
    el('td',{},link),el('td',{},orderTableLabel(order)),el('td',{className:'num'},clock(order.ordered_at)),
    el('td',{className:'num muted'},open?(elapsedLabel(order.ordered_at,now)||'—'):'—'),items,
-   ...(admin?[el('td',{},order.order_employee_name?.trim()||'Belirtilmemiş')]:[]),
+   ...(admin?[el('td',{},order.order_employee_name?.trim()||'Not set')]:[]),
    el('td',{className:`num ra${order.status==='CANCELLED'?' is-cancelled':''}`},money(order.total_amount)),
    el('td',{},orderStatusLabel(order.status)),el('td',{className:'chevron-cell'},icon('chevron')));
   rows.set(order.order_id,tr);
@@ -404,17 +404,17 @@ async function ordersPage(){
  function draw(){
   const searched=ranged.filter(matches);
   const counts=Object.fromEntries(STATUS_TABS.map(([key])=>[key,key==='all'?searched.length:searched.filter(o=>o.status===key).length]));
-  tabs.replaceChildren(segmented('Duruma göre filtrele',STATUS_TABS.map(([value,label])=>({value,label,count:counts[value]})),statusFilter,value=>{state.orderStatus=value;render();}));
+  tabs.replaceChildren(segmented('Filter by status',STATUS_TABS.map(([value,label])=>({value,label,count:counts[value]})),statusFilter,value=>{state.orderStatus=value;render();}));
   const visible=searched.filter(o=>statusFilter==='all'||o.status===statusFilter);
   rows.clear();cells.clear();tbody.replaceChildren();
-  const list=el('ul',{className:'order-list','aria-label':'Siparişler'});
+  const list=el('ul',{className:'order-list','aria-label':'Orders'});
   let group=null;
   for(const order of visible){
    const d=String(order.ordered_at).slice(0,10);
    if(d!==group){group=d;tbody.append(el('tr',{className:'group-row'},el('td',{colspan:columns},orderDayLabel(d,day))));list.append(el('li',{className:'order-list-group'},orderDayLabel(d,day)));}
    const {tr,items,li}=orderRow(order);cells.set(order.order_id,items);tbody.append(tr);list.append(li);
   }
-  wrap.replaceChildren(...(visible.length?[list]:[]),visible.length?el('table',{className:'orders-table','aria-label':'Siparişler'},el('thead',{},el('tr',{},headers.map(title=>el('th',{scope:'col',className:['Tutar'].includes(title)?'ra':null},title)),el('th',{scope:'col'},el('span',{className:'visually-hidden'},'Aç')))),tbody):empty('Bu filtrelere uygun sipariş yok'));
+  wrap.replaceChildren(...(visible.length?[list]:[]),visible.length?el('table',{className:'orders-table','aria-label':'Orders'},el('thead',{},el('tr',{},headers.map(title=>el('th',{scope:'col',className:['Amount'].includes(title)?'ra':null},title)),el('th',{scope:'col'},el('span',{className:'visually-hidden'},'Open')))),tbody):empty('No orders match these filters'));
   fillSummaries(visible);
   return visible;
  }
@@ -423,12 +423,12 @@ async function ordersPage(){
  const preselected=visible.find(o=>o.order_id===state.order);if(preselected)openOrder(preselected,{focus:false});
  for(const popover of [datePopover,morePopover].filter(Boolean))popover.onclosepopover=()=>toggles.forEach(b=>b.setAttribute('aria-expanded','false'));
  const toolbar=el('div',{className:'orders-toolbar'},tabs,el('div',{className:`orders-tools${toggles.length>1?' has-two':''}`},el('label',{className:'search-field'},icon('search'),search),...toggles));
- return {meta:`${openCount} açık · ${billedCount} ödeme bekliyor`,actions:[button('Yeni sipariş',()=>createOrder(),'primary','plus')],
+ return {meta:`${openCount} open · ${billedCount} awaiting payment`,actions:[button('New order',()=>createOrder(),'primary','plus')],
   body:el('div',{className:'orders'},toolbar,datePopover,morePopover,wrap),aside,openOrder};
 }
 async function paymentHistoryTable(payments){
  const actors=await Promise.all(payments.map(p=>request(`/payments/${p.payment_id}/attribution`)));
- return table(['Sipariş','Ödeme','Tür','Tutar','Alan Çalışan',...(admin?['İşlemi Yapan Hesap']:[]),'Tarih'],payments.map((p,i)=>[`#${p.order_id}`,p.payment_reference,p.method==='CASH'?'Nakit':p.method==='CARD'?'Kart':'Havale',money(p.amount),`${actors[i].first_name} ${actors[i].last_name}`,...(admin?[actors[i].username||'Eski kayıt · hesap bilgisi yok']:[]),timeLabel(p.paid_at)]));
+ return table(['Order','Payment','Method','Amount','Received by',...(admin?['Recorded by account']:[]),'Date'],payments.map((p,i)=>[`#${p.order_id}`,p.payment_reference,p.method==='CASH'?'Cash':p.method==='CARD'?'Card':'Bank transfer',money(p.amount),`${actors[i].first_name} ${actors[i].last_name}`,...(admin?[actors[i].username||'Legacy record · no account']:[]),timeLabel(p.paid_at)]));
 }
 async function sendPayment(payload){
  if(!state.paymentAttempt)state.paymentAttempt={...payload,payment_reference:`POS-${crypto.randomUUID()}`};
@@ -441,80 +441,80 @@ async function sendPayment(payload){
   throw error;
  }
  state.paymentAttempt=null;state.paymentHistoryOrder=attempt.order_id;
- toast('Ödeme kaydedildi. Kalan borç güncelleniyor.');await render();
+ toast('Payment recorded. Updating the remaining balance.');await render();
 }
 async function paymentsPage(){
  const orders=await all('/orders'),groups=paymentGroups(orders);
  const content=el('div',{});
  if(state.paymentAttempt){
   const attempt=state.paymentAttempt,error=el('p',{role:'alert',className:'form-error'});let busy=false;
-  const retry=button('Aynı Ödemeyi Doğrula',async()=>{if(busy)return;busy=true;retry.disabled=true;error.textContent='';try{await sendPayment(attempt);}catch(e){error.textContent=e.message;if(!state.paymentAttempt){toast(e.message,true);await render();}}finally{busy=false;if(state.paymentAttempt)retry.disabled=false;}},'primary');
-  content.append(el('p',{className:'help-text'},`Sipariş #${attempt.order_id} için ${money(attempt.amount)} ödemesi henüz doğrulanmadı.`),retry,error);
-  return {actions:[go('orders')],body:panel('Ödeme Al',null,content)};
+  const retry=button('Verify the same payment',async()=>{if(busy)return;busy=true;retry.disabled=true;error.textContent='';try{await sendPayment(attempt);}catch(e){error.textContent=e.message;if(!state.paymentAttempt){toast(e.message,true);await render();}}finally{busy=false;if(state.paymentAttempt)retry.disabled=false;}},'primary');
+  content.append(el('p',{className:'help-text'},`The ${money(attempt.amount)} payment for order #${attempt.order_id} is not verified yet.`),retry,error);
+  return {actions:[go('orders')],body:panel('Take payment',null,content)};
  }
  if(state.paymentGroup===undefined&&typeof location!=='undefined')state.paymentGroup=paymentTableHint(location.search)||'';
  const group=groups.find(g=>g.key===state.paymentGroup);
  const tableContext=state.paymentTableContext&&`table:${state.paymentTableContext.table_id}`===state.paymentGroup?state.paymentTableContext:null;
  const unavailable=!group&&state.paymentGroup?.startsWith('table:');
  const selected=selectedPayment(groups,state.paymentGroup,state.paymentOrder);state.paymentOrder=selected?.order_id??null;
- const tablePicker=field({name:'payment_table',label:'Masa Seç',options:[['','Masa seçin'],...groups.map(g=>[g.key,g.label]),...(unavailable?[[state.paymentGroup,tableContext?`Masa ${tableContext.table_number} (uygun hesap yok)`:'Seçilen masa (uygun hesap yok)']]:[])]},group?.key||(unavailable?state.paymentGroup:''));
+ const tablePicker=field({name:'payment_table',label:'Select table',options:[['','Select a table'],...groups.map(g=>[g.key,g.label]),...(unavailable?[[state.paymentGroup,tableContext?`Table ${tableContext.table_number} (no payable bill)`:'Selected table (no payable bill)']]:[])]},group?.key||(unavailable?state.paymentGroup:''));
  tablePicker.input.addEventListener('change',e=>{state.paymentGroup=e.target.value;state.paymentOrder=null;state.paymentTableContext=null;if(typeof history!=='undefined')history.replaceState({},'','/payments');render();});
  content.append(tablePicker.wrapper);
  const pickers=[tablePicker.input];
  if(group&&group.orders.length>1){
-  const orderPicker=field({name:'payment_order',label:'Ödenecek Hesabı Seç',options:[['','Bu masanın hesabını seçin'],...group.orders.map(o=>[o.order_id,`Sipariş #${o.order_id} · ${money(o.balance_due)} kalan · ${timeLabel(o.ordered_at)}`])]},state.paymentOrder||'');
+  const orderPicker=field({name:'payment_order',label:'Select bill',options:[['','Select this table\'s bill'],...group.orders.map(o=>[o.order_id,`Order #${o.order_id} · ${money(o.balance_due)} remaining · ${timeLabel(o.ordered_at)}`])]},state.paymentOrder||'');
   orderPicker.input.addEventListener('change',e=>{state.paymentOrder=Number(e.target.value)||null;render();});content.append(orderPicker.wrapper);pickers.push(orderPicker.input);
  }
- if(unavailable)content.append(el('p',{className:'help-text'},'Bu masada ödenecek hesap yok. Önce Siparişler ekranında hesabı hazırlayın.'));
+ if(unavailable)content.append(el('p',{className:'help-text'},'No payable bill at this table. Prepare the bill on the Orders screen first.'));
  if(selected){
   const row=await request(`/orders/${selected.order_id}`);
-  if(row.order_id!==selected.order_id||paymentGroupKey(row)!==group.key)throw new Error('Seçilen masa ile hesap bilgileri eşleşmiyor. Sayfayı yenileyin.');
+  if(row.order_id!==selected.order_id||paymentGroupKey(row)!==group.key)throw new Error('Bill details do not match the selected table. Refresh the page.');
   const history=await all(`/payments?order_id=${row.order_id}`);
-  content.append(el('h3',{},`${group.label} · Sipariş #${row.order_id}`),table(['Ürün','Adet','Birim Fiyat','Satır Toplamı'],row.items.map(item=>[item.item_name,item.quantity,money(item.unit_price),money(item.line_total)])),label('Toplam',money(row.total_amount)),label('Önceden Ödenen',money(row.paid_amount)),label('Kalan Borç',money(row.balance_due)));
+  content.append(el('h3',{},`${group.label} · Order #${row.order_id}`),table(['Item','Qty','Unit price','Line total'],row.items.map(item=>[item.item_name,item.quantity,money(item.unit_price),money(item.line_total)])),label('Total',money(row.total_amount)),label('Paid before',money(row.paid_amount)),label('Remaining',money(row.balance_due)));
   if(acceptsPayment(row)){
    const employees=admin?await request('/employee-options'):[];
-   const specs=[...(admin?[select('employee_id','Ödemeyi Alan Çalışan',employees,'employee_id',e=>`${name(e)} · ${job[e.role]}`)]:[]),{...text('amount','Tutar (TL)',24),inputmode:'decimal'},{name:'method',label:'Ödeme Türü',options:[['CASH','Nakit'],['CARD','Kart']]}];
+   const specs=[...(admin?[select('employee_id','Received by',employees,'employee_id',e=>`${name(e)} · ${job[e.role]}`)]:[]),{...text('amount','Amount (₺)',24),inputmode:'decimal'},{name:'method',label:'Method',options:[['CASH','Cash'],['CARD','Card']]}];
    const fields=specs.map(s=>field(s,s.name==='employee_id'?employeeId||employees[0]?.employee_id:s.name==='amount'?row.balance_due:undefined));
-   const error=el('p',{role:'alert',className:'form-error'}),submit=el('button',{type:'submit',className:'button primary'},'Ödemeyi Kaydet');let busy=false;
+   const error=el('p',{role:'alert',className:'form-error'}),submit=el('button',{type:'submit',className:'button primary'},'Record payment');let busy=false;
    const form=el('form',{className:'payment-form'},el('div',{className:'form-grid'},fields.map(f=>f.wrapper)),error,submit);
    form.addEventListener('submit',async e=>{
     e.preventDefault();if(busy||(!state.paymentAttempt&&!form.reportValidity()))return;error.textContent='';
     try{
      const data=state.paymentAttempt?null:values(fields);
-     if(data&&(cents(data.amount)<=0n||cents(data.amount)>cents(row.balance_due)))throw new Error('Ödeme tutarı sıfırdan büyük olmalı ve kalan borcu aşmamalıdır.');
+     if(data&&(cents(data.amount)<=0n||cents(data.amount)>cents(row.balance_due)))throw new Error('The amount must be greater than zero and not exceed the remaining balance.');
      busy=true;submit.disabled=true;pickers.forEach(p=>p.disabled=true);fields.forEach(f=>f.input.disabled=true);
      await sendPayment(data?{...data,amount:data.amount.replace(',','.'),order_id:row.order_id,expected_table_id:row.table_id}:state.paymentAttempt);
     }catch(err){error.textContent=err.message;}
-    finally{busy=false;submit.disabled=false;submit.textContent=state.paymentAttempt?'Aynı Ödemeyi Doğrula':'Ödemeyi Kaydet';pickers.forEach(p=>p.disabled=!!state.paymentAttempt);fields.forEach(f=>f.input.disabled=!!state.paymentAttempt);}
+    finally{busy=false;submit.disabled=false;submit.textContent=state.paymentAttempt?'Verify the same payment':'Record payment';pickers.forEach(p=>p.disabled=!!state.paymentAttempt);fields.forEach(f=>f.input.disabled=!!state.paymentAttempt);}
    });content.append(form);
-  }else content.append(el('p',{className:'help-text'},'Bu hesap artık ödeme kabul etmiyor.'),button('Listeyi Yenile',()=>render()));
-  content.append(panel('Bu Hesabın Ödemeleri',null,await paymentHistoryTable(history)));
- }else content.append(empty(groups.length?(group?'Ödenecek hesabı seçin':'Ödeme almak için masa seçin'):'Ödeme bekleyen hesap yok','Önce Siparişler ekranında hesabı hazırlayın.'));
+  }else content.append(el('p',{className:'help-text'},'This bill no longer accepts payments.'),button('Refresh list',()=>render()));
+  content.append(panel('Payments on this bill',null,await paymentHistoryTable(history)));
+ }else content.append(empty(groups.length?(group?'Select a bill':'Select a table to take payment'):'No bills awaiting payment','Prepare the bill on the Orders screen first.'));
  if(admin){
   content.append(await createPaymentHistory(state,render));
  }else{
   const paidOrders=orders.filter(o=>cents(o.paid_amount)>0n);
-  const historyPicker=field({name:'payment_history_order',label:'Geçmiş Ödemeler',options:[['','Geçmiş hesabı seçin'],...paidOrders.map(o=>[o.order_id,`${paymentGroupLabel(o)} · Sipariş #${o.order_id}`])]},state.paymentHistoryOrder||'');
+  const historyPicker=field({name:'payment_history_order',label:'Past payments',options:[['','Select a past bill'],...paidOrders.map(o=>[o.order_id,`${paymentGroupLabel(o)} · Order #${o.order_id}`])]},state.paymentHistoryOrder||'');
   historyPicker.input.addEventListener('change',e=>{state.paymentHistoryOrder=Number(e.target.value)||null;render();});
   const historical=el('div',{},historyPicker.wrapper);
   if(paidOrders.some(o=>o.order_id===state.paymentHistoryOrder))historical.append(await paymentHistoryTable(await all(`/payments?order_id=${state.paymentHistoryOrder}`)));
-  content.append(panel('Ödeme Geçmişi',null,historical));
+  content.append(panel('Payment history',null,historical));
  }
- return {actions:[go('orders')],body:panel('Ödeme Al',null,content)};
+ return {actions:[go('orders')],body:panel('Take payment',null,content)};
 }
 async function reportsPage(){return createReportsPage(state,render);}
 async function render(){cancelReservationOpening();const generation=++state.generation,page=location.pathname.slice(1)|| (admin?'dashboard':'tables');if(!titles[page])return;document.title=`${titles[page]} · TURQUOISE`;document.getElementById('page-title').textContent=titles[page];
  const meta=document.getElementById('page-meta'),slot=document.getElementById('detail-slot');state.closePanel=null;slot?.replaceChildren();
  document.querySelectorAll('.nav-group a').forEach(a=>{const active=a.dataset.page===page;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
- const body=document.getElementById('page-body');body.setAttribute('aria-busy','true');body.replaceChildren(el('p',{role:'status'},'Yükleniyor…'));document.getElementById('page-actions').replaceChildren();
+ const body=document.getElementById('page-body');body.setAttribute('aria-busy','true');body.replaceChildren(el('p',{role:'status'},'Loading…'));document.getElementById('page-actions').replaceChildren();
  try{const loader={dashboard:overview,customers:()=>entities('customers'),menu:()=>entities('menu'),employees:employeesPage,tables:floor,reservations:bookings,orders:ordersPage,payments:paymentsPage,reports:reportsPage}[page];const view=await loader();if(generation!==state.generation)return;
   body.replaceChildren(view.body);document.getElementById('page-actions').replaceChildren(...view.actions);
   state.pageMeta=view.meta??null;if(meta)meta.textContent=view.meta??(state.stamp?state.stamp():'');
   if(view.aside)slot?.replaceChildren(view.aside);
  }catch(e){if(generation===state.generation)body.replaceChildren(errors(e));}finally{if(generation===state.generation){body.setAttribute('aria-busy','false');state.afterRender?.();}}}
 const mobile=window.matchMedia('(max-width: 768px)');
-function closeNav(){const toggle=document.getElementById('mobile-toggle');document.getElementById('sidebar').classList.remove('is-open');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','Menüyü aç');}
-document.getElementById('mobile-toggle').addEventListener('click',()=>{const sidebar=document.getElementById('sidebar'),toggle=document.getElementById('mobile-toggle');if(sidebar.classList.contains('is-open')){closeNav();return;}sidebar.classList.add('is-open');toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label','Menüyü kapat');document.querySelector('.nav-group a')?.focus();});
+function closeNav(){const toggle=document.getElementById('mobile-toggle');document.getElementById('sidebar').classList.remove('is-open');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','Open menu');}
+document.getElementById('mobile-toggle').addEventListener('click',()=>{const sidebar=document.getElementById('sidebar'),toggle=document.getElementById('mobile-toggle');if(sidebar.classList.contains('is-open')){closeNav();return;}sidebar.classList.add('is-open');toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label','Close menu');document.querySelector('.nav-group a')?.focus();});
 mobile.addEventListener('change',closeNav);closeNav();
 document.querySelectorAll('.nav-group a[data-icon]').forEach(a=>a.prepend(icon(a.dataset.icon)));
 // Live sidebar counts: occupied/total tables, open + billed orders, today's active reservations.
@@ -534,21 +534,21 @@ render();
 
 async function employeesPage(){
  const rows=await request('/staff-accounts');
- const basics=[text('full_name','Ad Soyad',161),{name:'role',label:'Görev',options:[['WAITER','Garson'],['CASHIER','Kasiyer']]}];
- const accountFields=[text('username','Kullanıcı Adı',80),{name:'temporary_password',label:'Geçici Şifre (en az 12 karakter)',type:'password',minLength:12,max:256,required:true},
- {name:'is_active',label:'Durum',options:[['1','Aktif'],['0','Pasif']]}];
+ const basics=[text('full_name','Name',161),{name:'role',label:'Role',options:[['WAITER','Waiter'],['CASHIER','Cashier']]}];
+ const accountFields=[text('username','Username',80),{name:'temporary_password',label:'Temporary password (at least 12 characters)',type:'password',minLength:12,max:256,required:true},
+ {name:'is_active',label:'Status',options:[['1','Active'],['0','Inactive']]}];
  const normalize=data=>({...data,is_active:data.is_active==='1'});
- const create=()=>formDialog('Yeni Çalışan', [...basics,...accountFields],{},data=>mutate('/staff-accounts','POST',normalize(data),'Çalışan ve hesabı oluşturuldu.'));
- const attach=row=>formDialog(`${name(row)} için Hesap Oluştur`,accountFields,{},data=>mutate('/staff-accounts','POST',{...normalize(data),employee_id:row.employee_id},'Hesap oluşturuldu.'));
- const edit=row=>formDialog('Çalışanı Düzenle',[...basics,...(row.user_id?[text('username','Kullanıcı Adı',80)]:[]),accountFields[2]],
+ const create=()=>formDialog('Add staff member', [...basics,...accountFields],{},data=>mutate('/staff-accounts','POST',normalize(data),'Staff member and account created.'));
+ const attach=row=>formDialog(`Create account for ${name(row)}`,accountFields,{},data=>mutate('/staff-accounts','POST',{...normalize(data),employee_id:row.employee_id},'Account created.'));
+ const edit=row=>formDialog('Edit staff member',[...basics,...(row.user_id?[text('username','Username',80)]:[]),accountFields[2]],
   {full_name:name(row),role:row.role,username:row.username,is_active:row.is_active&&row.account_active!==0?'1':'0'},
   data=>mutate(`/staff-accounts/${row.employee_id}`,'PATCH',normalize(data)));
- const reset=row=>formDialog('Geçici Şifre Belirle',[accountFields[1]],{},data=>mutate(`/staff-accounts/${row.employee_id}/password`,'POST',data,'Şifre sıfırlandı. Eski oturumlar kapatıldı.'));
- const body=table(['Ad Soyad','Görev','Kullanıcı Adı','Durum','Şifre Durumu','İşlemler'],rows.map(row=>[
- name(row),job[row.role],row.username||'Hesap yok',row.is_active&&(row.account_active??1)?'Aktif':'Pasif',
- row.user_id?(row.must_change_password?'İlk girişte değişecek':'Kişisel şifre'):'—',
- el('div',{className:'row-actions'},button('Düzenle',()=>edit(row)),row.user_id?button('Şifre Sıfırla',()=>reset(row)):button('Hesap Oluştur',()=>attach(row)),
- button(row.is_active&&(row.account_active??1)?'Pasif Yap':'Aktif Yap',()=>confirmDialog('Hesap Durumu','Hesabın açık oturumları kapanır. Geçmiş kayıtlar korunur.',
+ const reset=row=>formDialog('Reset password',[accountFields[1]],{},data=>mutate(`/staff-accounts/${row.employee_id}/password`,'POST',data,'Password reset. Existing sessions were signed out.'));
+ const body=table(['Name','Role','Username','Status','Password','Actions'],rows.map(row=>[
+ name(row),job[row.role],row.username||'No account',row.is_active&&(row.account_active??1)?'Active':'Inactive',
+ row.user_id?(row.must_change_password?'Must change at next sign-in':'Personal password'):'—',
+ el('div',{className:'row-actions'},button('Edit',()=>edit(row)),row.user_id?button('Reset password',()=>reset(row)):button('Create account',()=>attach(row)),
+ button(row.is_active&&(row.account_active??1)?'Deactivate':'Activate',()=>confirmDialog('Account status','Open sessions of this account are signed out. Past records are kept.',
  ()=>mutate(`/staff-accounts/${row.employee_id}`,'PATCH',{is_active:!(row.is_active&&(row.account_active??1))}))))]));
- return {actions:[button('Yeni Çalışan',create,'primary')],body:el('div',{},body)};
+ return {actions:[button('Add staff member',create,'primary')],body:el('div',{},body)};
 }

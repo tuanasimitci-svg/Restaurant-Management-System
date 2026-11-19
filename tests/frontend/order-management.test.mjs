@@ -17,7 +17,7 @@ test('actual database categories map to main dishes then drinks then other secti
  assert.deepEqual(orderCategories(['DESERT','Drink','Main','Starter','Dessert'].map(category=>({category}))),['Tatlılar','Ana Yemekler','Başlangıçlar','İçecekler']);
  assert.equal(orderCategory('ana yemekler'),'Ana Yemekler');
  assert.equal(orderCategory('İçecekler'),'İçecekler');
- assert.equal(orderCategory(''),'Diğer');
+ assert.equal(orderCategory(''),'Other');
 });
 
 const menu=[{menu_item_id:1,item_name:'Çorba',current_price:'0.10',is_available:1},{menu_item_id:2,item_name:'Izgara',current_price:'125.25',is_available:1},{menu_item_id:3,current_price:'10',is_available:0}];

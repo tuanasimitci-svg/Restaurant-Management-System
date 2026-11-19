@@ -23,7 +23,7 @@ const find=(node,tag)=>[...(node.tag===tag?[node]:[]),...node.children.flatMap(c
 // Orders open in a side panel (view.aside) from the order-number button of each row.
 const rowLink=(view,id)=>find(view.body,'button').find(n=>n.textContent===`#${id}`);
 const panelButton=(view,text)=>find(view.aside,'button').find(n=>n.textContent===text);
-const closeButton=view=>find(view.aside,'button').find(n=>n.attrs['aria-label']==='Paneli kapat');
+const closeButton=view=>find(view.aside,'button').find(n=>n.attrs['aria-label']==='Close panel');
 const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
 async function fixture(run,admin=false){
  const saved={Node:globalThis.Node,document:globalThis.document};
@@ -33,9 +33,9 @@ async function fixture(run,admin=false){
  const menu=[{menu_item_id:1,item_name:'Çorba',category:'Drink',current_price:'10.00',image_path:'uploads/menu/synthetic.png',is_available:1},{menu_item_id:2,item_name:'Pilav',category:'Main',current_price:'25.00',is_available:1}];
  const data={'/tables':[{table_id:9,table_number:42,is_active:1}],'/reservations':[],'/menu-items':menu,'/orders':rows};
  const context={toggleClass,sumAmounts,icon,segmented,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,buttonClass,today,addDays,lineAmount,admin,state,employeeId:7,el,button,empty,panel,table,field,values,money,cents,timeLabel,filterOrders,previewTotal,orderPayload,orderCategory,orderCategories,productCard,productMedia,editPayload,editPreview,Event,
-  Map,Set,Number,String,Promise,label:(text,value)=>el('div',{},text,value),job:{WAITER:'Garson'},name:()=> 'Synthetic Staff',status:v=>v,
-  options:(rows,key,label)=>[['','Seçin'],...rows.map(r=>[r[key],label(r)])],
-  select:(name,label,rows,key,display,nullable)=>({name,label,options:[['','Seçin'],...rows.map(r=>[r[key],display(r)])],numeric:true,nullable}),
+  Map,Set,Number,String,Promise,label:(text,value)=>el('div',{},text,value),job:{WAITER:'Waiter'},name:()=> 'Synthetic Staff',status:v=>v,
+  options:(rows,key,label)=>[['','Select'],...rows.map(r=>[r[key],label(r)])],
+  select:(name,label,rows,key,display,nullable)=>({name,label,options:[['','Select'],...rows.map(r=>[r[key],display(r)])],numeric:true,nullable}),
   all:async path=>structuredClone(data[path]),request:async(path,options)=>{
    requests.push({path,options});if(path==='/employee-options')return [{employee_id:7,role:'WAITER'}];
    if(path==='/orders')return {order_id:50,total_amount:'75.00'};
@@ -44,7 +44,7 @@ async function fixture(run,admin=false){
   },formDialog:(title,specs,initial,onSave,validate,description,content)=>{dialog={title,specs,initial,onSave,content};},
   dialogIsBusy:()=>false,history:{pushState:()=>{}},toast:message=>notices.push(message),render:async()=>{},
   stepper:(quantity,onChange)=>{const node=el('input',{type:'number',value:quantity});node.addEventListener('change',e=>onChange(Number(e.target.value)));return node;},
-  mutate:async(...args)=>requests.push({mutation:args}),confirmDialog:()=>{},go:()=>el('a',{},'Ödeme')};
+  mutate:async(...args)=>requests.push({mutation:args}),confirmDialog:()=>{},go:()=>el('a',{},'Payment')};
  vm.createContext(context);vm.runInContext(code,context);
  try{await run({context,requests,notices,state,rows,menu,get dialog(){return dialog;},create:()=>vm.runInContext('createOrder(9)',context),load:()=>vm.runInContext('ordersPage()',context)});}finally{Object.assign(globalThis,saved);}
 }
@@ -54,12 +54,12 @@ test('STAFF table carries through composer, basket POST and authoritative respon
  assert.equal(find(f.dialog.content,'img')[0].attrs.src,'/static/uploads/menu/synthetic.png');
  const inputs=find(f.dialog.content,'input');
  for(const input of inputs){input.value='2';input.events.input({target:input});}
- assert.ok(f.dialog.content.textContent.includes('70,00'));
+ assert.ok(f.dialog.content.textContent.includes('70.00'));
  await f.dialog.onSave({table_id:9,reservation_id:null});
  const posted=f.requests.find(r=>r.path==='/orders').options.body;
  assert.equal(posted.order_type,'DINE_IN');assert.equal(posted.employee_id,7);
  assert.equal(posted.items.length,2);assert.equal(posted.items[0].quantity,2);
- assert.equal(posted.total_amount,undefined);assert.ok(f.notices[0].includes('75,00'));assert.equal(f.state.order,50);
+ assert.equal(posted.total_amount,undefined);assert.ok(f.notices[0].includes('75.00'));assert.equal(f.state.order,50);
 }));
 test('ADMIN employee choice remains, while filters are role specific',async()=>{
  for(const admin of [false,true])await fixture(async f=>{
@@ -75,7 +75,7 @@ test('order panel opens from the row, closes, and its editor saves the same orde
  assert.ok(view.aside.textContent.includes('Çorba'));assert.ok(view.aside.textContent.includes('Pilav'));
  closeButton(view).click();assert.equal(view.aside.hidden,true);assert.equal(f.state.order,null);
  await rowLink(view,50).click();
- await panelButton(view,'Düzenle').click();
+ await panelButton(view,'Edit').click();
  const existing=find(f.dialog.content,'input')[0];existing.value='3';existing.events.input({target:existing});
  f.context.request=async(path,options)=>{f.requests.push({path,options});return {order_id:50,total_amount:'80.00'};};
  await f.dialog.onSave();
@@ -84,7 +84,7 @@ test('order panel opens from the row, closes, and its editor saves the same orde
 }));
 test('empty filtered results keep usable filters and order creation action',async()=>fixture(async f=>{
  f.state.orderFilters={start:'2027-01-01'};const view=await f.load();
- assert.ok(view.body.textContent.includes('Bu filtrelere uygun sipariş yok'));
+ assert.ok(view.body.textContent.includes('No orders match these filters'));
  assert.ok(find(view.body,'input').some(n=>n.attrs.name==='start'));
  assert.equal(view.actions.length,1);
 }));
@@ -94,7 +94,7 @@ test('ADMIN lists the order creator safely with aligned day groups; STAFF has no
   f.rows[0].order_employee_name='<img onerror=alert(1)> Synthetic Creator';
   f.rows[0].payment_employee_name='Different Receiver';
   const view=await f.load(),headers=find(view.body,'th').map(n=>n.textContent);
-  assert.equal(headers.includes('Garson'),admin);
+  assert.equal(headers.includes('Waiter'),admin);
   assert.equal(headers.length,admin?9:8);
   assert.equal(view.body.textContent.includes('Synthetic Creator'),admin);
   assert.ok(!view.body.textContent.includes('Different Receiver'));
@@ -107,7 +107,7 @@ test('ADMIN lists the order creator safely with aligned day groups; STAFF has no
 test('ADMIN missing or blank order-creator names show Belirtilmemiş',async()=>{
  for(const value of [undefined,null,'','   '])await fixture(async f=>{
   f.rows[0].order_employee_name=value;
-  const view=await f.load();assert.ok(view.body.textContent.includes('Belirtilmemiş'));
+  const view=await f.load();assert.ok(view.body.textContent.includes('Not set'));
  },true);
 });
 
@@ -124,15 +124,15 @@ test('STAFF sections and filter put main dishes before drinks and preserve quant
  await f.create();const content=f.dialog.content;
  assert.deepEqual(find(content,'h3').map(n=>n.textContent),['Ana Yemekler','İçecekler']);
  const select=find(content,'select')[0];
- assert.deepEqual(find(select,'option').map(n=>n.textContent),['Tüm Kategoriler','Ana Yemekler','İçecekler']);
- const plus=find(content,'button').find(n=>n.attrs['aria-label']==='Pilav adedini artır');
+ assert.deepEqual(find(select,'option').map(n=>n.textContent),['All categories','Ana Yemekler','İçecekler']);
+ const plus=find(content,'button').find(n=>n.attrs['aria-label']==='Increase Pilav quantity');
  plus.events.click();plus.events.click();
- assert.ok(content.textContent.includes('50,00'));
+ assert.ok(content.textContent.includes('50.00'));
  select.value='İçecekler';select.events.change();assert.deepEqual(find(content,'h3').map(n=>n.textContent),['İçecekler']);
  select.value='';select.events.change();
  assert.equal(find(content,'input')[0].value,'2');
- const minus=find(content,'button').find(n=>n.attrs['aria-label']==='Pilav adedini azalt');minus.events.click();
- assert.ok(content.textContent.includes('25,00'));
+ const minus=find(content,'button').find(n=>n.attrs['aria-label']==='Decrease Pilav quantity');minus.events.click();
+ assert.ok(content.textContent.includes('25.00'));
  await f.dialog.onSave({table_id:9});
  assert.deepEqual(structuredClone(f.requests.find(r=>r.path==='/orders').options.body.items),[{menu_item_id:2,quantity:1}]);
 }));
@@ -140,7 +140,7 @@ test('STAFF sections and filter put main dishes before drinks and preserve quant
 test('missing and failed images show a placeholder, valid load hides it',async()=>fixture(async f=>{
  await f.create();const cards=find(f.dialog.content,'article');
  assert.equal(find(cards[0],'img').length,0);
- assert.ok(cards[0].textContent.includes('Görsel yok'));
+ assert.ok(cards[0].textContent.includes('No photo'));
  const image=find(cards[1],'img')[0],placeholder=find(cards[1],'div').find(n=>n.className==='order-image-placeholder');
  image.events.load();assert.equal(placeholder.hidden,true);
  image.events.error({target:image});assert.equal(image.hidden,true);assert.equal(placeholder.hidden,false);
@@ -160,8 +160,8 @@ test('two opened rows fetch their own IDs and keep safe product text separate',a
 test('detail errors stay visible and retry works; empty items have an explicit message',async()=>fixture(async f=>{
  let failed=true;f.context.request=async()=>{if(failed)throw Error('Bağlantı kesildi');return {order_id:50,status:'OPEN',paid_amount:'0',balance_due:'0',total_amount:'0',items:[]};};
  const view=await f.load();
- await rowLink(view,50).click();assert.ok(view.aside.textContent.includes('Ürünler yüklenemedi: Bağlantı kesildi'));
- failed=false;await panelButton(view,'Yeniden Dene').click();assert.ok(view.aside.textContent.includes('Bu siparişte henüz ürün yok.'));
+ await rowLink(view,50).click();assert.ok(view.aside.textContent.includes('Could not load items: Bağlantı kesildi'));
+ failed=false;await panelButton(view,'Try again').click();assert.ok(view.aside.textContent.includes('No items on this order yet.'));
 }));
 
 test('closing during a pending request ignores late content',async()=>fixture(async f=>{
@@ -169,23 +169,23 @@ test('closing during a pending request ignores late content',async()=>fixture(as
  const view=await f.load();
  const pending=rowLink(view,50).click();closeButton(view).click();resolve({order_id:51});await pending;
  assert.equal(view.aside.hidden,true);assert.equal(f.state.order,null);
- assert.ok(!view.aside.textContent.includes('eşleşmiyor'));
+ assert.ok(!view.aside.textContent.includes('do not match'));
 }));
 
 test('terminal/paid orders disable editing and direct editor access is rejected',async()=>{
  for(const [status,paid] of [['CLOSED','0'],['CANCELLED','0'],['BILLED','0'],['OPEN','1']])await fixture(async f=>{
   Object.assign(f.rows[0],{status,paid_amount:paid});f.context.request=async()=>({...f.rows[0],items:[]});
   const view=await f.load();await rowLink(view,50).click();
-  assert.equal(panelButton(view,'Düzenle'),undefined);assert.ok(view.aside.textContent.includes('Sipariş #50'));
+  assert.equal(panelButton(view,'Edit'),undefined);assert.ok(view.aside.textContent.includes('Order #50'));
   await vm.runInContext('editOrder(50)',f.context);
-  assert.equal(f.dialog,undefined);assert.ok(f.notices[0].includes('Yalnızca ödeme alınmamış'));
+  assert.equal(f.dialog,undefined);assert.ok(f.notices[0].includes('Only open orders without payments'));
  });
 });
 
 test('canceling edit does not write, missing menu items retain their historical data',async()=>fixture(async f=>{
  f.menu.splice(0,1);
  await vm.runInContext('editOrder(50)',f.context);
- assert.ok(f.dialog.content.textContent.includes('Mevcut Ürünler'));
+ assert.ok(f.dialog.content.textContent.includes('Current items'));
  assert.ok(f.dialog.content.textContent.includes('Çorba'));
  assert.equal(f.requests.filter(r=>r.options?.method).length,0);
 }));
@@ -198,34 +198,34 @@ test('status tabs, search and day groups follow the list; cancelled totals are s
   {order_id:63,table_id:9,table_number:4,status:'CANCELLED',ordered_at:`${yesterday}T14:05:00`,total_amount:'165.00',order_employee_name:'Yusuf Kılıç'},
   {order_id:64,table_id:9,table_number:7,status:'CLOSED',ordered_at:`${older}T13:00:00`,total_amount:'612.50',order_employee_name:'Büşra Erdem'});
  const view=await f.load();
- assert.equal(view.meta,'1 açık · 1 ödeme bekliyor');
+ assert.equal(view.meta,'1 open · 1 awaiting payment');
  const groups=find(view.body,'tr').filter(n=>n.className==='group-row').map(n=>n.textContent);
- assert.equal(groups[0],`Bugün · ${dayMonth(now)}`);assert.equal(groups[1],`Dün · ${dayMonth(yesterday)}`);assert.equal(groups[2],`${dayMonthYear(older)} ${weekday(older)}`.replace(` ${older.slice(0,4)}`,now.slice(0,4)===older.slice(0,4)?'':` ${older.slice(0,4)}`));
+ assert.equal(groups[0],`Today · ${dayMonth(now)}`);assert.equal(groups[1],`Yesterday · ${dayMonth(yesterday)}`);assert.equal(groups[2],`${weekday(older)}, ${now.slice(0,4)===older.slice(0,4)?dayMonth(older):dayMonthYear(older)}`);
  const tabs=find(view.body,'div').find(n=>n.attrs.role==='group');
- assert.deepEqual(find(tabs,'button').map(b=>b.textContent),['Tümü4','Açık1','Ödeme bekliyor1','Tamamlandı1','İptal1']);
- const cancelled=find(view.body,'td').find(n=>String(n.className).includes('is-cancelled'));assert.ok(cancelled.textContent.includes('165,00'));
- assert.ok(find(view.body,'td').some(n=>n.textContent==='Paket'));
+ assert.deepEqual(find(tabs,'button').map(b=>b.textContent),['All4','Open1','Awaiting payment1','Completed1','Cancelled1']);
+ const cancelled=find(view.body,'td').find(n=>String(n.className).includes('is-cancelled'));assert.ok(cancelled.textContent.includes('165.00'));
+ assert.ok(find(view.body,'td').some(n=>n.textContent==='Takeaway'));
  const search=find(view.body,'input').find(n=>n.attrs.type==='search');
- search.value='masa 4';search.events.input({target:search});
+ search.value='table 4';search.events.input({target:search});
  assert.deepEqual(find(view.body,'button').filter(n=>n.className==='row-link').map(n=>n.textContent),['#61','#63']);
  search.value='Selin';search.events.input({target:search});
  assert.deepEqual(find(view.body,'button').filter(n=>n.className==='row-link').map(n=>n.textContent),['#62']);
  search.value='';search.events.input({target:search});
- find(tabs,'button').find(b=>b.textContent.startsWith('İptal')).events.click();assert.equal(f.state.orderStatus,'CANCELLED');
+ find(tabs,'button').find(b=>b.textContent.startsWith('Cancelled')).events.click();assert.equal(f.state.orderStatus,'CANCELLED');
 },true));
 
 test('date and filter buttons toggle their popovers; table and amount fields are ADMIN only',async()=>{
  for(const admin of [true,false])await fixture(async f=>{
   const view=await f.load(),forms=find(view.body,'form');
   assert.equal(forms.length,admin?2:1);assert.ok(forms.every(form=>form.hidden));
-  const dateButton=find(view.body,'button').find(n=>n.textContent==='Tüm tarihler');
+  const dateButton=find(view.body,'button').find(n=>n.textContent==='All dates');
   dateButton.events.click();assert.equal(forms[0].hidden,false);assert.equal(dateButton.attrs['aria-expanded'],'true');
   assert.deepEqual(find(forms[0],'input').map(n=>n.attrs.name),['start','end']);
   if(admin){
-   const more=find(view.body,'button').find(n=>n.textContent==='Filtre');more.events.click();
+   const more=find(view.body,'button').find(n=>n.textContent==='Filter');more.events.click();
    assert.equal(forms[0].hidden,true);assert.equal(forms[1].hidden,false);
    assert.deepEqual(find(forms[1],'input').map(n=>n.attrs.name),['table','minimum','maximum']);
-  }else assert.equal(find(view.body,'button').some(n=>n.textContent==='Filtre'),false);
+  }else assert.equal(find(view.body,'button').some(n=>n.textContent==='Filter'),false);
  },admin);
 });
 
@@ -244,15 +244,15 @@ test('small-screen list repeats each order as one tappable three-line row with d
  const view=await f.load(),list=find(view.body,'ul').find(n=>n.className==='order-list');
  const groups=find(list,'li').filter(n=>n.className==='order-list-group');assert.equal(groups.length,1);
  const item=find(list,'button').find(n=>n.className==='order-item');
- assert.ok(item.textContent.startsWith('#50 · Masa 42'));assert.ok(item.textContent.includes('₺70,00'));
+ assert.ok(item.textContent.startsWith('#50 · Table 42'));assert.ok(item.textContent.includes('₺70.00'));
  assert.ok(item.textContent.includes('Adana Kebap ×2'));assert.ok(item.textContent.includes('12:00'));assert.ok(item.textContent.includes('Selin Arıkan'));
- assert.ok(item.textContent.endsWith('Açık'));
+ assert.ok(item.textContent.endsWith('Open'));
  await item.events.click();assert.equal(view.aside.hidden,false);assert.equal(f.state.order,50);
 },true));
 
 test('filter popover close button hides it and resets the toggle state',async()=>fixture(async f=>{
- const view=await f.load(),form=find(view.body,'form')[0],toggle=find(view.body,'button').find(n=>n.textContent==='Tüm tarihler');
+ const view=await f.load(),form=find(view.body,'form')[0],toggle=find(view.body,'button').find(n=>n.textContent==='All dates');
  toggle.events.click();assert.equal(form.hidden,false);
- find(form,'button').find(n=>n.attrs['aria-label']==='Filtreyi kapat').events.click();
+ find(form,'button').find(n=>n.attrs['aria-label']==='Close filter').events.click();
  assert.equal(form.hidden,true);assert.equal(toggle.attrs['aria-expanded'],'false');
 },true));

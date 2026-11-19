@@ -5,4 +5,4 @@ form.addEventListener('submit',async event=>{event.preventDefault();if(busy||!fo
   try{const result=await request('/auth/login',{method:'POST',body:{username:form.username.value.trim(),password:form.password.value,role:form.role.value}});location.assign(result.must_change_password?'/change-password':result.role==='ADMIN'?'/dashboard':'/tables');}
   catch(e){error.textContent=e.message;form.password.value='';form.password.focus();}finally{busy=false;submit.disabled=false;}});
 
-if(new URLSearchParams(location.search).has("password_changed"))error.textContent="Şifreniz değiştirildi. Yeni şifrenizle giriş yapın.";
+if(new URLSearchParams(location.search).has("password_changed"))error.textContent="Your password was changed. Sign in with your new password.";

@@ -3,6 +3,17 @@ from flask import jsonify
 from werkzeug.exceptions import HTTPException
 
 
+# Messages written for end users. Other APIError texts are internal diagnostics and are
+# replaced by a generic message before reaching the client.
+PUBLIC_MESSAGES = set()
+
+
+def public(message):
+    """Mark a message as safe and meant to be shown to users; returns it unchanged."""
+    PUBLIC_MESSAGES.add(message)
+    return message
+
+
 class APIError(Exception):
     def __init__(self, message, status=422, code="validation_error"):
         self.message, self.status, self.code = message, status, code
@@ -12,41 +23,41 @@ def register_errors(app):
     @app.errorhandler(APIError)
     def business_error(error):
         translations = {
-            "Reservation overlaps an active booking": "Bu masa seçilen saatlerde rezerve. Başka bir masa veya saat seçin.",
-            "Party size exceeds table capacity": "Kişi sayısı masa kapasitesini aşıyor.",
-            "Payment exceeds the outstanding balance": "Ödeme tutarı kalan borcu aşamaz.",
-            "Table already has a live order": "Bu masanın açık bir siparişi var.",
-            "Table already has a seated reservation": "Bu masada bir rezervasyon oturuyor.",
-            "Table is inactive": "Bu masa kullanım dışı.",
-            "Only OPEN orders accept item changes": "Yalnızca açık siparişlerin ürünleri değiştirilebilir.",
-            "Only OPEN orders can be billed": "Yalnızca açık siparişler ödeme için hazırlanabilir.",
-            "Billing requires items and a reconciled total": "Hesap için ürün ekleyin; toplam tutar doğrulanmalı.",
-            "Terminal orders cannot be cancelled": "Tamamlanmış veya iptal edilmiş sipariş değiştirilemez.",
-            "Paid orders require a refund workflow; cancellation is prohibited": "Ödeme alınmış sipariş iptal edilemez. İade işlemi bu sistemde desteklenmiyor.",
-            "Payments require a BILLED order": "Ödeme almadan önce hesabı hazırlayın.",
-            "Payment reference was used with a different payload": "Ödeme referansı farklı bir işlemde kullanılmış.",
-            "Only confirmed, unfulfilled reservations can be edited or cancelled": "Yalnızca onaylı ve kullanılmamış rezervasyon değiştirilebilir.",
-            "Linked reservation must be managed through its order": "Bu rezervasyonu bağlı sipariş üzerinden yönetin.",
-            "Active employee with an appropriate role required": "Aktif ve uygun görevde bir çalışan seçin.",
-            "Cannot deactivate a table with active commitments": "Aktif sipariş veya rezervasyonu olan masa kapatılamaz.",
-            "Cannot reduce capacity below existing commitments": "Masa kapasitesi mevcut rezervasyonun altına düşürülemez.",
-            "Reservation must be confirmed and match the order customer/table": "Rezervasyonun müşterisi ve masası siparişle eşleşmeli.",
-            "Reservation is already fulfilled": "Rezervasyon zaten kullanılmış.",
-            "ends_at must be later than starts_at": "Bitiş saati başlangıçtan sonra olmalı.",
+            "Reservation overlaps an active booking": "This table is reserved at that time. Choose another table or time.",
+            "Party size exceeds table capacity": "The party size exceeds the table capacity.",
+            "Payment exceeds the outstanding balance": "The payment cannot exceed the remaining balance.",
+            "Table already has a live order": "This table already has an open order.",
+            "Table already has a seated reservation": "A reservation is seated at this table.",
+            "Table is inactive": "This table is out of service.",
+            "Only OPEN orders accept item changes": "Only open orders can have their items changed.",
+            "Only OPEN orders can be billed": "Only open orders can be billed.",
+            "Billing requires items and a reconciled total": "Add items before billing; the total must reconcile.",
+            "Terminal orders cannot be cancelled": "Completed or cancelled orders cannot be changed.",
+            "Paid orders require a refund workflow; cancellation is prohibited": "Orders with payments cannot be cancelled. Refunds are not supported.",
+            "Payments require a BILLED order": "Prepare the bill before taking payment.",
+            "Payment reference was used with a different payload": "This payment reference was used for a different payment.",
+            "Only confirmed, unfulfilled reservations can be edited or cancelled": "Only confirmed, unused reservations can be changed.",
+            "Linked reservation must be managed through its order": "Manage this reservation through its order.",
+            "Active employee with an appropriate role required": "Choose an active staff member with a suitable role.",
+            "Cannot deactivate a table with active commitments": "A table with active orders or reservations cannot be taken out of service.",
+            "Cannot reduce capacity below existing commitments": "Capacity cannot be reduced below existing reservations.",
+            "Reservation must be confirmed and match the order customer/table": "The reservation's customer and table must match the order.",
+            "Reservation is already fulfilled": "The reservation has already been used.",
+            "ends_at must be later than starts_at": "The end time must be after the start.",
         }
         message = translations.get(error.message)
         if message is None:
-            # New security messages are already Turkish; avoid exposing English SQL/field diagnostics.
-            message = error.message if any(ch in error.message for ch in "çğıöşüÇĞİÖŞÜ") else (
-                "Kayıt bulunamadı." if error.status == 404 else
-                "İşlem mevcut kayıtların durumuyla çakışıyor." if error.status == 409 else
-                "Form alanlarını kontrol edin." if error.status == 422 else "İşlem gerçekleştirilemedi.")
+            # User-facing messages are registered with public(); hide SQL/field diagnostics.
+            message = error.message if error.message in PUBLIC_MESSAGES else (
+                "Record not found." if error.status == 404 else
+                "The action conflicts with the current records." if error.status == 409 else
+                "Check the form fields." if error.status == 422 else "The action could not be completed.")
         return jsonify(error={"code": error.code, "message": message}), error.status
 
     @app.errorhandler(HTTPException)
     def http_error(error):
-        messages = {400: "İstek verisi geçersiz.", 404: "Sayfa veya kayıt bulunamadı.", 405: "Bu işlem desteklenmiyor."}
-        return jsonify(error={"code": "http_error", "message": messages.get(error.code, "İstek gerçekleştirilemedi.")}), error.code
+        messages = {400: "Invalid request data.", 404: "Page or record not found.", 405: "This action is not supported."}
+        return jsonify(error={"code": "http_error", "message": messages.get(error.code, "The request could not be completed.")}), error.code
 
     @app.errorhandler(pymysql.MySQLError)
     def database_error(error):
@@ -63,14 +74,14 @@ def register_errors(app):
             status, code, message = 503, "database_unavailable", "Database operation unavailable"
         # Never log exception payloads: they can contain data or connection credentials.
         app.logger.warning("Database request failed; error code %s", number)
-        translated = {"conflict": "Kayıt zaten var veya geçmiş işlemler tarafından kullanılıyor.",
-                      "database_constraint": "Veritabanı geçersiz veriyi reddetti.",
-                      "transaction_busy": "İşlem yoğun. Biraz sonra yeniden deneyin.",
-                      "database_query_error": "Rapor sorgusu işlenemedi. Yöneticiye bildirin.",
-                      "database_unavailable": "Veritabanına erişilemiyor."}
+        translated = {"conflict": "The record already exists or is used by past transactions.",
+                      "database_constraint": "The database rejected invalid data.",
+                      "transaction_busy": "Busy. Try again shortly.",
+                      "database_query_error": "The report query failed. Tell your manager.",
+                      "database_unavailable": "Cannot reach the database."}
         return jsonify(error={"code": code, "message": translated[code]}), status
 
     @app.errorhandler(Exception)
     def unexpected_error(error):
         app.logger.error("Unexpected request failure: %s", type(error).__name__)
-        return jsonify(error={"code": "internal_error", "message": "Beklenmeyen sunucu hatası."}), 500
+        return jsonify(error={"code": "internal_error", "message": "Unexpected server error."}), 500

@@ -24,10 +24,10 @@ async function fixture(run){
  const orders=[{order_id:50,table_id:9,table_number:42,status:'BILLED',total_amount:'100.00',paid_amount:'30.00',balance_due:'70.00',ordered_at:'2026-10-18T12:00:00'}];
  const state={},calls=[],notices=[];let renders=0,posts=0;
  const context={admin:false,state,employeeId:7,el,button,field,values,panel,empty,table,money,cents,timeLabel,paymentGroups,selectedPayment,paymentGroupKey,paymentGroupLabel,acceptsPayment,paymentTableHint,
-  createPaymentHistory:async()=>{calls.push({path:'/reports/payments'});return el('section',{},'Ödeme Geçmişi');},
-  Map,Number,String,Promise,crypto:{randomUUID:()=>`synthetic-${++posts}`},label:(text,value)=>el('div',{},text,value),go:()=>el('a',{},'Siparişler'),
+  createPaymentHistory:async()=>{calls.push({path:'/reports/payments'});return el('section',{},'Payment history');},
+  Map,Number,String,Promise,crypto:{randomUUID:()=>`synthetic-${++posts}`},label:(text,value)=>el('div',{},text,value),go:()=>el('a',{},'Orders'),
   text:(name,label,max)=>({name,label,max,required:true}),toast:(...args)=>notices.push(args),render:async()=>{renders++;},
-  name:e=>`${e.first_name} ${e.last_name}`,job:{WAITER:'Garson'},select:(name,label,rows,key,display)=>({name,label,options:rows.map(row=>[row[key],display(row)]),numeric:true}),
+  name:e=>`${e.first_name} ${e.last_name}`,job:{WAITER:'Waiter'},select:(name,label,rows,key,display)=>({name,label,options:rows.map(row=>[row[key],display(row)]),numeric:true}),
   all:async path=>{calls.push({path});if(path==='/orders')return structuredClone(orders);if(path==='/payments'||path.startsWith('/payments?'))return [];throw Error('Unexpected list '+path);},
   request:async(path,options)=>{calls.push({path,options});if(path==='/employee-options')return [{employee_id:7,first_name:'Synthetic',last_name:'Staff',role:'WAITER'}];if(options?.method==='POST')return {payment_id:1};if(path.startsWith('/orders/')){const row=orders.find(o=>o.order_id===Number(path.split('/').at(-1)));return {...row,items:[{item_name:'Synthetic meal',quantity:2,unit_price:'50.00',line_total:'100.00'}]};}throw Error('Unexpected request '+path);}
  };
@@ -35,13 +35,13 @@ async function fixture(run){
  try{await run({context,state,orders,calls,notices,get renders(){return renders;},load:()=>vm.runInContext('paymentsPage()',context)});}finally{Object.assign(globalThis,saved);}
 }
 test('STAFF first selection is a table, and choosing a single bill shows its balance/items',async()=>fixture(async f=>{
- let view=await f.load();assert.ok(view.body.textContent.includes('Masa Seç'));
+ let view=await f.load();assert.ok(view.body.textContent.includes('Select table'));
  assert.equal(f.calls.some(c=>c.path==='/orders/50'),false);
  const picker=find(view.body,'select').find(n=>n.attrs.name==='payment_table');
- assert.deepEqual(find(picker,'option').map(n=>n.textContent),['Masa seçin','Masa 42']);
+ assert.deepEqual(find(picker,'option').map(n=>n.textContent),['Select a table','Table 42']);
  picker.events.change({target:{value:'table:9'}});view=await f.load();
  assert.equal(f.state.paymentOrder,50);assert.ok(view.body.textContent.includes('Synthetic meal'));
- assert.ok(view.body.textContent.includes('70,00'));assert.ok(view.body.textContent.includes('30,00'));
+ assert.ok(view.body.textContent.includes('70.00'));assert.ok(view.body.textContent.includes('30.00'));
  assert.equal(find(view.body,'select').some(n=>n.attrs.name==='employee_id'),false);
  assert.equal(find(view.body,'select').some(n=>n.attrs.name==='payment_order'),false);
 }));
@@ -50,7 +50,7 @@ test('multiple bills require a secondary account selection; package orders stay 
  f.state.paymentGroup='table:9';let view=await f.load();assert.equal(f.state.paymentOrder,null);
  const picker=find(view.body,'select').find(n=>n.attrs.name==='payment_order');picker.events.change({target:{value:'51'}});
  view=await f.load();assert.ok(f.calls.some(c=>c.path==='/orders/51'));assert.equal(f.state.paymentOrder,51);
- f.state.paymentGroup='takeaway';f.state.paymentOrder=null;view=await f.load();assert.equal(f.state.paymentOrder,52);assert.ok(view.body.textContent.includes('Paket Siparişler'));
+ f.state.paymentGroup='takeaway';f.state.paymentOrder=null;view=await f.load();assert.equal(f.state.paymentOrder,52);assert.ok(view.body.textContent.includes('Takeaway'));
 }));
 test('payment posts correct order without employee override, prevents double submit and refreshes',async()=>fixture(async f=>{
  f.state.paymentGroup='table:9';const view=await f.load(),form=find(view.body,'form')[0];
@@ -67,7 +67,7 @@ test('overpayment never posts and closed/cancelled/full bills cannot be selected
  f.orders.push({...f.orders[0],order_id:51,status:'CANCELLED'},{...f.orders[0],order_id:52,status:'CLOSED',balance_due:'0'});
  f.state.paymentGroup='table:9';const view=await f.load(),form=find(view.body,'form')[0];
  find(form,'input').find(n=>n.attrs.name==='amount').value='70.01';await form.events.submit({preventDefault(){}});
- assert.ok(form.textContent.includes('kalan borcu aşmamalıdır'));assert.equal(f.calls.some(c=>c.options?.method==='POST'),false);
+ assert.ok(form.textContent.includes('not exceed the remaining balance'));assert.equal(f.calls.some(c=>c.options?.method==='POST'),false);
  assert.equal(find(view.body,'select').some(n=>n.attrs.name==='payment_order'),false);
 }));
 test('ambiguous payment retries preserve original reference and payload',async()=>fixture(async f=>{
@@ -95,13 +95,13 @@ test('ADMIN keeps employee selection and global history',async()=>fixture(async 
 
 test('fresh detail recheck prevents paying a bill closed after list loading',async()=>fixture(async f=>{
  f.state.paymentGroup='table:9';f.context.request=async()=>({...f.orders[0],status:'CLOSED',balance_due:'0',items:[]});
- const view=await f.load();assert.equal(find(view.body,'form').length,0);assert.ok(view.body.textContent.includes('artık ödeme kabul etmiyor'));
+ const view=await f.load();assert.equal(find(view.body,'form').length,0);assert.ok(view.body.textContent.includes('no longer accepts payments'));
 }));
 
 test('pending reference survives SPA rerender and blocks new selection',async()=>fixture(async f=>{
  f.state.paymentAttempt={order_id:50,amount:'20.00',method:'CASH',payment_reference:'synthetic-existing'};
  const view=await f.load();assert.equal(find(view.body,'select').length,0);
- await find(view.body,'button').find(n=>n.textContent==='Aynı Ödemeyi Doğrula').click();
+ await find(view.body,'button').find(n=>n.textContent==='Verify the same payment').click();
  const posted=f.calls.find(c=>c.options?.method==='POST');assert.equal(posted.options.body.payment_reference,'synthetic-existing');
  assert.equal(posted.options.body.amount,'20.00');
 }));
@@ -117,6 +117,6 @@ test('OPEN-only table stays preselected with an explanation and no payment form'
  f.orders[0].status='OPEN';f.state.paymentGroup='table:9';f.state.paymentTableContext={table_id:9,table_number:42};
  const view=await f.load();assert.equal(find(view.body,'form').length,0);
  assert.equal(find(view.body,'select').find(n=>n.attrs.name==='payment_table').value,'table:9');
- assert.ok(view.body.textContent.includes('Masa 42 (uygun hesap yok)'));
- assert.ok(view.body.textContent.includes('Önce Siparişler ekranında hesabı hazırlayın'));
+ assert.ok(view.body.textContent.includes('Table 42 (no payable bill)'));
+ assert.ok(view.body.textContent.includes('Prepare the bill on the Orders screen first'));
 }));

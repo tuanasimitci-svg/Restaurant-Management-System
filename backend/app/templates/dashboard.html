@@ -1,24 +1,24 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="csrf-token" content="{{ csrf }}">
   <meta name="account-role" content="{{ user.role }}">
   <meta name="employee-id" content="{{ user.employee_id or '' }}">
-  <title>TURQUOISE · Yönetim</title>
+  <title>TURQUOISE</title>
   <link rel="icon" type="image/png" href="{{ url_for('static',filename='img/turquoise-favicon.png') }}">
   <link rel="stylesheet" href="{{ url_for('static',filename='css/dashboard.css') }}">
   <script type="module" src="{{ url_for('static',filename='js/dashboard.js') }}"></script>
 </head>
 <body>
   {% set name_parts = user.display_name.split() %}
-  <aside class="sidebar" id="sidebar" aria-label="Ana menü">
+  <aside class="sidebar" id="sidebar" aria-label="Main menu">
     <div class="sidebar-head">
-      <a class="brand" href="/" aria-label="TURQUOISE ana sayfa">
+      <a class="brand" href="/" aria-label="TURQUOISE home">
         <img class="brand-wordmark" src="{{ url_for('static',filename='img/turquoise-full-wordmark.png') }}" alt="TURQUOISE Turkish Restaurant">
       </a>
-      <button class="icon-button mobile-toggle" id="mobile-toggle" aria-label="Menüyü aç" aria-controls="sidebar-menu" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button>
+      <button class="icon-button mobile-toggle" id="mobile-toggle" aria-label="Open menu" aria-controls="sidebar-menu" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button>
     </div>
     <div class="sidebar-menu" id="sidebar-menu">
       {% for group, pages in navigation %}
@@ -31,21 +31,21 @@
         <div class="avatar" aria-hidden="true">{{ name_parts[0][:1] }}{% if name_parts|length > 1 %}{{ name_parts[-1][:1] }}{% endif %}</div>
         <div class="me-text">
           <div class="me-name">{{ user.display_name }}</div>
-          <a href="/change-password">Hesap ayarları</a>
+          <a href="/change-password">Account settings</a>
         </div>
-        <button class="icon-button" id="logout" aria-label="Çıkış yap"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button>
+        <button class="icon-button" id="logout" aria-label="Sign out"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button>
       </div>
     </div>
   </aside>
   <div class="main-shell">
     <main id="content" tabindex="-1">
       <div class="page-heading"><div><h1 id="page-title">TURQUOISE</h1><p id="page-meta" class="page-meta"></p></div><div id="page-actions" class="page-actions"></div></div>
-      <section id="page-body" aria-label="Sayfa içeriği" aria-busy="true"></section>
+      <section id="page-body" aria-label="Page content" aria-busy="true"></section>
     </main>
     <div id="detail-slot" class="detail-slot"></div>
   </div>
   <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
-  <dialog id="editor-dialog" aria-labelledby="dialog-title"><div class="dialog-heading"><h2 id="dialog-title">Kayıt</h2><button class="icon-button" id="dialog-close" aria-label="Pencereyi kapat"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><div id="dialog-body"></div></dialog>
-  <noscript><p>İşlemler için JavaScript’i etkinleştirin.</p></noscript>
+  <dialog id="editor-dialog" aria-labelledby="dialog-title"><div class="dialog-heading"><h2 id="dialog-title">Record</h2><button class="icon-button" id="dialog-close" aria-label="Close dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><div id="dialog-body"></div></dialog>
+  <noscript><p>Enable JavaScript to use the app.</p></noscript>
 </body>
 </html>

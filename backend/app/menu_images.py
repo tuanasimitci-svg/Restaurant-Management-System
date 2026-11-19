@@ -11,6 +11,8 @@ from uuid import uuid4
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from .errors import public
+
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
 MAX_IMAGE_DIMENSION = 1600
@@ -31,11 +33,11 @@ def store_menu_image(upload, directory: str | Path, max_bytes: int = MAX_IMAGE_B
     try:
         raw = upload.stream.read(max_bytes + 1)
     except (AttributeError, OSError) as error:
-        raise InvalidMenuImage("Görsel dosyası okunamadı.") from error
+        raise InvalidMenuImage(public("The photo file could not be read.")) from error
     if not raw:
-        raise InvalidMenuImage("Boş görsel dosyası yüklenemez.")
+        raise InvalidMenuImage(public("An empty photo file cannot be uploaded."))
     if len(raw) > max_bytes:
-        raise InvalidMenuImage("Görsel en fazla 5 MB olabilir.")
+        raise InvalidMenuImage(public("Photos can be at most 5 MB."))
 
     try:
         with warnings.catch_warnings():
@@ -44,9 +46,9 @@ def store_menu_image(upload, directory: str | Path, max_bytes: int = MAX_IMAGE_B
                 image_format = probe.format
                 width, height = probe.size
                 if image_format not in _FORMATS:
-                    raise InvalidMenuImage("Yalnızca PNG, JPEG veya WebP görselleri yüklenebilir.")
+                    raise InvalidMenuImage(public("Only PNG, JPEG or WebP photos can be uploaded."))
                 if width < 1 or height < 1 or width * height > MAX_IMAGE_PIXELS:
-                    raise InvalidMenuImage("Görsel boyutları izin verilen sınırı aşıyor.")
+                    raise InvalidMenuImage(public("The photo dimensions are too large."))
                 probe.verify()
             with Image.open(BytesIO(raw)) as source:
                 source = ImageOps.exif_transpose(source)
@@ -82,7 +84,7 @@ def store_menu_image(upload, directory: str | Path, max_bytes: int = MAX_IMAGE_B
     except InvalidMenuImage:
         raise
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning) as error:
-        raise InvalidMenuImage("Dosya geçerli ve desteklenen bir görsel değil.") from error
+        raise InvalidMenuImage(public("The file is not a valid, supported photo.")) from error
 
     return f"uploads/menu/{filename}"
 

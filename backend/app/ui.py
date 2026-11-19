@@ -6,11 +6,11 @@ from .errors import APIError
 
 ui = Blueprint("ui", __name__)
 ADMIN_PAGES = {"dashboard", "customers", "menu", "employees", "reports"}
-SERVICE_PAGES = [("tables", "Masalar", "grid"), ("orders", "Siparişler", "receipt"),
-                 ("reservations", "Rezervasyonlar", "calendar"), ("payments", "Ödemeler", "card")]
-MANAGEMENT_PAGES = [("dashboard", "Genel Bakış", "chart"), ("reports", "Satış Raporları", "report"),
-                    ("menu", "Menü", "utensils"), ("employees", "Çalışanlar", "users"),
-                    ("customers", "Müşteriler", "user")]
+SERVICE_PAGES = [("tables", "Tables", "grid"), ("orders", "Orders", "receipt"),
+                 ("reservations", "Reservations", "calendar"), ("payments", "Payments", "card")]
+MANAGEMENT_PAGES = [("dashboard", "Overview", "chart"), ("reports", "Sales reports", "report"),
+                    ("menu", "Menu", "utensils"), ("employees", "Staff", "users"),
+                    ("customers", "Customers", "user")]
 
 @ui.get("/login")
 def login_page():
@@ -60,7 +60,7 @@ def authenticated_shell(c):
         return redirect("/dashboard" if account["account_role"] == "ADMIN" else "/tables")
     if account["account_role"] == "STAFF" and page in ADMIN_PAGES:
         return render_template("forbidden.html"), 403
-    navigation = [("Servis", SERVICE_PAGES)]
+    navigation = [("Service", SERVICE_PAGES)]
     if account["account_role"] == "ADMIN":
-        navigation.append(("Yönetim", MANAGEMENT_PAGES))
+        navigation.append(("Management", MANAGEMENT_PAGES))
     return render_template("dashboard.html", user=identity(), navigation=navigation, csrf=csrf_token())

@@ -8,7 +8,7 @@ from flask import Blueprint, current_app, g, jsonify, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .db import one, transaction
-from .errors import APIError
+from .errors import APIError, public
 from .validation import body, choice
 
 auth = Blueprint("auth", __name__, url_prefix="/api/auth")
@@ -44,20 +44,20 @@ def csrf_token():
 def username(value):
     import re
     if not isinstance(value, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{2,79}", value):
-        raise ValueError("Kullanıcı adı 3–80 küçük ASCII harf, rakam, nokta, tire veya alt çizgi içermeli.")
+        raise ValueError(public("Username must be 3–80 lowercase ASCII letters, digits, dots, hyphens or underscores."))
     return value
 
 
 def password_input(value):
     if not isinstance(value, str) or not 1 <= len(value) <= 256:
-        raise ValueError("Şifre alanı geçersiz.")
+        raise ValueError(public("Invalid password field."))
     return value
 
 
 def new_password(value):
     value = password_input(value)
     if len(value) < 12:
-        raise ValueError("Yeni şifre en az 12 karakter olmalı.")
+        raise ValueError(public("The new password must be at least 12 characters."))
     return value
 
 
@@ -67,12 +67,12 @@ def resolve_account(c, write_lock=False):
     now = int(time.time())
     if not isinstance(uid, int) or not isinstance(issued, int) or not isinstance(expires, int) or issued > now or expires <= now:
         session.clear()
-        raise APIError("Oturum açmanız gerekiyor.", 401, "authentication_required")
+        raise APIError(public("Please sign in."), 401, "authentication_required")
     row = one(c, "SELECT * FROM User_Accounts WHERE user_id=%s" +
               (" FOR UPDATE" if write_lock else " LOCK IN SHARE MODE"), (uid,))
     if not row or not row["is_active"] or row["session_version"] != session.get("session_version"):
         session.clear()
-        raise APIError("Oturum sona erdi. Yeniden giriş yapın.", 401, "session_expired")
+        raise APIError(public("Your session has ended. Sign in again."), 401, "session_expired")
     employee = None
     if row["employee_id"] is not None:
         employee = one(c, "SELECT employee_id,first_name,last_name,role,is_active FROM Employees WHERE employee_id=%s LOCK IN SHARE MODE", (row["employee_id"],))
@@ -85,7 +85,7 @@ def resolve_account(c, write_lock=False):
         valid = False
     if not valid:
         session.clear()
-        raise APIError("Hesabın çalışan bağlantısı geçersiz veya pasif.", 403, "inactive_identity")
+        raise APIError(public("This account's staff link is invalid or inactive."), 403, "inactive_identity")
     g.principal = row
     g.employee = employee
     return row
@@ -96,10 +96,10 @@ def authorize(c):
         return
     account = resolve_account(c)
     if account.get('must_change_password'):
-        raise APIError("Devam etmeden önce geçici şifrenizi değiştirin.", 403, "password_change_required")
+        raise APIError(public("Change your temporary password before continuing."), 403, "password_change_required")
     roles = POLICY.get(request.endpoint.removeprefix("api."), set())
     if account["account_role"] not in roles:
-        raise APIError("Bu işlem için yetkiniz yok.", 403, "forbidden")
+        raise APIError(public("You do not have permission for this action."), 403, "forbidden")
 
 
 def identity():
@@ -113,7 +113,7 @@ def identity():
 
 def attributed_employee(identifier):
     if g.principal["account_role"] == "STAFF" and identifier != g.principal["employee_id"]:
-        raise APIError("Yalnızca kendi çalışan kimliğinizle işlem yapabilirsiniz.", 403, "employee_mismatch")
+        raise APIError(public("You can only act with your own staff identity."), 403, "employee_mismatch")
     return identifier
 
 
@@ -121,15 +121,15 @@ def register_security(app):
     @app.before_request
     def session_and_csrf_gate():
         if request.blueprint == "api" and not session.get("user_id"):
-            raise APIError("Oturum açmanız gerekiyor.", 401, "authentication_required")
+            raise APIError(public("Please sign in."), 401, "authentication_required")
         if request.method in ("POST", "PATCH", "PUT", "DELETE") and request.blueprint in ("api", "auth"):
             expected = session.get("csrf_token", "")
             supplied = request.headers.get("X-CSRF-Token", "")
             if not expected or not secrets.compare_digest(expected, supplied):
-                raise APIError("Güvenlik doğrulaması geçersiz. Sayfayı yenileyin.", 403, "csrf_failed")
+                raise APIError(public("Security check failed. Refresh the page."), 403, "csrf_failed")
             origin = request.headers.get("Origin")
             if origin and origin.rstrip("/") != request.host_url.rstrip("/"):
-                raise APIError("İstek kaynağı geçersiz.", 403, "csrf_failed")
+                raise APIError(public("Invalid request origin."), 403, "csrf_failed")
 
     @app.after_request
     def security_headers(response):
@@ -161,12 +161,12 @@ def login(c):
             if not _attempts[key] or now - _attempts[key][-1] > 300:
                 del _attempts[key]
         if address not in _attempts and len(_attempts) >= 4096:
-            return jsonify(error={"code": "login_throttled", "message": "Giriş hizmeti yoğun. Daha sonra deneyin."}), 429
+            return jsonify(error={"code": "login_throttled", "message": public("Sign-in is busy. Try again later.")}), 429
         attempts = _attempts.setdefault(address, deque())
         while attempts and now - attempts[0] > 300:
             attempts.popleft()
         if len(attempts) >= current_app.config["LOGIN_IP_LIMIT"]:
-            return jsonify(error={"code": "login_throttled", "message": "Çok fazla giriş denemesi. Birkaç dakika bekleyin."}), 429
+            return jsonify(error={"code": "login_throttled", "message": public("Too many sign-in attempts. Wait a few minutes.")}), 429
         attempts.append(now)
     row = one(c, "SELECT * FROM User_Accounts WHERE username=%s FOR UPDATE", (data["username"],))
     db_now = one(c, "SELECT CURRENT_TIMESTAMP AS now")["now"]
@@ -183,7 +183,7 @@ def login(c):
             failures = 1 if row["locked_until"] and row["locked_until"] <= db_now else min(row["failed_login_attempts"] + 1, 5)
             c.execute("UPDATE User_Accounts SET failed_login_attempts=%s, locked_until=CASE WHEN %s >= 5 THEN DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 5 MINUTE) ELSE NULL END WHERE user_id=%s", (failures, failures, row["user_id"]))
         # Return a failure response normally so persistent failed-attempt updates commit.
-        return jsonify(error={"code": "invalid_credentials", "message": "Kullanıcı adı, şifre veya giriş türü geçersiz."}), 401
+        return jsonify(error={"code": "invalid_credentials", "message": public("Invalid username, password or account type.")}), 401
     c.execute("UPDATE User_Accounts SET failed_login_attempts=0,locked_until=NULL WHERE user_id=%s", (row["user_id"],))
     session.clear()
     session.update(user_id=row["user_id"], session_version=row["session_version"], issued_at=int(time.time()),
@@ -215,11 +215,11 @@ def change_password(c):
     data = body({'current_password': password_input, 'new_password': new_password},
                 ('current_password', 'new_password'))
     if not check_password_hash(row['password_hash'], data['current_password']):
-        raise APIError('Mevcut şifre doğru değil.', 400, 'invalid_current_password')
+        raise APIError(public('The current password is incorrect.'), 400, 'invalid_current_password')
     if check_password_hash(row['password_hash'], data['new_password']):
-        raise APIError('Yeni şifre mevcut şifreden farklı olmalı.', 400, 'password_reused')
+        raise APIError(public('The new password must differ from the current one.'), 400, 'password_reused')
     c.execute('''UPDATE User_Accounts SET password_hash=%s,must_change_password=0,
       session_version=session_version+1,failed_login_attempts=0,locked_until=NULL
       WHERE user_id=%s''', (generate_password_hash(data['new_password'], method='scrypt'), row['user_id']))
     session.clear()
-    return jsonify(data={'message': 'Şifre değiştirildi. Yeni şifrenizle giriş yapın.'})
+    return jsonify(data={'message': public('Password changed. Sign in with your new password.')})

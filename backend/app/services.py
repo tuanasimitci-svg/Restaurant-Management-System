@@ -3,7 +3,7 @@ from decimal import Decimal
 from pymysql.err import IntegrityError
 
 from .db import all_rows, one
-from .errors import APIError
+from .errors import APIError, public
 
 
 def conflict(message):
@@ -52,7 +52,7 @@ def create_table(c, data):
         identifier = insert(c, "Restaurant_Tables", data)
     except IntegrityError as error:
         if error.args and error.args[0] == 1062:
-            raise APIError("Bu masa numarası zaten kullanılıyor.", 409, "conflict") from error
+            raise APIError(public("This table number is already in use."), 409, "conflict") from error
         raise
     return one(c, "SELECT * FROM Restaurant_Tables WHERE table_id=%s", (identifier,))
 
@@ -202,7 +202,7 @@ def open_order(c, identifier):
     if row["status"] != "OPEN":
         conflict("Only OPEN orders accept item changes")
     if all_rows(c, "SELECT payment_id FROM Payments WHERE order_id=%s FOR UPDATE", (identifier,)):
-        conflict("Ödeme alınmış sipariş değiştirilemez.")
+        conflict(public("Orders with payments cannot be changed."))
     return row
 
 
@@ -218,7 +218,7 @@ def replace_order_items(c, identifier, data):
     expected = {r["line_number"]: (r["quantity"], r["menu_item_id"], r["unit_price"]) for r in data["expected_items"]}
     desired = {r["line_number"]: r["quantity"] for r in data["items"]}
     if actual != expected or set(desired) != set(actual):
-        conflict("Sipariş başka bir işlemde değiştirildi. Pencereyi kapatıp yeniden açın.")
+        conflict(public("The order was changed elsewhere. Close and reopen the window."))
     for line, quantity in desired.items():
         if quantity == 0:
             c.execute("DELETE FROM Order_Items WHERE order_id=%s AND line_number=%s", (identifier, line))
@@ -274,7 +274,7 @@ def record_payment(c, data):
     expected_table_id = data.pop("expected_table_id", missing)
     row = order_lock(c, data["order_id"])
     if expected_table_id is not missing and row["table_id"] != expected_table_id:
-        conflict("Seçilen masa ile sipariş eşleşmiyor. Güncel hesabı yeniden seçin.")
+        conflict(public("The order does not match the selected table. Select the current bill again."))
     existing = one(c, "SELECT * FROM Payments WHERE payment_reference=%s FOR UPDATE", (data["payment_reference"],))
     if existing:
         if all(existing[key] == data[key] for key in ("order_id", "employee_id", "amount", "method")):

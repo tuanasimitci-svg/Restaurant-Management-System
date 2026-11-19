@@ -8,7 +8,7 @@ test('table URL hints accept only positive safe integers',()=>{
 const bill=(id,table_id,extra={})=>({order_id:id,table_id,table_number:table_id,status:'BILLED',balance_due:'100.00',...extra});
 test('only payable unpaid tables appear, numerically sorted, takeaway last',()=>{
  const groups=paymentGroups([bill(1,12),bill(2,2),bill(3,null),bill(4,1,{status:'OPEN'}),bill(5,3,{status:'CLOSED'}),bill(6,4,{status:'CANCELLED'}),bill(7,5,{balance_due:'0'})]);
- assert.deepEqual(groups.map(g=>g.label),['Masa 2','Masa 12','Paket Siparişler']);
+ assert.deepEqual(groups.map(g=>g.label),['Table 2','Table 12','Takeaway']);
 });
 test('single bill auto-selects; multiple bills require explicit valid order selection',()=>{
  const groups=paymentGroups([bill(1,2),bill(2,3),bill(3,3)]);

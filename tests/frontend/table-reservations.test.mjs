@@ -27,7 +27,7 @@ const find=(node,tag)=>[...(node.tag===tag?[node]:[]),...node.children.flatMap(c
 // Masalar renders equal tiles (<button>) plus a detail panel (view.aside) instead of cards.
 const tilesOf=view=>find(view.body,'button').filter(n=>String(n.className).includes('table-tile'));
 const reserved=tile=>tile.attrs['data-reserved']==='true';
-const statusText=tile=>find(tile,'span').find(n=>n.textContent.startsWith('Durum: ')).textContent.split(',')[0];
+const statusText=tile=>find(tile,'span').find(n=>n.textContent.startsWith('Status: ')).textContent.split(',')[0];
 const inActions=(view,tag)=>Array.from(view.actions).flatMap(node=>find(node,tag));
 const panelButtons=view=>find(view.aside,'button').filter(b=>b.textContent);
 const panelButton=(view,text)=>panelButtons(view).find(b=>b.textContent===text);
@@ -79,9 +79,9 @@ test('CONFIRMED and SEATED get a text marker for both roles; no booking stays no
     assert.deepEqual(tiles.map(reserved),[true,true,false]);
     for(const tile of tiles.slice(0,2)){
       assert.ok(tile.className.includes('is-reserved'));
-      assert.ok(find(tile,'span').some(n=>n.textContent.includes(', rezerve')));
+      assert.ok(find(tile,'span').some(n=>n.textContent.includes(', reserved')));
     }
-    assert.equal(statusText(tiles[0]),'Durum: Boş');
+    assert.equal(statusText(tiles[0]),'Status: Free');
   },{admin,tables:[tableRow(1),tableRow(2),tableRow(3)],reservations:[booking(),booking(2,{table_id:2,status:'SEATED'})]});
 });
 
@@ -105,19 +105,19 @@ test('inactive table keeps its inactive state and has no daily marker or order a
   for(const admin of [false,true])await fixture(async f=>{
     const view=await f.load(),tile=tilesOf(view)[0];
     assert.ok(tile.className.includes('is-inactive'));assert.ok(!tile.className.includes('is-reserved'));
-    assert.equal(reserved(tile),false);assert.equal(statusText(tile),'Durum: Kullanım Dışı');
+    assert.equal(reserved(tile),false);assert.equal(statusText(tile),'Status: Out of service');
     await openTile(view,0);
-    assert.deepEqual(panelButtons(view).map(b=>b.textContent),admin?['Masa ayarları']:[]);
+    assert.deepEqual(panelButtons(view).map(b=>b.textContent),admin?['Table settings']:[]);
   },{admin,tables:[tableRow(1,{is_active:0})],reservations:[booking()]});
 });
 
 test('orders determine Dolu; seated reservations remain separate and prevent order creation',async()=>{
   await fixture(async f=>{
     const view=await f.load(),tiles=tilesOf(view);
-    assert.equal(statusText(tiles[0]),'Durum: Dolu');
-    await openTile(view,0);assert.ok(panelButton(view,'Hesabı hazırla'));
-    assert.equal(statusText(tiles[1]),'Durum: Boş');
-    await openTile(view,1);assert.equal(panelButton(view,'Sipariş aç').disabled,true);
+    assert.equal(statusText(tiles[0]),'Status: Occupied');
+    await openTile(view,0);assert.ok(panelButton(view,'Prepare bill'));
+    assert.equal(statusText(tiles[1]),'Status: Free');
+    await openTile(view,1);assert.equal(panelButton(view,'Open order').disabled,true);
     for(const tile of tiles)assert.equal(reserved(tile),true);
   },{tables:[tableRow(1,{is_occupied:1}),tableRow(2,{has_seated_party:1})],reservations:[booking(),booking(2,{table_id:2,status:'SEATED'})]});
 });
@@ -136,7 +136,7 @@ test('empty shared date shows today on floor without forcing a filter on booking
   await fixture(async f=>{
     const view=await f.load();assert.ok(reserved(tilesOf(view)[0]));assert.equal(f.state.reservationDate,'');
     assert.equal(inActions(view,'input')[0].value,'');
-    assert.deepEqual(inActions(view,'button').map(b=>b.textContent),['Bugün']);
+    assert.deepEqual(inActions(view,'button').map(b=>b.textContent),['Today']);
     await f.loadBookings();assert.ok(f.calls.includes('/api/reservations?limit=500&offset=0'));
   },{date:'',reservations:[booking()]});
 });
@@ -144,7 +144,7 @@ test('empty shared date shows today on floor without forcing a filter on booking
 test('clearing a future date restores today indicators and preserves shared empty state',async()=>{
   await fixture(async f=>{
     const view=await f.load();assert.equal(reserved(tilesOf(view)[0]),false);
-    const clear=inActions(view,'button').find(b=>b.textContent==='Bugün');clear.events.click();
+    const clear=inActions(view,'button').find(b=>b.textContent==='Today');clear.events.click();
     assert.equal(f.state.reservationDate,'');assert.ok(reserved(tilesOf(await f.load())[0]));
   },{date:'2026-10-21',reservations:[booking()]});
 });
@@ -152,7 +152,7 @@ test('clearing a future date restores today indicators and preserves shared empt
 test('future daily reservation does not erase current reservation status',async()=>{
   await fixture(async f=>{
     const tile=tilesOf(await f.load())[0];
-    assert.equal(statusText(tile),'Durum: Boş');assert.equal(reserved(tile),true);
+    assert.equal(statusText(tile),'Status: Free');assert.equal(reserved(tile),true);
     assert.ok(f.calls.includes('/api/reservations?date=2026-10-20&limit=500&offset=0'));
     assert.ok(f.calls.includes('/api/reservations?date=2026-10-21&limit=500&offset=0'));
   },{date:'2026-10-21',reservations:[booking(1,{starts_at:'2026-10-20T11:00:00',ends_at:'2026-10-20T13:00:00'}),booking(2,{starts_at:'2026-10-21T18:00:00',ends_at:'2026-10-21T20:00:00'})]});
@@ -176,12 +176,12 @@ test('order and ADMIN settings actions retain table IDs and role restrictions',a
   for(const admin of [false,true])await fixture(async f=>{
     const view=await f.load();
     await openTile(view,0);
-    assert.deepEqual(panelButtons(view).map(b=>b.textContent),admin?['Sipariş aç','Rezervasyon oluştur','Masa ayarları']:['Sipariş aç','Rezervasyon oluştur']);
-    await panelButton(view,'Sipariş aç').events.click();assert.deepEqual(f.effects[0],['createOrder',1]);
+    assert.deepEqual(panelButtons(view).map(b=>b.textContent),admin?['Open order','New reservation','Table settings']:['Open order','New reservation']);
+    await panelButton(view,'Open order').events.click();assert.deepEqual(f.effects[0],['createOrder',1]);
     await openTile(view,1);
-    await panelButton(view,'Ödeme al').events.click();assert.equal(f.state.paymentGroup,'table:2');assert.equal(f.state.paymentOrder,null);
+    await panelButton(view,'Take payment').events.click();assert.equal(f.state.paymentGroup,'table:2');assert.equal(f.state.paymentOrder,null);
     assert.equal(f.effects.find(e=>e[0]==='navigate')[3],'/payments?table_id=2');
-    if(admin){await openTile(view,0);await panelButton(view,'Masa ayarları').events.click();assert.equal(f.effects.at(-1)[1],'/tables/1');assert.equal(f.effects.at(-1)[2],'PATCH');}
+    if(admin){await openTile(view,0);await panelButton(view,'Table settings').events.click();assert.equal(f.effects.at(-1)[1],'/tables/1');assert.equal(f.effects.at(-1)[2],'PATCH');}
   },{admin,tables:[tableRow(1),tableRow(2,{is_occupied:1})],reservations:[booking()],orders:[{order_id:102,table_id:2,status:'BILLED',total_amount:'10.00',paid_amount:'0',balance_due:'10.00'}]});
 });
 
@@ -191,11 +191,11 @@ test('occupied table panel lists only its own multiple orders and closes without
   {order_id:201,table_id:2,status:'OPEN',total_amount:'10',paid_amount:'0',balance_due:'10'}];
  await fixture(async f=>{
   const view=await f.load();await openTile(view,0);
-  assert.equal(view.aside.hidden,false);assert.ok(view.aside.textContent.includes('Masa 11'));
+  assert.equal(view.aside.hidden,false);assert.ok(view.aside.textContent.includes('Table 11'));
   const text=view.aside.textContent;assert.ok(text.includes('Synthetic item 101'));assert.ok(text.includes('Synthetic item 102'));assert.ok(!text.includes('Synthetic item 201'));
-  assert.ok(text.includes('Ödenen'));assert.ok(text.includes('15,00'));assert.equal(find(view.aside,'img').length,0);
+  assert.ok(text.includes('Paid'));assert.ok(text.includes('15.00'));assert.equal(find(view.aside,'img').length,0);
   assert.equal(f.effects.some(e=>e[0]==='navigate'),false);
-  find(view.aside,'button').find(b=>b.attrs['aria-label']==='Paneli kapat').events.click();assert.equal(view.aside.hidden,true);
+  find(view.aside,'button').find(b=>b.attrs['aria-label']==='Close panel').events.click();assert.equal(view.aside.hidden,true);
  },{tables:[tableRow(1,{is_occupied:1}),tableRow(2,{is_occupied:1})],orders});
 });
 
@@ -204,9 +204,9 @@ test('panel has explicit empty items and API failure/retry states',async()=>{
   let fail=true;const realFetch=globalThis.fetch;
   globalThis.fetch=async(url,options)=>url.startsWith('/api/tables/1/orders')&&fail?{status:503,ok:false,json:async()=>({error:{message:'Synthetic failure'}})}:realFetch(url,options);
   const view=await f.load();await openTile(view,0);
-  assert.ok(view.aside.textContent.includes('Siparişler yüklenemedi: Synthetic failure'));
-  fail=false;await panelButton(view,'Yeniden Dene').events.click();
-  assert.ok(view.aside.textContent.includes('henüz ürün yok'));
+  assert.ok(view.aside.textContent.includes('Could not load orders: Synthetic failure'));
+  fail=false;await panelButton(view,'Try again').events.click();
+  assert.ok(view.aside.textContent.includes('No items on this order yet'));
  },{tables:[tableRow(1,{is_occupied:1})],orders:[{order_id:101,table_id:1,status:'OPEN',total_amount:'0',paid_amount:'0',balance_due:'0',items:[]}]});
 });
 
@@ -214,17 +214,17 @@ test('panel rejects mismatched table details instead of showing another table pr
  await fixture(async f=>{
   f.context.request=async()=>({order_id:101,table_id:2,items:[{item_name:'Wrong table item'}]});
   const view=await f.load();await openTile(view,0);
-  assert.ok(view.aside.textContent.includes('eşleşmiyor'));assert.ok(!view.aside.textContent.includes('Wrong table item'));
+  assert.ok(view.aside.textContent.includes('do not match'));assert.ok(!view.aside.textContent.includes('Wrong table item'));
  },{tables:[tableRow(1,{is_occupied:1})]});
 });
 
 test('fresh floor load reflects closed orders without losing reservation information',async()=>{
  const tables=[tableRow(1,{is_occupied:1})];
  await fixture(async f=>{
-  assert.equal(statusText(tilesOf(await f.load())[0]),'Durum: Dolu');
+  assert.equal(statusText(tilesOf(await f.load())[0]),'Status: Occupied');
   tables[0].is_occupied=0;
-  const view=await f.load(),tile=tilesOf(view)[0];assert.equal(statusText(tile),'Durum: Boş');assert.equal(reserved(tile),true);
-  await openTile(view,0);assert.equal(panelButtons(view)[0].textContent,'Sipariş aç');
+  const view=await f.load(),tile=tilesOf(view)[0];assert.equal(statusText(tile),'Status: Free');assert.equal(reserved(tile),true);
+  await openTile(view,0);assert.equal(panelButtons(view)[0].textContent,'Open order');
  },{tables,reservations:[booking()]});
 });
 
@@ -232,11 +232,11 @@ test('status filter hides other tiles and shows a count per status',async()=>{
   await fixture(async f=>{
     const view=await f.load(),tiles=tilesOf(view),seg=find(view.body,'div').find(n=>n.attrs.role==='group');
     const labels=find(seg,'button').map(b=>b.textContent);
-    assert.deepEqual(labels,['Tümü4','Dolu1','Boş1','Rezerve1','Kapalı1']);
-    find(seg,'button').find(b=>b.textContent.startsWith('Dolu')).events.click();
+    assert.deepEqual(labels,['All4','Occupied1','Free1','Reserved1','Out of service1']);
+    find(seg,'button').find(b=>b.textContent.startsWith('Occupied')).events.click();
     assert.deepEqual(tiles.map(t=>Boolean(t.hidden)),[false,true,true,true]);assert.equal(f.state.tableFilter,'occupied');
-    assert.equal(find(seg,'button').find(b=>b.textContent.startsWith('Dolu')).attrs['aria-pressed'],'true');
-    find(seg,'button').find(b=>b.textContent.startsWith('Tümü')).events.click();
+    assert.equal(find(seg,'button').find(b=>b.textContent.startsWith('Occupied')).attrs['aria-pressed'],'true');
+    find(seg,'button').find(b=>b.textContent.startsWith('All')).events.click();
     assert.deepEqual(tiles.map(t=>Boolean(t.hidden)),[false,false,false,false]);
   },{tables:[tableRow(1,{is_occupied:1}),tableRow(2),tableRow(3),tableRow(4,{is_active:0})],reservations:[booking(1,{table_id:3})]});
 });
@@ -248,7 +248,7 @@ test('selecting a tile marks it pressed, Escape hook closes the panel and select
     assert.equal(tiles[1].attrs['aria-pressed'],'true');assert.ok(tiles[1].className.includes('is-selected'));assert.equal(tiles[0].attrs['aria-pressed'],'false');
     assert.equal(f.state.selectedTable,2);assert.equal(typeof f.state.closePanel,'function');
     const again=await f.load();await new Promise(r=>setImmediate(r));
-    assert.equal(again.aside.hidden,false);assert.ok(again.aside.textContent.includes('Masa 12'));
+    assert.equal(again.aside.hidden,false);assert.ok(again.aside.textContent.includes('Table 12'));
     f.state.closePanel();assert.equal(again.aside.hidden,true);assert.equal(f.state.selectedTable,null);assert.equal(f.state.closePanel,null);
   },{tables:[tableRow(1),tableRow(2)]});
 });
@@ -259,9 +259,9 @@ test('occupied tile derives elapsed time, waiter, bill amount and the Hesap mark
    {order_id:102,table_id:2,status:'OPEN',ordered_at:opened,total_amount:'172.50',paid_amount:'0',balance_due:'172.50'}];
   await fixture(async f=>{
     const tiles=tilesOf(await f.load());
-    assert.ok(tiles[0].textContent.includes('42 dk · Yusuf'));assert.ok(tiles[0].textContent.includes('₺530,00'));
-    assert.ok(find(tiles[0],'span').some(n=>n.className==='tile-bill'&&n.textContent==='Hesap'));
-    assert.ok(tiles[1].textContent.includes('₺172,50'));assert.ok(!find(tiles[1],'span').some(n=>n.className==='tile-bill'));
+    assert.ok(tiles[0].textContent.includes('42 min · Yusuf'));assert.ok(tiles[0].textContent.includes('₺530.00'));
+    assert.ok(find(tiles[0],'span').some(n=>n.className==='tile-bill'&&n.textContent==='Bill'));
+    assert.ok(tiles[1].textContent.includes('₺172.50'));assert.ok(!find(tiles[1],'span').some(n=>n.className==='tile-bill'));
     assert.ok(!tiles[1].textContent.includes('·'),'no waiter name without order_employee_name (STAFF)');
   },{tables:[tableRow(1,{is_occupied:1}),tableRow(2,{is_occupied:1})],orders});
 });
@@ -269,7 +269,7 @@ test('occupied tile derives elapsed time, waiter, bill amount and the Hesap mark
 test('reserved tile shows the next booking time, surname and party size',async()=>{
   await fixture(async f=>{
     const tile=tilesOf(await f.load())[0];
-    assert.ok(tile.className.includes('is-reserved'));assert.ok(tile.textContent.includes('18:00 · Customer'));assert.ok(tile.textContent.includes('2 kişi'));
+    assert.ok(tile.className.includes('is-reserved'));assert.ok(tile.textContent.includes('18:00 · Customer'));assert.ok(tile.textContent.includes('2 guests'));
   },{reservations:[booking()]});
 });
 
@@ -277,12 +277,12 @@ test('open order offers Hesabı hazırla and Ürün ekle; a billed order offers 
   await fixture(async f=>{
     const view=await f.load();
     await openTile(view,0);
-    const prepare=panelButton(view,'Hesabı hazırla');assert.ok(prepare.className.includes('primary'));
-    assert.ok(panelButton(view,'Ürün ekle'));assert.equal(panelButton(view,'Ödeme al'),undefined);
-    await prepare.events.click();assert.deepEqual(structuredClone(f.effects.slice(-2)),[['confirm','Hesabı Hazırla'],['mutate','/orders/101/bill','POST',{}]]);
+    const prepare=panelButton(view,'Prepare bill');assert.ok(prepare.className.includes('primary'));
+    assert.ok(panelButton(view,'Add items'));assert.equal(panelButton(view,'Take payment'),undefined);
+    await prepare.events.click();assert.deepEqual(structuredClone(f.effects.slice(-2)),[['confirm','Prepare bill'],['mutate','/orders/101/bill','POST',{}]]);
     await openTile(view,1);
-    const pay=panelButton(view,'Ödeme al');assert.ok(pay.className.includes('primary'));
-    assert.equal(panelButton(view,'Hesabı hazırla'),undefined);assert.equal(panelButton(view,'Ürün ekle'),undefined);
+    const pay=panelButton(view,'Take payment');assert.ok(pay.className.includes('primary'));
+    assert.equal(panelButton(view,'Prepare bill'),undefined);assert.equal(panelButton(view,'Add items'),undefined);
   },{tables:[tableRow(1,{is_occupied:1}),tableRow(2,{is_occupied:1})],orders:[
     {order_id:101,table_id:1,status:'OPEN',total_amount:'10.00',paid_amount:'0',balance_due:'10.00'},
     {order_id:102,table_id:2,status:'BILLED',total_amount:'20.00',paid_amount:'5.00',balance_due:'15.00'}]});

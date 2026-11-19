@@ -85,7 +85,7 @@ async function fixture(run,{admin=false,selectedDate=date,capacity=4}={}){
   const state={reservationDate:selectedDate,reservationOpening:false,generation:0};
   const context={toggleClass,sumAmounts,lineAmount,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,editOrder:async()=>{},state,admin,el,button,all,addDays,timeLabel,request,formDialog,dialogIsBusy,document,Intl,Date:FixedDate,Promise,Map,encodeURIComponent,
     today:()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'}).format(new FixedDate()),
-    titles:{customers:'Müşteriler',reservations:'Rezervasyonlar'},toast:(...a)=>toasts.push(a),
+    titles:{customers:'Customers',reservations:'Reservations'},toast:(...a)=>toasts.push(a),
     table:(headers,rows)=>el('div',{},rows.flat()),status:v=>v,
     render:async()=>{renders++;},createOrder:async()=>{},location:{pathname:'/tables'},history:{pushState:()=>{}}};
   context.mutate=async(path,method,body)=>{await request(path,{method,body});await context.render();};
@@ -103,16 +103,16 @@ test('ADMIN and STAFF table action opens the existing form with table/date/capac
   for(const admin of [false,true])await fixture(async f=>{
     const view=await f.load(),tiles=descendants(view.body).filter(n=>n.tag==='button'&&String(n.className).includes('table-tile'));
     await tiles[0].events.click();
-    const action=descendants(view.aside).find(n=>n.tag==='button'&&n.textContent==='Rezervasyon oluştur');
+    const action=descendants(view.aside).find(n=>n.tag==='button'&&n.textContent==='New reservation');
     assert.ok(action);await action.events.click({currentTarget:action});await turn();
-    assert.equal(f.roots['editor-dialog'].open,true);assert.equal(f.roots['dialog-title'].textContent,'Rezervasyon Oluştur');
+    assert.equal(f.roots['editor-dialog'].open,true);assert.equal(f.roots['dialog-title'].textContent,'New reservation');
     assert.equal(f.field('table_id').value,'31');assert.equal(f.field('day').value,date);assert.equal(f.field('endday').value,date);
     assert.equal(f.field('new_email'),null);assert.equal(f.field('email'),null);
-    assert.ok(f.roots['dialog-body'].textContent.includes('Masa 101 · 4 kişi'));
+    assert.ok(f.roots['dialog-body'].textContent.includes('Table 101 · 4 guests'));
     for(const name of ['customer_id','party_size','start','end'])assert.ok(f.field(name));
     assert.equal(f.writes().length,0);assert.equal(action.disabled,false);
     await tiles[2].events.click();
-    assert.equal(descendants(view.aside).some(n=>n.tag==='button'&&n.textContent==='Rezervasyon oluştur'),false);
+    assert.equal(descendants(view.aside).some(n=>n.tag==='button'&&n.textContent==='New reservation'),false);
   },{admin});
 });
 
@@ -135,7 +135,7 @@ test('table and dates remain editable; submit preserves the existing reservation
 });
 
 test('cancel closes without sending a reservation',async()=>{
-  await fixture(async f=>{await f.reserve();await turn();const cancel=descendants(f.roots['dialog-body']).find(n=>n.tag==='button'&&n.textContent==='Vazgeç');cancel.events.click();assert.equal(f.roots['editor-dialog'].open,false);assert.equal(f.writes().length,0);});
+  await fixture(async f=>{await f.reserve();await turn();const cancel=descendants(f.roots['dialog-body']).find(n=>n.tag==='button'&&n.textContent==='Cancel');cancel.events.click();assert.equal(f.roots['editor-dialog'].open,false);assert.equal(f.writes().length,0);});
 });
 
 test('real formDialog suppresses duplicate submit while POST is pending',async()=>{
@@ -152,7 +152,7 @@ test('missing customer, invalid party size and reversed times cannot send a rese
     await f.reserve();await turn();await f.submit();assert.equal(f.writes().length,0);
     f.field('customer_id').value='51';f.field('party_size').value='0';await f.submit();assert.equal(f.writes().length,0);
     f.field('party_size').value='2';f.field('end').value='17:00';await f.submit();
-    assert.equal(f.writes().length,0);assert.ok(f.roots['dialog-body'].querySelector('.form-error').textContent.includes('Bitiş'));
+    assert.equal(f.writes().length,0);assert.ok(f.roots['dialog-body'].querySelector('.form-error').textContent.includes('end time'));
   });
 });
 
@@ -181,8 +181,8 @@ test('missing or inactive selected table cannot open the reservation form',async
 
 test('list editing still uses original values and PATCH for ADMIN and STAFF',async()=>{
   for(const admin of [false,true])await fixture(async f=>{
-    const view=await f.bookings();const edit=descendants(view.body).find(n=>n.tag==='button'&&n.textContent==='Düzenle');edit.events.click();await turn();
-    assert.equal(f.roots['dialog-title'].textContent,'Rezervasyonu Düzenle');assert.equal(f.field('table_id').value,'31');
+    const view=await f.bookings();const edit=descendants(view.body).find(n=>n.tag==='button'&&n.textContent==='Edit');edit.events.click();await turn();
+    assert.equal(f.roots['dialog-title'].textContent,'Edit reservation');assert.equal(f.field('table_id').value,'31');
     assert.equal(f.field('day').value,'2026-10-22');assert.equal(f.field('start').value,'17:00');assert.equal(f.field('customer_id').value,'51');
     assert.equal(f.field('new_email'),null);assert.equal(f.field('email'),null);
     await f.submit();assert.equal(f.writes()[0].method,'PATCH');assert.equal(f.writes()[0].url,'/api/reservations/77');
@@ -225,7 +225,7 @@ test('new customer required names prevent invalid submissions without an email f
     await f.submit();assert.equal(f.writes().length,0);
     assert.equal(f.field('new_email'),null);
     f.field('new_last_name').value='Customer';f.field('new_first_name').value='   ';await f.submit();assert.equal(f.writes().length,0);
-    assert.ok(f.roots['dialog-body'].querySelector('.form-error').textContent.includes('zorunludur'));
+    assert.ok(f.roots['dialog-body'].querySelector('.form-error').textContent.includes('first and last name'));
   });
 });
 
@@ -233,7 +233,7 @@ test('new customer duplicate submit and cancellation retain shared form protecti
   await fixture(async f=>{
     await f.reserve();await turn();f.field('customer_mode').value='new';f.field('customer_mode').events.change();
     f.field('new_first_name').value='Synthetic';f.field('new_last_name').value='Customer';
-    descendants(f.roots['dialog-body']).find(n=>n.tag==='button'&&n.textContent==='Vazgeç').events.click();
+    descendants(f.roots['dialog-body']).find(n=>n.tag==='button'&&n.textContent==='Cancel').events.click();
     assert.equal(f.writes().length,0);
     await f.reserve();await turn();f.field('customer_mode').value='new';f.field('customer_mode').events.change();
     f.field('new_first_name').value='Synthetic';f.field('new_last_name').value='Customer';f.control.postGate=deferred();
@@ -244,7 +244,7 @@ test('new customer duplicate submit and cancellation retain shared form protecti
 
 test('editing keeps existing-customer PATCH without exposing a new-customer mode',async()=>{
   await fixture(async f=>{
-    const view=await f.bookings();descendants(view.body).find(n=>n.tag==='button'&&n.textContent==='Düzenle').events.click();await turn();
+    const view=await f.bookings();descendants(view.body).find(n=>n.tag==='button'&&n.textContent==='Edit').events.click();await turn();
     assert.equal(f.field('customer_mode'),null);assert.equal(f.field('new_first_name'),null);
     await f.submit();assert.equal(f.writes()[0].method,'PATCH');assert.equal(Object.hasOwn(f.writes()[0].body,'new_customer'),false);
   });
@@ -268,7 +268,7 @@ test('standalone customer creation retains the optional email input',async()=>{
   await fixture(async f=>{
     const standalone=source.slice(source.indexOf('function newCustomer('),source.indexOf('async function overview('));
     vm.runInContext(standalone+'newCustomer();',f.context);
-    assert.equal(f.roots['dialog-title'].textContent,'Yeni Müşteri');
+    assert.equal(f.roots['dialog-title'].textContent,'New customer');
     assert.equal(f.field('email').attrs.type,'email');assert.equal(f.field('email').required,false);
     assert.equal(f.writes().length,0);
   },{admin:true});
