@@ -958,6 +958,7 @@ dialog::backdrop {
 /* Menu management */
 .menu-management {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
 .menu-item-name {
@@ -1655,6 +1656,7 @@ dialog::backdrop {
 }
 .money-input {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: var(--space-2);
   height: var(--control-height);
@@ -2252,6 +2254,10 @@ dialog::backdrop {
   align-items: center;
   justify-content: space-between;
 }
+.list-toolbar > * {
+  min-width: 0;
+  max-width: 100%;
+}
 .day-control {
   position: relative;
   display: inline-flex;
@@ -2275,7 +2281,7 @@ dialog::backdrop {
 }
 .field-pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--space-3);
 }
 .switch-row {
@@ -2318,7 +2324,13 @@ dialog::backdrop {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+.panel-form .field input,
+.panel-form .field select {
+  width: 100%;
+  min-width: 0;
+}
 .photo-row .field input[type=file] {
+  max-width: 100%;
   min-height: 0;
   padding: var(--space-1) 0;
   border: 0;
