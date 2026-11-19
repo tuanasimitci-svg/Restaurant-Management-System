@@ -82,3 +82,6 @@ env.tailnet
 **/*dump*.sql
 *.cnf
 *.backup.ini
+
+# Local UI audit screenshots (not part of the repository).
+screenshots/
