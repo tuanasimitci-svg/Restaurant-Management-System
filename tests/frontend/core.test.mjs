@@ -4,9 +4,9 @@ import {test} from 'node:test';
 import {cents,money,addDays,timeLabel,request,all,values} from '../../backend/app/static/js/core.js';
 
 test('exact money formatting preserves maximum DECIMAL precision',()=>{
-  assert.equal(money('9999999999999999.99'),'₺ 9.999.999.999.999.999,99');
-  assert.equal(money('-490.00'),'−₺ 490,00');
-  assert.equal(money('0'),'₺ 0,00');
+  assert.equal(money('9999999999999999.99'),'₺9.999.999.999.999.999,99');
+  assert.equal(money('-490.00'),'−₺490,00');
+  assert.equal(money('0'),'₺0,00');
 });
 test('payment comparison uses exact cents',()=>{
   assert.equal(cents('12.5'),1250n);

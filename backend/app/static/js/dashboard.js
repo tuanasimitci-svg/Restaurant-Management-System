@@ -2,11 +2,11 @@ import {createDashboard} from './admin-overview.js';
 import {createReportsPage,createPaymentHistory} from './admin-reporting.js';
 import {paymentGroups,selectedPayment,paymentGroupKey,paymentGroupLabel,acceptsPayment,paymentTableHint} from './payment-management.js';
 import {filterOrders,previewTotal,orderPayload,orderCategory,orderCategories,productCard,productMedia,editPayload,editPreview} from './order-management.js';
-import {el,money,cents,today,addDays,timeLabel,status,request,all,button,empty,panel,table,toast,field,values,formDialog,confirmDialog,closeDialog,dialogIsBusy,infoDialog,revenueChart} from './core.js';
+import {el,money,cents,today,addDays,timeLabel,status,request,all,button,buttonClass,empty,panel,table,toast,field,values,formDialog,confirmDialog,closeDialog,dialogIsBusy,infoDialog,revenueChart,icon,headerStamp,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,segmented} from './core.js';
 import {NEW_CATEGORY,categorySelection,imageUploadFailureMessage,menuCategories,menuItemMatches,resolveCategory} from './menu-management.js';
 const admin=document.querySelector('meta[name="account-role"]').content==='ADMIN';
 const employeeId=Number(document.querySelector('meta[name="employee-id"]').content)||null;
-const titles={dashboard:'Yönetici Paneli',reports:'Satış Raporları',menu:'Menü Yönetimi',employees:'Çalışanlar',tables:'Masalar',reservations:'Rezervasyonlar',orders:'Siparişler',payments:'Ödemeler',customers:'Müşteriler'};
+const titles={dashboard:'Genel Bakış',reports:'Satış Raporları',menu:'Menü',employees:'Çalışanlar',tables:'Masalar',reservations:'Rezervasyonlar',orders:'Siparişler',payments:'Ödemeler',customers:'Müşteriler'};
 const state={order:null,paymentOrder:null,generation:0,reservationDate:'',reservationOpening:false,reservationRequest:null};
 const menuState={category:'',search:''};
 const name=r=>`${r.first_name} ${r.last_name}`;
@@ -356,12 +356,33 @@ async function paymentsPage(){
  return {actions:[go('orders')],body:panel('Ödeme Al',null,content)};
 }
 async function reportsPage(){return createReportsPage(state,render);}
-async function render(){cancelReservationOpening();const generation=++state.generation,page=location.pathname.slice(1)|| (admin?'dashboard':'tables');if(!titles[page])return;document.title=`${titles[page]} · TURQUOISE`;document.getElementById('page-title').textContent=titles[page];document.getElementById('breadcrumb-page').textContent=titles[page];document.querySelectorAll('#navigation a').forEach(a=>{const active=a.dataset.page===page;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});const body=document.getElementById('page-body');body.setAttribute('aria-busy','true');body.replaceChildren(el('p',{role:'status'},'Yükleniyor…'));document.getElementById('page-actions').replaceChildren();try{const loader={dashboard:overview,customers:()=>entities('customers'),menu:()=>entities('menu'),employees:employeesPage,tables:floor,reservations:bookings,orders:ordersPage,payments:paymentsPage,reports:reportsPage}[page];const view=await loader();if(generation!==state.generation)return;body.replaceChildren(view.body);document.getElementById('page-actions').replaceChildren(...view.actions);}catch(e){if(generation===state.generation)body.replaceChildren(errors(e));}finally{if(generation===state.generation)body.setAttribute('aria-busy','false');}}
-const mobile=window.matchMedia('(max-width: 700px)');function closeNav(){document.getElementById('sidebar').classList.remove('is-open');document.getElementById('mobile-shade').hidden=true;document.getElementById('mobile-toggle').setAttribute('aria-expanded','false');document.getElementById('sidebar').inert=mobile.matches;document.querySelector('.main-shell').inert=false;}
-document.getElementById('mobile-toggle').addEventListener('click',()=>{document.getElementById('sidebar').classList.add('is-open');document.getElementById('sidebar').inert=false;document.querySelector('.main-shell').inert=mobile.matches;document.getElementById('mobile-shade').hidden=false;document.getElementById('mobile-toggle').setAttribute('aria-expanded','true');document.querySelector('#navigation a')?.focus();});document.getElementById('nav-close').addEventListener('click',()=>{closeNav();document.getElementById('mobile-toggle').focus();});document.getElementById('mobile-shade').addEventListener('click',closeNav);mobile.addEventListener('change',closeNav);closeNav();document.addEventListener('keydown',e=>{if(e.key==='Escape'){cancelReservationOpening();const wasOpen=document.getElementById('sidebar').classList.contains('is-open');closeNav();if(wasOpen)document.getElementById('mobile-toggle').focus();}});
-document.getElementById('dialog-close').addEventListener('click',()=>{cancelReservationOpening();closeDialog();});document.getElementById('editor-dialog').addEventListener('cancel',e=>{if(dialogIsBusy())e.preventDefault();});document.getElementById('logout').addEventListener('click',async e=>{e.target.disabled=true;try{await request('/auth/logout',{method:'POST',body:{}});location.assign('/login');}catch(err){toast(err.message,true);e.target.disabled=false;}});
+async function render(){cancelReservationOpening();const generation=++state.generation,page=location.pathname.slice(1)|| (admin?'dashboard':'tables');if(!titles[page])return;document.title=`${titles[page]} · TURQUOISE`;document.getElementById('page-title').textContent=titles[page];
+ const meta=document.getElementById('page-meta'),slot=document.getElementById('detail-slot');state.closePanel=null;slot?.replaceChildren();
+ document.querySelectorAll('.nav-group a').forEach(a=>{const active=a.dataset.page===page;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+ const body=document.getElementById('page-body');body.setAttribute('aria-busy','true');body.replaceChildren(el('p',{role:'status'},'Yükleniyor…'));document.getElementById('page-actions').replaceChildren();
+ try{const loader={dashboard:overview,customers:()=>entities('customers'),menu:()=>entities('menu'),employees:employeesPage,tables:floor,reservations:bookings,orders:ordersPage,payments:paymentsPage,reports:reportsPage}[page];const view=await loader();if(generation!==state.generation)return;
+  body.replaceChildren(view.body);document.getElementById('page-actions').replaceChildren(...view.actions);
+  state.pageMeta=view.meta??null;if(meta)meta.textContent=view.meta??(state.stamp?state.stamp():'');
+  if(view.aside)slot?.replaceChildren(view.aside);
+ }catch(e){if(generation===state.generation)body.replaceChildren(errors(e));}finally{if(generation===state.generation){body.setAttribute('aria-busy','false');state.afterRender?.();}}}
+const mobile=window.matchMedia('(max-width: 768px)');
+function closeNav(){const toggle=document.getElementById('mobile-toggle');document.getElementById('sidebar').classList.remove('is-open');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','Menüyü aç');}
+document.getElementById('mobile-toggle').addEventListener('click',()=>{const sidebar=document.getElementById('sidebar'),toggle=document.getElementById('mobile-toggle');if(sidebar.classList.contains('is-open')){closeNav();return;}sidebar.classList.add('is-open');toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label','Menüyü kapat');document.querySelector('.nav-group a')?.focus();});
+mobile.addEventListener('change',closeNav);closeNav();
+document.querySelectorAll('.nav-group a[data-icon]').forEach(a=>a.prepend(icon(a.dataset.icon)));
+// Live sidebar counts: occupied/total tables, open + billed orders, today's active reservations.
+async function refreshNavCounts(){
+ try{const [tables,orders,reservations]=await Promise.all([all('/tables'),all('/orders'),all(`/reservations?date=${today()}`)]);
+  const counts={tables:`${tables.filter(t=>t.is_occupied).length}/${tables.length}`,orders:orders.filter(o=>['OPEN','BILLED'].includes(o.status)).length,reservations:reservations.filter(r=>!['CANCELLED','NO_SHOW'].includes(r.status)).length};
+  document.querySelectorAll('.nav-count').forEach(n=>{n.textContent=counts[n.dataset.count]??'';});
+ }catch{/* counts are optional; the page itself reports load errors */}
+}
+state.stamp=headerStamp;state.afterRender=refreshNavCounts;
+setInterval(()=>{const meta=document.getElementById('page-meta');if(meta&&state.pageMeta===null)meta.textContent=headerStamp();},30000);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){cancelReservationOpening();if(state.closePanel&&!document.getElementById('editor-dialog')?.open){state.closePanel();return;}const wasOpen=document.getElementById('sidebar').classList.contains('is-open');closeNav();if(wasOpen)document.getElementById('mobile-toggle').focus();}});
+document.getElementById('dialog-close').addEventListener('click',()=>{cancelReservationOpening();closeDialog();});document.getElementById('editor-dialog').addEventListener('cancel',e=>{if(dialogIsBusy())e.preventDefault();});document.getElementById('logout').addEventListener('click',async e=>{const control=e.currentTarget;control.disabled=true;try{await request('/auth/logout',{method:'POST',body:{}});location.assign('/login');}catch(err){toast(err.message,true);control.disabled=false;}});
 document.addEventListener('click',e=>{const a=e.target.closest('a');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;const url=new URL(a.href);if(url.origin!==location.origin||!titles[url.pathname.slice(1)])return;e.preventDefault();if(dialogIsBusy())return;closeDialog();history.pushState({},'',url.pathname);closeNav();render();document.getElementById('content').focus();});window.addEventListener('popstate',render);
-request('/health').then(()=>document.getElementById('connection-status').textContent='Bağlı').catch(()=>document.getElementById('connection-status').textContent='Bağlantı yok');render();
+render();
 
 
 async function employeesPage(){

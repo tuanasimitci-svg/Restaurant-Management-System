@@ -1,7 +1,8 @@
 import {el,svg,money,cents,today,addDays,timeLabel,request,all,button,empty,panel,table,field,values} from './core.js';
 import {dateRange,categoryPie} from './admin-reporting.js';
 
-export const dashboardMoney=value=>`${money(value).replace('₺ ','')} ₺`;
+// One money format across the app (₺1.787,50); kept as an alias for existing callers.
+export const dashboardMoney=money;
 export const dateLabel=value=>String(value).slice(0,10).split('-').reverse().join('.');
 const decimal=value=>`${value/100n}.${String(value%100n).padStart(2,'0')}`;
 export function presetRange(preset,day=today()) {

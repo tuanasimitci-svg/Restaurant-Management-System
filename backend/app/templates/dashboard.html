@@ -12,31 +12,37 @@
   <script type="module" src="{{ url_for('static',filename='js/dashboard.js') }}"></script>
 </head>
 <body>
+  {% set name_parts = user.display_name.split() %}
   <aside class="sidebar" id="sidebar" aria-label="Ana menü">
-    <a class="brand" href="/" aria-label="TURQUOISE ana sayfa">
-      <img class="brand-wordmark" src="{{ url_for('static',filename='img/turquoise-full-wordmark.png') }}" alt="TURQUOISE Turkish Restaurant">
-    </a>
-    <button class="icon-button nav-close" id="nav-close" aria-label="Menüyü kapat"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-    <nav id="navigation">{% for page,label in navigation %}<a href="/{{ page }}" data-page="{{ page }}">{{ label }}</a>{% endfor %}</nav>
-    <div class="sidebar-footer"><strong>TURQUOISE</strong><span>Turkish Restaurant</span></div>
-  </aside>
-  <div id="mobile-shade" class="mobile-shade" hidden></div>
-  <div class="main-shell">
-    <header class="topbar">
-      <button class="icon-button mobile-toggle" id="mobile-toggle" aria-label="Menüyü aç" aria-controls="sidebar" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button>
-      <img class="topbar-emblem" src="{{ url_for('static',filename='img/turquoise-emblem.png') }}" alt="">
-      <div id="breadcrumb-page">TURQUOISE</div>
-      <div class="topbar-right">
-        <span id="connection-status" class="connection">Bağlanıyor…</span>
-        <span>{{ user.display_name }}</span>
-        <a class="button secondary" href="/change-password">Şifremi Değiştir</a>
-        <button class="button secondary" id="logout">Çıkış Yap</button>
+    <div class="sidebar-head">
+      <a class="brand" href="/" aria-label="TURQUOISE ana sayfa">
+        <img class="brand-wordmark" src="{{ url_for('static',filename='img/turquoise-full-wordmark.png') }}" alt="TURQUOISE Turkish Restaurant">
+      </a>
+      <button class="icon-button mobile-toggle" id="mobile-toggle" aria-label="Menüyü aç" aria-controls="sidebar-menu" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button>
+    </div>
+    <div class="sidebar-menu" id="sidebar-menu">
+      {% for group, pages in navigation %}
+      <nav class="nav-group" aria-label="{{ group }}">
+        <p class="nav-label">{{ group }}</p>
+        {% for page, label, icon in pages %}<a href="/{{ page }}" data-page="{{ page }}" data-icon="{{ icon }}"><span>{{ label }}</span><span class="nav-count" data-count="{{ page }}"></span></a>{% endfor %}
+      </nav>
+      {% endfor %}
+      <div class="me">
+        <div class="avatar" aria-hidden="true">{{ name_parts[0][:1] }}{% if name_parts|length > 1 %}{{ name_parts[-1][:1] }}{% endif %}</div>
+        <div class="me-text">
+          <div class="me-name">{{ user.display_name }}</div>
+          <a href="/change-password">Hesap ayarları</a>
+        </div>
+        <button class="icon-button" id="logout" aria-label="Çıkış yap"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button>
       </div>
-    </header>
+    </div>
+  </aside>
+  <div class="main-shell">
     <main id="content" tabindex="-1">
-      <div class="page-heading"><div><h1 id="page-title">TURQUOISE</h1></div><div id="page-actions" class="page-actions"></div></div>
+      <div class="page-heading"><div><h1 id="page-title">TURQUOISE</h1><p id="page-meta" class="page-meta"></p></div><div id="page-actions" class="page-actions"></div></div>
       <section id="page-body" aria-label="Sayfa içeriği" aria-busy="true"></section>
     </main>
+    <div id="detail-slot" class="detail-slot"></div>
   </div>
   <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
   <dialog id="editor-dialog" aria-labelledby="dialog-title"><div class="dialog-heading"><h2 id="dialog-title">Kayıt</h2><button class="icon-button" id="dialog-close" aria-label="Pencereyi kapat"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><div id="dialog-body"></div></dialog>

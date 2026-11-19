@@ -15,13 +15,30 @@ export function el(tag, attributes = {}, ...children) {
 
 // One icon set: Lucide (https://lucide.dev, ISC licence), 24px grid, drawn with
 // the stroke width and size defined for svg.icon in dashboard.css.
+// Lucide rect/circle primitives are expressed as path data so icon() only draws <path>.
+const R = (x, y, w, h, r = 0) => r ? `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 -${r} ${r}h-${w - 2 * r}a${r} ${r} 0 0 1 -${r} -${r}v-${h - 2 * r}a${r} ${r} 0 0 1 ${r} -${r}z` : `M${x} ${y}h${w}v${h}h-${w}z`;
+const C = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 -${2 * r} 0`;
 export const ICON_PATHS = {
   menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
   x: ['M18 6 6 18', 'm6 6 12 12'],
   minus: ['M5 12h14'],
   plus: ['M5 12h14', 'M12 5v14'],
-  image: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M11 9a2 2 0 1 1-4 0 2 2 0 0 1 4 0z', 'm21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21'],
-  receipt: ['M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z', 'M14 8H8', 'M16 12H8', 'M13 16H8'],
+  image: [R(3, 3, 18, 18, 2), C(9, 9, 2), 'm21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21'],
+  receipt: ['M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z', 'M16 8h-6', 'M16 12H8'],
+  grid: [R(3, 3, 7, 7, 1), R(14, 3, 7, 7, 1), R(14, 14, 7, 7, 1), R(3, 14, 7, 7, 1)],
+  calendar: [R(3, 4, 18, 18, 2), 'M16 2v4', 'M8 2v4', 'M3 10h18'],
+  card: [R(2, 5, 20, 14, 2), 'M2 10h20'],
+  chart: ['M3 3v18h18', 'M18 17V9', 'M13 17V5', 'M8 17v-3'],
+  report: ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z', 'M14 2v6h6', 'M8 18v-2', 'M12 18v-5', 'M16 18v-3'],
+  utensils: ['M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2', 'M7 2v20', 'M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7'],
+  users: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', C(9, 7, 4), 'M22 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75'],
+  user: [C(12, 8, 5), 'M20 21a8 8 0 0 0-16 0'],
+  guests: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', C(9, 7, 4)],
+  logout: ['M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4', 'm16 17 5-5-5-5', 'M21 12H9'],
+  clock: [C(12, 12, 10), 'M12 6v6l4 2'],
+  search: [C(11, 11, 8), 'm21 21-4.3-4.3'],
+  filter: ['M4 6h16', 'M7 12h10', 'M10 18h4'],
+  chevron: ['m9 18 6-6-6-6'],
 };
 export function svg(tag, attrs = {}, ...children) {
   const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -41,7 +58,7 @@ export function money(value) {
   const raw = String(value ?? '0');
   const negative = raw.startsWith('-');
   const amount = cents(negative ? raw.slice(1) : raw);
-  return `${negative ? '−' : ''}₺ ${(amount / 100n).toLocaleString('tr-TR')},${String(amount % 100n).padStart(2, '0')}`;
+  return `${negative ? '−' : ''}₺${(amount / 100n).toLocaleString('tr-TR')},${String(amount % 100n).padStart(2, '0')}`;
 }
 export function today() {
   const parts = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(new Date());
@@ -52,6 +69,43 @@ export function addDays(day, count) {
   const date = new Date(`${day}T12:00:00Z`);
   date.setUTCDate(date.getUTCDate() + count);
   return date.toISOString().slice(0, 10);
+}
+// Istanbul wall-clock helpers. API timestamps are naive Istanbul DATETIME strings
+// ("2026-11-19T19:35:00"), so they are compared as plain local values.
+const TZ = 'Europe/Istanbul';
+export function nowStamp(date = new Date()) {
+  return new Intl.DateTimeFormat('sv-SE', {timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false}).format(date).replace(' ', 'T');
+}
+export function clock(value) {
+  return value ? String(value).replace(' ', 'T').slice(11, 16) : '—';
+}
+const asUtc = value => Date.parse(`${String(value).replace(' ', 'T').slice(0, 19)}Z`);
+export function elapsedMinutes(from, now = nowStamp()) {
+  const minutes = Math.floor((asUtc(now) - asUtc(from)) / 60000);
+  return Number.isFinite(minutes) && minutes >= 0 ? minutes : null;
+}
+export function elapsedLabel(from, now = nowStamp()) {
+  const minutes = elapsedMinutes(from, now);
+  if (minutes === null) return null;
+  const hours = Math.floor(minutes / 60), rest = minutes % 60;
+  return hours ? `${hours} sa${rest ? ` ${rest} dk` : ''}` : `${rest} dk`;
+}
+const dayFormat = options => day => new Intl.DateTimeFormat('tr-TR', {timeZone: 'UTC', ...options}).format(new Date(`${String(day).slice(0, 10)}T12:00:00Z`));
+export const dayMonth = dayFormat({day: 'numeric', month: 'long'});
+export const weekday = dayFormat({weekday: 'long'});
+export const dayMonthYear = dayFormat({day: 'numeric', month: 'long', year: 'numeric'});
+export function headerStamp(now = nowStamp()) {
+  return `${weekday(now)}, ${dayMonth(now)} · ${clock(now)}`;
+}
+export function percentLabel(fraction) {
+  return `%${(Math.round(fraction * 1000) / 10).toLocaleString('tr-TR', {minimumFractionDigits: 1, maximumFractionDigits: 1})}`;
+}
+// Segmented control: one real button per option, the current one marked with aria-pressed.
+export function segmented(label, options, current, onChange) {
+  return el('div', {className: 'seg', role: 'group', 'aria-label': label}, options.map(option => el('button', {
+    type: 'button', className: option.value === current ? 'is-on' : '', 'aria-pressed': String(option.value === current),
+    'data-value': option.value, onclick: () => onChange(option.value)},
+    option.label, option.count === undefined ? null : el('span', {className: 'seg-count'}, option.count))));
 }
 export function timeLabel(value) {
   if (!value) return '—';

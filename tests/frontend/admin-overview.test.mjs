@@ -25,10 +25,10 @@ async function fixture(run){
  try{await run({state,calls,render:()=>{renders++;},release,get renders(){return renders;},set data(d){data=d;},set fail(v){fail=v;},set liveFail(v){liveFail=v;}});}finally{Object.assign(globalThis,saved);}
 }
 
-test('period presets use inclusive Istanbul calendar days and suffix Turkish money',()=>{
+test('period presets use inclusive Istanbul calendar days and the shared Turkish money format',()=>{
  assert.deepEqual(presetRange('week','2026-03-01'),{preset:'week',start:'2026-02-23',end:'2026-03-01'});
  assert.equal(presetRange('month','2026-10-22').start,'2026-10-01');assert.equal(presetRange('today','2026-10-22').end,'2026-10-22');
- assert.equal(dashboardMoney('1234.56'),'1.234,56 ₺');
+ assert.equal(dashboardMoney('1234.56'),'₺1.234,56');
 });
 test('small categories become Other without losing a cent or exceeding six slices',()=>{
  const rows=Array.from({length:12},(_,i)=>({category:`Category ${i}`,revenue:i?'0.01':'100.00'}));
@@ -39,7 +39,7 @@ test('small categories become Other without losing a cent or exceeding six slice
 test('overview first shows section loading, then a full pie, daily bars, top five and recent payments',()=>fixture(async f=>{
  const view=await createDashboard(f.state,f.render);assert.ok(view.body.textContent.includes('Yükleniyor'));
  f.release();await view.settled;const text=view.body.textContent;
- for(const expected of ['Kategoriye Göre Ciro','150,00 ₺','190,00 ₺','75,00 ₺','66,67%','Masa 42','Kart','22.10.2026 12:30','Historical meal','Şu an aktif masa: 1'])assert.ok(text.includes(expected),expected);
+ for(const expected of ['Kategoriye Göre Ciro','₺150,00','₺190,00','₺75,00','66,67%','Masa 42','Kart','22.10.2026 12:30','Historical meal','Şu an aktif masa: 1'])assert.ok(text.includes(expected),expected);
  const slices=find(view.body,'path').filter(n=>n.attrs.d?.startsWith('M120 120'));assert.equal(slices.length,2);assert.equal(find(view.body,'circle').length,0);assert.ok(find(view.body,'rect').length>=1);
  assert.equal(find(view.body,'a').find(n=>n.textContent==='Tüm ödemeler').attrs.href,'/payments');
  assert.equal(f.calls.filter(url=>url.includes('/reports/dashboard')).length,1);
@@ -55,12 +55,12 @@ test('empty dataset keeps chart area/message and generates no fake pie slice',()
 }));
 test('query failures keep every period section in error and do not show zero as success',()=>fixture(async f=>{
  f.fail=true;const view=await createDashboard(f.state,f.render);f.release();await view.settled;
- assert.ok(view.body.textContent.includes('Veriler alınamadı'));assert.ok(!view.body.textContent.includes('0,00 ₺'));assert.ok(view.body.textContent.includes('Şu an aktif masa: 1'));
+ assert.ok(view.body.textContent.includes('Veriler alınamadı'));assert.ok(!view.body.textContent.includes('₺0,00'));assert.ok(view.body.textContent.includes('Şu an aktif masa: 1'));
  assert.ok(find(view.body,'button').some(n=>n.textContent==='Yeniden Dene'));
 }));
 test('live-query error does not erase successful financial snapshot',()=>fixture(async f=>{
  f.liveFail=true;const view=await createDashboard(f.state,f.render);f.release();await view.settled;
- assert.ok(view.body.textContent.includes('150,00 ₺'));assert.ok(view.body.textContent.includes('Veriler alınamadı'));
+ assert.ok(view.body.textContent.includes('₺150,00'));assert.ok(view.body.textContent.includes('Veriler alınamadı'));
 }));
 test('snapshot mismatch shows an error instead of an inconsistent pie',()=>fixture(async f=>{
  const data=snapshot();data.categories[0].revenue='99.00';f.data=data;const view=await createDashboard(f.state,f.render);f.release();await view.settled;
@@ -78,7 +78,7 @@ test('SPA overview dispatches the new component',()=>{
 });
 test('missing monetary fields are errors rather than fabricated zero cards',()=>fixture(async f=>{
  const data=snapshot();delete data.summary.collected_amount;f.data=data;const view=await createDashboard(f.state,f.render);f.release();await view.settled;
- assert.ok(view.body.textContent.includes('Veriler alınamadı'));assert.ok(!view.body.textContent.includes('0,00 ₺'));
+ assert.ok(view.body.textContent.includes('Veriler alınamadı'));assert.ok(!view.body.textContent.includes('₺0,00'));
 }));
 test('valid custom dates update the one shared snapshot request for all period panels',()=>fixture(async f=>{
  let view=await createDashboard(f.state,f.render);f.release();await view.settled;
