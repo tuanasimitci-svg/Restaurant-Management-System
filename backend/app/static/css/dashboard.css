@@ -233,6 +233,28 @@ svg.icon {
   flex-wrap: wrap;
 }
 
+/* Skip link: hidden until focused with the keyboard */
+.skip-link {
+  position: fixed;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 200;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--text);
+  color: var(--surface);
+  font-weight: var(--weight-medium);
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+  color: var(--surface);
+}
+main:focus,
+#main:focus {
+  outline: none;
+}
+
 /* Shell: sand sidebar with grouped navigation, page heading, optional detail panel */
 a {
   color: var(--link);
@@ -2085,6 +2107,16 @@ dialog::backdrop {
   }
   .collapse-label .button-label {
     display: none;
+  }
+  .now-strip {
+    grid-template-columns: 1fr;
+  }
+  .now-cell {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .now-cell:last-child {
+    border-bottom: 0;
   }
 }
 @media (prefers-reduced-motion:reduce) {

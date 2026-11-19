@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {el,button,empty,panel,table,field,values,money,cents,timeLabel,toggleClass,sumAmounts,icon,segmented,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,buttonClass,today,addDays} from '../../backend/app/static/js/core.js';
+import {el,button,empty,panel,table,field,values,money,cents,timeLabel,toggleClass,sumAmounts,icon,segmented,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,buttonClass,today,addDays,sheetFocus} from '../../backend/app/static/js/core.js';
 import {filterOrders,previewTotal,orderPayload,orderCategory,orderCategories,productCard,productMedia,editPayload,editPreview,lineAmount} from '../../backend/app/static/js/order-management.js';
 const source=fs.readFileSync(new URL('../../backend/app/static/js/dashboard.js',import.meta.url),'utf8');
 const code=source.slice(source.indexOf('async function createOrder('),source.indexOf('async function paymentsPage('));
@@ -32,7 +32,7 @@ async function fixture(run,admin=false){
  const rows=[{order_id:50,table_id:9,table_number:42,status:'OPEN',ordered_at:'2026-10-18T12:00:00',total_amount:'70.00'}];
  const menu=[{menu_item_id:1,item_name:'Çorba',category:'Drink',current_price:'10.00',image_path:'uploads/menu/synthetic.png',is_available:1},{menu_item_id:2,item_name:'Pilav',category:'Main',current_price:'25.00',is_available:1}];
  const data={'/tables':[{table_id:9,table_number:42,is_active:1}],'/reservations':[],'/menu-items':menu,'/orders':rows};
- const context={toggleClass,sumAmounts,icon,segmented,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,buttonClass,today,addDays,lineAmount,admin,state,employeeId:7,el,button,empty,panel,table,field,values,money,cents,timeLabel,filterOrders,previewTotal,orderPayload,orderCategory,orderCategories,productCard,productMedia,editPayload,editPreview,Event,
+ const context={sheetFocus,toggleClass,sumAmounts,icon,segmented,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,buttonClass,today,addDays,lineAmount,admin,state,employeeId:7,el,button,empty,panel,table,field,values,money,cents,timeLabel,filterOrders,previewTotal,orderPayload,orderCategory,orderCategories,productCard,productMedia,editPayload,editPreview,Event,
   Map,Set,Number,String,Promise,label:(text,value)=>el('div',{},text,value),job:{WAITER:'Waiter'},name:()=> 'Synthetic Staff',status:v=>v,
   options:(rows,key,label)=>[['','Select'],...rows.map(r=>[r[key],label(r)])],
   select:(name,label,rows,key,display,nullable)=>({name,label,options:[['','Select'],...rows.map(r=>[r[key],display(r)])],numeric:true,nullable}),

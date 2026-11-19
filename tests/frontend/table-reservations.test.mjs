@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {el,button,all,addDays,request,table,panel,empty,money,cents,infoDialog,closeDialog,dialogIsBusy,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,toggleClass,sumAmounts} from '../../backend/app/static/js/core.js';
+import {el,button,all,addDays,request,table,panel,empty,money,cents,infoDialog,closeDialog,dialogIsBusy,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,toggleClass,sumAmounts,sheetFocus} from '../../backend/app/static/js/core.js';
 
 import {productMedia,lineAmount} from '../../backend/app/static/js/order-management.js';
 const source=fs.readFileSync(new URL('../../backend/app/static/js/dashboard.js',import.meta.url),'utf8');
@@ -59,7 +59,7 @@ async function fixture(run,{admin=false,date=day,tables=[tableRow()],reservation
     else assert.fail('Unexpected endpoint '+u.pathname);
     return {status:200,ok:true,json:async()=>({data:rows.slice(offset,offset+limit)})};
   };
-  const context={toggleClass,sumAmounts,lineAmount,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,editOrder:async()=>{},admin,state,el,button,all,request,panel,empty,money,cents,productMedia,infoDialog,closeDialog,dialogIsBusy,label:(text,value)=>el('div',{},text,value),addDays,Intl,Date:FixedDate,Promise,Map,encodeURIComponent,
+  const context={sheetFocus,toggleClass,sumAmounts,lineAmount,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,editOrder:async()=>{},admin,state,el,button,all,request,panel,empty,money,cents,productMedia,infoDialog,closeDialog,dialogIsBusy,label:(text,value)=>el('div',{},text,value),addDays,Intl,Date:FixedDate,Promise,Map,encodeURIComponent,
     today:()=>day,timeLabel:v=>v,name:r=>`${r.first_name} ${r.last_name}`,status:v=>v,
     table,go:p=>el('a',{href:`/${p}`},p),
     render:()=>{renders++;},createOrder:async id=>effects.push(['createOrder',id]),

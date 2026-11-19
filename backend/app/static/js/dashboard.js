@@ -2,7 +2,7 @@ import {createDashboard} from './admin-overview.js';
 import {createReportsPage,createPaymentHistory} from './admin-reporting.js';
 import {paymentGroups,selectedPayment,paymentGroupKey,paymentGroupLabel,acceptsPayment,paymentTableHint} from './payment-management.js';
 import {filterOrders,previewTotal,orderPayload,orderCategory,orderCategories,productCard,productMedia,editPayload,editPreview,lineAmount} from './order-management.js';
-import {el,money,cents,today,addDays,timeLabel,status,request,all,button,buttonClass,empty,panel,table,toast,field,values,formDialog,confirmDialog,closeDialog,dialogIsBusy,infoDialog,revenueChart,icon,headerStamp,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,segmented,toggleClass,sumAmounts} from './core.js';
+import {el,money,cents,today,addDays,timeLabel,status,request,all,button,buttonClass,empty,panel,table,toast,field,values,formDialog,confirmDialog,closeDialog,dialogIsBusy,infoDialog,revenueChart,icon,headerStamp,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,segmented,toggleClass,sumAmounts,sheetFocus} from './core.js';
 import {NEW_CATEGORY,categorySelection,imageUploadFailureMessage,menuCategories,menuItemMatches,resolveCategory} from './menu-management.js';
 const admin=document.querySelector('meta[name="account-role"]').content==='ADMIN';
 const employeeId=Number(document.querySelector('meta[name="employee-id"]').content)||null;
@@ -180,12 +180,13 @@ async function floor(){const TABLE_FILTERS=[['all','All'],['occupied','Occupied'
  const legend=el('p',{className:'table-legend'},el('span',{},swatch('is-occupied'),'Occupied'),el('span',{},swatch('is-reserved'),'Reserved today'),el('span',{},el('span',{className:'tile-bill'},'Bill'),'Bill prepared, awaiting payment'));
  // Detail panel: side panel on desktop, bottom sheet on small screens.
  const aside=el('aside',{className:'detail-panel',hidden:true,'aria-label':'Selected table',tabindex:'-1'});
- function closePanel(){const id=state.selectedTable;aside.hidden=true;aside.replaceChildren();state.selectedTable=null;state.closePanel=null;for(const tile of tiles.values()){toggleClass(tile,'is-selected',false);tile.setAttribute('aria-pressed','false');}tiles.get(id)?.focus?.();}
+ const sheet=sheetFocus(aside);
+ function closePanel(){const id=state.selectedTable;aside.hidden=true;aside.replaceChildren();state.selectedTable=null;state.closePanel=null;for(const tile of tiles.values()){toggleClass(tile,'is-selected',false);tile.setAttribute('aria-pressed','false');}if(!sheet.close())tiles.get(id)?.focus?.();}
  async function selectTable(tableId,{focus=true}={}){
   const x=info.find(i=>i.t.table_id===tableId);if(!x)return;
   state.selectedTable=tableId;state.closePanel=closePanel;
   for(const [id,tile] of tiles){const on=id===tableId;toggleClass(tile,'is-selected',on);tile.setAttribute('aria-pressed',String(on));}
-  aside.hidden=false;await fillPanel(x);if(focus)aside.focus?.();
+  aside.hidden=false;if(focus)sheet.open(tiles.get(tableId));await fillPanel(x);if(focus)aside.focus?.();
  }
  async function fillPanel(x){
   const t=x.t,row=(label,value,cls='')=>el('div',{className:`panel-row ${cls}`},el('span',{className:'panel-label'},label),el('span',{className:'panel-value'},value));
@@ -339,15 +340,16 @@ async function ordersPage(){
  const tbody=el('tbody',{}),wrap=el('div',{className:'table-wrap'});
  const aside=el('aside',{className:'detail-panel',hidden:true,'aria-label':'Selected order',tabindex:'-1'});
  const rows=new Map();let panelVersion=0;
- function closePanel(){panelVersion++;const id=state.order;aside.hidden=true;aside.replaceChildren();state.order=null;state.closePanel=null;for(const r of rows.values())toggleClass(r,'is-selected',false);rows.get(id)?.querySelector?.('button')?.focus?.();}
- async function openOrder(order,{focus=true}={}){
+ const sheet=sheetFocus(aside);
+ function closePanel(){panelVersion++;const id=state.order;aside.hidden=true;aside.replaceChildren();state.order=null;state.closePanel=null;for(const r of rows.values())toggleClass(r,'is-selected',false);if(!sheet.close())rows.get(id)?.querySelector?.('button')?.focus?.();}
+ async function openOrder(order,{focus=true,opener=null}={}){
   const version=++panelVersion;state.order=order.order_id;state.closePanel=closePanel;
   for(const [id,r] of rows)toggleClass(r,'is-selected',id===order.order_id);
   aside.hidden=false;
   const close=el('button',{type:'button',className:'icon-button','aria-label':'Close panel',onclick:closePanel},icon('x'));
   const head=el('div',{className:'panel-head'},el('div',{},el('h2',{className:'panel-title'},`Order #${order.order_id}`),el('p',{className:'muted'},`${orderTableLabel(order)} · ${dayMonth(order.ordered_at)} ${clock(order.ordered_at)}`)),close);
   const body=el('div',{className:'panel-orders'},el('p',{role:'status'},'Loading items…'));
-  aside.replaceChildren(head,body);if(focus)aside.focus?.();
+  aside.replaceChildren(head,body);if(focus){sheet.open(opener||rows.get(order.order_id)?.querySelector?.('button'));aside.focus?.();}
   try{
    const row=await request(`/orders/${order.order_id}`);
    if(version!==panelVersion)return;
@@ -371,7 +373,7 @@ async function ordersPage(){
  }
  function orderRow(order){
   const open=['OPEN','BILLED'].includes(order.status);
-  const link=el('button',{type:'button',className:'row-link','aria-label':`Order #${order.order_id} details`,onclick:()=>openOrder(order)},`#${order.order_id}`);
+  const link=el('button',{type:'button',className:'row-link','aria-label':`Order #${order.order_id} details`,onclick:e=>openOrder(order,{opener:e?.currentTarget})},`#${order.order_id}`);
   const items=el('td',{className:'items'});const cached=summaries.get(order.order_id);
   if(Array.isArray(order.item_lines))items.append(...summaryNodes(itemsSummary(order.item_lines)));
   else if(cached&&cached.key===`${order.status}|${order.total_amount}`)items.append(...summaryNodes(cached));
@@ -387,7 +389,7 @@ async function ordersPage(){
   if(Array.isArray(order.item_lines))mobileItems.append(...summaryNodes(itemsSummary(order.item_lines)));
   else if(cached&&cached.key===`${order.status}|${order.total_amount}`)mobileItems.append(...summaryNodes(cached));
   const meta=[clock(order.ordered_at),open?elapsedLabel(order.ordered_at,now):null,admin?order.order_employee_name?.trim():null].filter(Boolean).join(' · ');
-  const li=el('li',{},el('button',{type:'button',className:'order-item',onclick:()=>openOrder(order)},
+  const li=el('li',{},el('button',{type:'button',className:'order-item',onclick:e=>openOrder(order,{opener:e?.currentTarget})},
    el('span',{className:'oi-line'},el('span',{className:'oi-title'},`#${order.order_id} · ${orderTableLabel(order)}`),el('span',{className:`oi-amount num${order.status==='CANCELLED'?' is-cancelled':''}`},money(order.total_amount))),
    mobileItems,
    el('span',{className:'oi-line'},el('span',{className:'oi-meta'},meta),orderStatusLabel(order.status))));
@@ -528,7 +530,7 @@ state.stamp=headerStamp;state.afterRender=refreshNavCounts;
 setInterval(()=>{const meta=document.getElementById('page-meta');if(meta&&state.pageMeta===null)meta.textContent=headerStamp();},30000);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){cancelReservationOpening();if(state.closePanel&&!document.getElementById('editor-dialog')?.open){state.closePanel();return;}const wasOpen=document.getElementById('sidebar').classList.contains('is-open');closeNav();if(wasOpen)document.getElementById('mobile-toggle').focus();}});
 document.getElementById('dialog-close').addEventListener('click',()=>{cancelReservationOpening();closeDialog();});document.getElementById('editor-dialog').addEventListener('cancel',e=>{if(dialogIsBusy())e.preventDefault();});document.getElementById('logout').addEventListener('click',async e=>{const control=e.currentTarget;control.disabled=true;try{await request('/auth/logout',{method:'POST',body:{}});location.assign('/login');}catch(err){toast(err.message,true);control.disabled=false;}});
-document.addEventListener('click',e=>{const a=e.target.closest('a');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;const url=new URL(a.href);if(url.origin!==location.origin||!titles[url.pathname.slice(1)])return;e.preventDefault();if(dialogIsBusy())return;closeDialog();history.pushState({},'',url.pathname);closeNav();render();document.getElementById('content').focus();});window.addEventListener('popstate',render);
+document.addEventListener('click',e=>{const a=e.target.closest('a');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0||a.getAttribute?.('href')?.startsWith('#'))return;const url=new URL(a.href);if(url.origin!==location.origin||!titles[url.pathname.slice(1)])return;e.preventDefault();if(dialogIsBusy())return;closeDialog();history.pushState({},'',url.pathname);closeNav();render();document.getElementById('content').focus();});window.addEventListener('popstate',render);
 render();
 
 

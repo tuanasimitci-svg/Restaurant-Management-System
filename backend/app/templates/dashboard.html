@@ -12,6 +12,7 @@
   <script type="module" src="{{ url_for('static',filename='js/dashboard.js') }}"></script>
 </head>
 <body>
+  <a class="skip-link" href="#content">Skip to content</a>
   {% set name_parts = user.display_name.split() %}
   <aside class="sidebar" id="sidebar" aria-label="Main menu">
     <div class="sidebar-head">

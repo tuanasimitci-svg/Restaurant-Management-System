@@ -129,6 +129,37 @@ export function sumAmounts(values) {
 }
 // Date and time in tables: "19 Nov, 16:56" (24-hour clock).
 const shortDay = dayFormat({day: 'numeric', month: 'short'});
+// Detail panels: on small screens they are bottom sheets, so the page behind becomes inert and Tab
+// stays inside the sheet. On close, focus returns to the control that opened the panel.
+const SMALL_SCREEN = '(max-width: 768px)';
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+export function sheetFocus(panel) {
+  let opener = null;
+  const isSheet = () => typeof matchMedia === 'function' && matchMedia(SMALL_SCREEN).matches;
+  const background = () => [globalThis.document?.querySelector?.('.sidebar'), globalThis.document?.getElementById?.('content')].filter(Boolean);
+  panel.addEventListener?.('keydown', event => {
+    if (event.key !== 'Tab' || !isSheet() || !panel.querySelectorAll) return;
+    const items = [...panel.querySelectorAll(FOCUSABLE)].filter(n => n.offsetParent !== null);
+    if (!items.length) return;
+    const first = items[0], last = items.at(-1), active = globalThis.document.activeElement;
+    if (event.shiftKey && (active === first || active === panel)) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && active === last) { event.preventDefault(); first.focus(); }
+  });
+  return {
+    open(from) {
+      opener = from || null;
+      const sheet = isSheet();
+      for (const node of background()) node.inert = sheet;
+    },
+    close() {
+      for (const node of background()) node.inert = false;
+      const target = opener && opener.isConnected !== false && opener.offsetParent !== null ? opener : null;
+      opener = null;
+      if (target) { target.focus?.(); return true; }
+      return false;
+    },
+  };
+}
 export function timeLabel(value) {
   if (!value) return '—';
   const text = String(value).replace(' ', 'T');
