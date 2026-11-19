@@ -13,18 +13,15 @@ export function el(tag, attributes = {}, ...children) {
   return node;
 }
 
-const paths = {
-  grid: ['M3 3h7v7H3z','M14 3h7v7h-7z','M3 14h7v7H3z','M14 14h7v7h-7z'],
-  receipt: ['M6 3h12v18l-3-2-3 2-3-2-3 2z','M9 8h6','M9 12h6'],
-  table: ['M4 8h16v8H4z','M7 4v4','M17 4v4','M7 16v4','M17 16v4'],
-  calendar: ['M4 5h16v16H4z','M8 3v4','M16 3v4','M4 10h16','M8 14h2','M14 14h2'],
-  users: ['M15 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2','M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0','M17 4a4 4 0 0 1 0 8','M18 14a4 4 0 0 1 3 4v2'],
-  menu: ['M4 6h16','M4 12h16','M4 18h16'],
-  wallet: ['M3 5h16v15H3z','M15 10h6v6h-6z','M17 13h1'],
-  staff: ['M8 7a4 4 0 1 0 8 0 4 4 0 0 0-8 0','M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2','M9 13l3 5 3-5'],
-  chart: ['M4 3v18h17','M8 16v-5','M13 16V6','M18 16v-8'],
-  plus: ['M12 5v14','M5 12h14'], search: ['M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0','M15 15l5 5'],
-  arrow: ['M5 12h14','M14 7l5 5-5 5'], refresh: ['M20 7v5h-5','M4 17v-5h5','M5 8a8 8 0 0 1 14-2l1 6','M19 16A8 8 0 0 1 5 18l-1-6'],
+// One icon set: Lucide (https://lucide.dev, ISC licence), 24px grid, drawn with
+// the stroke width and size defined for svg.icon in dashboard.css.
+export const ICON_PATHS = {
+  menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
+  x: ['M18 6 6 18', 'm6 6 12 12'],
+  minus: ['M5 12h14'],
+  plus: ['M5 12h14', 'M12 5v14'],
+  image: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M11 9a2 2 0 1 1-4 0 2 2 0 0 1 4 0z', 'm21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21'],
+  receipt: ['M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z', 'M14 8H8', 'M16 12H8', 'M13 16H8'],
 };
 export function svg(tag, attrs = {}, ...children) {
   const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -33,7 +30,7 @@ export function svg(tag, attrs = {}, ...children) {
   return node;
 }
 export function icon(name) {
-  return svg('svg', {class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true'}, (paths[name] || paths.grid).map(d => svg('path', {d})));
+  return svg('svg', {class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true'}, (ICON_PATHS[name] || []).map(d => svg('path', {d})));
 }
 export function cents(value) {
   const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(String(value));
@@ -122,7 +119,7 @@ export function table(headers, rows, label = 'Restoran kayıtları') {
   return el('div', {className:'table-wrap'}, el('table', {className:'data-table', 'aria-label':label}, el('thead', {}, el('tr', {}, headers.map(h => el('th', {scope:'col'}, h)))), el('tbody', {}, rows.map(row => el('tr', {}, row.map(cell => el('td', {}, cell)))))));
 }
 export function toast(message, isError = false) {
-  const node = el('div', {className:`toast ${isError ? 'error' : ''}`, role:isError ? 'alert' : 'status'}, message, el('button', {'aria-label':'Bildirimi kapat', onclick:() => node.remove()}, '×'));
+  const node = el('div', {className:`toast ${isError ? 'error' : ''}`, role:isError ? 'alert' : 'status'}, message, el('button', {'aria-label':'Bildirimi kapat', onclick:() => node.remove()}, icon('x')));
   document.getElementById('toasts').append(node);
   setTimeout(() => node.remove(), isError ? 12000 : 6000);
 }

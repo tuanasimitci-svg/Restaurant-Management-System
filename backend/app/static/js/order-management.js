@@ -1,7 +1,7 @@
-import {cents,el,button,money} from './core.js';
+import {cents,el,button,money,icon} from './core.js';
 
 export function productMedia(product) {
-  const placeholder=el('div',{className:'order-image-placeholder','aria-label':'Ürün görseli bulunmuyor'},el('span',{'aria-hidden':'true'},'◇'),el('small',{},'Görsel yok'));
+  const placeholder=el('div',{className:'order-image-placeholder','aria-label':'Ürün görseli bulunmuyor'},icon('image'),el('small',{},'Görsel yok'));
   const media=el('div',{className:'order-product-media'},placeholder);
   if(product.image_path) media.append(el('img',{src:`/static/${product.image_path}`,alt:product.item_name,loading:'lazy',onload:()=>{placeholder.hidden=true;},onerror:e=>{e.target.hidden=true;placeholder.hidden=false;}}));
   return media;
@@ -10,7 +10,7 @@ export function productMedia(product) {
 export function productCard(product, initialQuantity, onChange) {
   const input=el('input',{type:'number',min:0,max:999,step:1,value:initialQuantity,'aria-label':`${product.item_name} adedi`,oninput:()=>onChange(input.value===''?0:Number(input.value))});
   const change=delta=>{input.value=String(Math.min(999,Math.max(0,(Number(input.value)||0)+delta)));onChange(Number(input.value));};
-  const minus=button('−',()=>change(-1)),plus=button('+',()=>change(1));
+  const minus=button(null,()=>change(-1),'secondary','minus'),plus=button(null,()=>change(1),'secondary','plus');
   minus.setAttribute('aria-label',`${product.item_name} adedini azalt`);plus.setAttribute('aria-label',`${product.item_name} adedini artır`);
   return el('article',{className:'order-product'},productMedia(product),el('small',{className:'order-product-category'},orderCategory(product.category)),el('strong',{},product.item_name),el('span',{className:'order-product-price'},money(product.unit_price??product.current_price)),el('div',{className:'order-quantity'},minus,input,plus));
 }

@@ -43,6 +43,7 @@
   --radius-md: 6px;
   --radius-lg: 10px;
   --control-height: 40px;
+  --icon-size: 20px;
   --shadow: 0 8px 24px rgba(46, 74, 63, .16);
 
   /* Spacing (4px base) */
@@ -161,10 +162,10 @@ small,
   color: var(--text-muted);
 }
 svg.icon {
-  width: 20px;
-  height: 20px;
+  width: var(--icon-size);
+  height: var(--icon-size);
   stroke: currentColor;
-  stroke-width: 1.6;
+  stroke-width: 1.75;
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -373,7 +374,6 @@ main {
   place-items: center;
   background: var(--surface);
   color: var(--text);
-  font-size: var(--text-xl);
 }
 .mobile-toggle {
   display: none;
@@ -732,8 +732,10 @@ dialog::backdrop {
   border: 0;
   background: none;
   color: inherit;
-  font-size: var(--text-xl);
   cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: var(--space-1);
 }
 .noscript {
   position: fixed;
@@ -1094,9 +1096,6 @@ dialog::backdrop {
   gap: var(--space-2);
   color: var(--turquoise-deep);
 }
-.order-image-placeholder > span {
-  font-size: var(--text-3xl);
-}
 .order-product-category {
   color: var(--olive);
   font-size: var(--text-xs);
@@ -1147,9 +1146,6 @@ dialog::backdrop {
 }
 .order-detail-product .order-image-placeholder small {
   font-size: var(--text-xs);
-}
-.order-detail-product .order-image-placeholder > span {
-  font-size: var(--text-lg);
 }
 
 /* Payments */

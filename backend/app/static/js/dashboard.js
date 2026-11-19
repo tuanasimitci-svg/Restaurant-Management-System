@@ -22,7 +22,7 @@ async function mutate(path,method,body,message='İşlem kaydedildi.'){await requ
 const names=rows=>new Map(rows.map(r=>[r.employee_id,name(r)]));
 const job={MANAGER:'Yönetici',WAITER:'Garson',CASHIER:'Kasiyer',CHEF:'Aşçı'};
 function errors(error){return el('div',{className:'error-state',role:'alert'},el('h3',{},'İşlem tamamlanamadı'),el('p',{},error.message),button('Yeniden Dene',render,'primary'));}
-function stepper(value,onChange){const input=el('input',{type:'number',min:1,max:999,value,'aria-label':'Ürün adedi'});const minus=button('−',()=>change(-1));const plus=button('+',()=>change(1));minus.setAttribute('aria-label','Adedi azalt');plus.setAttribute('aria-label','Adedi artır');let busy=false;
+function stepper(value,onChange){const input=el('input',{type:'number',min:1,max:999,value,'aria-label':'Ürün adedi'});const minus=button(null,()=>change(-1),'secondary','minus');const plus=button(null,()=>change(1),'secondary','plus');minus.setAttribute('aria-label','Adedi azalt');plus.setAttribute('aria-label','Adedi artır');let busy=false;
  async function save(){if(busy||!input.reportValidity())return;busy=true;minus.disabled=plus.disabled=input.disabled=true;try{await onChange(Number(input.value));}catch(e){toast(e.message,true);input.value=value;}finally{busy=false;minus.disabled=plus.disabled=input.disabled=false;}}
  function change(delta){input.value=Math.min(999,Math.max(1,Number(input.value)+delta));save();}input.addEventListener('change',save);return el('div',{className:'quantity-stepper'},minus,input,plus);}
 const customerSpecs=[text('first_name','Ad',80),text('last_name','Soyad',80),{...text('phone','Telefon',25,false),nullable:true},{...text('email','E-posta',254,false),type:'email',nullable:true}];
