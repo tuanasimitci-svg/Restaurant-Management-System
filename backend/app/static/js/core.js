@@ -102,8 +102,14 @@ export async function all(path) {
   }
   throw new Error('Kayıt listesi desteklenen sınırı aşıyor.');
 }
-export function button(label, action, variant = '', symbol = null) {
-  return el('button', {type: 'button', className: `button ${variant}`, onclick: action}, symbol ? icon(symbol) : null, label);
+// Four button variants: primary (main action), secondary (outlined, default),
+// ghost (text only) and danger (delete/cancel). Unknown values fall back to secondary.
+export const BUTTON_VARIANTS = ['primary', 'secondary', 'ghost', 'danger'];
+export function buttonClass(variant = 'secondary') {
+  return `button ${BUTTON_VARIANTS.includes(variant) ? variant : 'secondary'}`;
+}
+export function button(label, action, variant = 'secondary', symbol = null) {
+  return el('button', {type: 'button', className: buttonClass(variant), onclick: action}, symbol ? icon(symbol) : null, label);
 }
 export function empty(title, description = 'Yeni kayıtlar burada görünecek.') {
   return el('div', {className: 'empty-state'}, icon('receipt'), el('h3', {}, title), el('p', {}, description));
@@ -179,9 +185,11 @@ export function formDialog(title, specs, initial, onSave, validate = null, descr
   document.getElementById('dialog-body').replaceChildren(form);
   if (!dialog.open) dialog.showModal();
 }
-export function confirmDialog(title, description, onConfirm) {
+export function confirmDialog(title, description, onConfirm, variant = 'primary') {
   formDialog(title, [], {}, onConfirm, null, description);
-  document.querySelector('#dialog-body button[type="submit"]').textContent = 'Onayla';
+  const submit = document.querySelector('#dialog-body button[type="submit"]');
+  submit.textContent = 'Onayla';
+  submit.className = buttonClass(variant);
 }
 export function dialogIsBusy() { return dialogBusy; }
 export function infoDialog(title, content) {

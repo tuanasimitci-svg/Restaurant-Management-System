@@ -7,6 +7,7 @@
   --olive: #2E4A3F;
 
   /* Neutrals derived from the palette */
+  --turquoise-deep-hover: #086E80;
   --text: #1F332B;
   --text-muted: #54665E;
   --surface: #FBF6EE;
@@ -41,6 +42,7 @@
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 10px;
+  --control-height: 40px;
   --shadow: 0 8px 24px rgba(46, 74, 63, .16);
 
   /* Spacing (4px base) */
@@ -312,50 +314,65 @@ main {
   flex-wrap: wrap;
 }
 
-/* Buttons */
+/* Buttons: one size, four variants (primary, secondary, ghost, danger) */
 .button {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  padding: var(--space-3) var(--space-4);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  font-size: var(--text-xs);
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-md);
   font-weight: var(--weight-medium);
-  min-height: 42px;
+  line-height: 1.2;
   white-space: nowrap;
-}
-.button:hover {
-  border-color: var(--turquoise-deep);
+  transition: background-color .15s, border-color .15s, color .15s;
 }
 .button.primary {
-  background: var(--terracotta);
-  border-color: var(--terracotta);
+  background: var(--turquoise-deep);
+  border-color: var(--turquoise-deep);
   color: var(--on-accent);
-  font-size: var(--text-xl);
-  font-weight: var(--weight-medium);
 }
-.button.primary:hover {
-  filter: brightness(.94);
+.button.primary:hover:not(:disabled) {
+  background: var(--turquoise-deep-hover);
+  border-color: var(--turquoise-deep-hover);
+}
+.button.secondary {
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+.button.secondary:hover:not(:disabled) {
+  border-color: var(--turquoise-deep);
+  color: var(--turquoise-deep);
+}
+.button.ghost {
+  padding: 0 var(--space-2);
+  color: var(--turquoise-deep);
+}
+.button.ghost:hover:not(:disabled) {
+  background: var(--turquoise-tint);
+}
+.button.danger {
+  background: var(--surface);
   border-color: var(--terracotta);
+  color: var(--danger-text);
 }
-.button.primary:disabled {
-  filter: none;
-}
-.button.small {
-  padding: var(--space-2) var(--space-3);
-  min-height: 33px;
+.button.danger:hover:not(:disabled) {
+  background: var(--danger-tint);
 }
 .icon-button {
-  width: 34px;
-  height: 34px;
+  width: var(--control-height);
+  height: var(--control-height);
   border-radius: var(--radius-md);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   display: grid;
   place-items: center;
   background: var(--surface);
+  color: var(--text);
   font-size: var(--text-xl);
 }
 .mobile-toggle {
@@ -489,7 +506,7 @@ textarea {
   border-radius: var(--radius-md);
   padding: var(--space-2) var(--space-3);
   color: var(--text);
-  min-height: 40px;
+  min-height: var(--control-height);
   max-width: 100%;
 }
 textarea {
@@ -578,7 +595,8 @@ textarea {
   text-align: center;
 }
 .quantity-stepper button {
-  min-width: 42px;
+  min-width: var(--control-height);
+  padding: 0;
 }
 
 /* Tables */
@@ -787,9 +805,6 @@ dialog::backdrop {
 .login-card .button {
   width: 100%;
 }
-.login-card .button.primary {
-  min-height: 48px;
-}
 .login-help {
   margin-top: var(--space-4);
   font-size: var(--text-xs);
@@ -974,9 +989,6 @@ dialog::backdrop {
   overflow-wrap: anywhere;
   text-align: center;
 }
-.table-card-actions .button.primary {
-  font-size: var(--text-lg);
-}
 /* Reserved / inactive table colours are replaced with palette tones in a later commit. */
 .table-card.is-inactive {
   background: #f0f1f2;
@@ -1103,14 +1115,12 @@ dialog::backdrop {
   margin-top: auto;
 }
 .order-quantity .button {
-  padding: var(--space-2);
-  min-width: 36px;
-  min-height: 44px;
+  padding: 0;
+  min-width: var(--control-height);
 }
 .order-quantity input {
   min-width: 0;
   width: 100%;
-  min-height: 44px;
   text-align: center;
 }
 .order-inline-panel {
@@ -1152,9 +1162,6 @@ dialog::backdrop {
 }
 .payment-form .notice {
   margin-bottom: var(--space-3);
-}
-.payment-form .button {
-  min-height: 44px;
 }
 
 /* Reports */

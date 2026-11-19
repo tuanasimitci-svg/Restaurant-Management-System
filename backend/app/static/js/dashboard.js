@@ -17,7 +17,7 @@ const numeric=(key,title,min=1,max=999)=>({name:key,label:title,type:'number',nu
 const text=(key,title,max,required=true)=>({name:key,label:title,max,required});
 const date=(key,title)=>({name:key,label:title,type:'date',required:true});
 const checkbox=(key,title)=>({name:key,label:title,type:'checkbox'});
-const go=(page,title)=>el('a',{href:`/${page}`,className:'button'},title||titles[page]);
+const go=(page,title)=>el('a',{href:`/${page}`,className:'button secondary'},title||titles[page]);
 async function mutate(path,method,body,message='İşlem kaydedildi.'){await request(path,{method,body});toast(message);await render();}
 const names=rows=>new Map(rows.map(r=>[r.employee_id,name(r)]));
 const job={MANAGER:'Yönetici',WAITER:'Garson',CASHIER:'Kasiyer',CHEF:'Aşçı'};
@@ -32,7 +32,7 @@ async function entities(kind){const endpoint={menu:'/menu-items',employees:'/emp
  if(kind==='customers'){key='customer_id';specs=customerSpecs;headers=['Ad Soyad','Telefon','E-posta'];cells=r=>[name(r),r.phone||'—',r.email||'—'];}
  if(kind==='employees'){key='employee_id';specs=[text('employee_code','Çalışan Kodu',30),...customerSpecs.filter(s=>s.name!=='phone'),{name:'role',label:'Görev',options:Object.entries(job)},date('hired_on','İşe Başlama'),checkbox('is_active','Aktif')];headers=['Ad Soyad','Görev','Durum'];cells=r=>[name(r),job[r.role],r.is_active?'Aktif':'Pasif'];}
  const edit=row=>formDialog(row?'Düzenle':'Yeni Kayıt',specs,row||{is_active:true,is_available:true,hired_on:today()},data=>mutate(row?`${endpoint}/${row[key]}`:endpoint,row?'PATCH':'POST',data));
- const body=table([...headers,'İşlemler'],rows.map(r=>[...cells(r),el('div',{className:'row-actions'},button('Düzenle',()=>edit(r)),kind!=='customers'?button((r.is_active??r.is_available)?'Pasif Yap':'Aktif Yap',()=>confirmDialog('Durumu Değiştir','Bu kaydın durumunu değiştirmek istiyor musunuz?',()=>mutate(`${endpoint}/${r[key]}`,'PATCH',{[kind==='menu'?'is_available':'is_active']:!(r.is_active??r.is_available)}))):null,button('Sil',()=>confirmDialog('Kaydı Sil','Geçmiş işlemlerde kullanılan kayıtlar silinemez. Silmek istiyor musunuz?',()=>mutate(`${endpoint}/${r[key]}`,'DELETE'))))]));
+ const body=table([...headers,'İşlemler'],rows.map(r=>[...cells(r),el('div',{className:'row-actions'},button('Düzenle',()=>edit(r)),kind!=='customers'?button((r.is_active??r.is_available)?'Pasif Yap':'Aktif Yap',()=>confirmDialog('Durumu Değiştir','Bu kaydın durumunu değiştirmek istiyor musunuz?',()=>mutate(`${endpoint}/${r[key]}`,'PATCH',{[kind==='menu'?'is_available':'is_active']:!(r.is_active??r.is_available)}))):null,button('Sil',()=>confirmDialog('Kaydı Sil','Geçmiş işlemlerde kullanılan kayıtlar silinemez. Silmek istiyor musunuz?',()=>mutate(`${endpoint}/${r[key]}`,'DELETE'),'danger'),'danger'))]));
  const search=el('input',{type:'search',placeholder:'Ara…','aria-label':'Kayıtlarda ara',oninput:e=>body.querySelectorAll?.('tbody tr').forEach(tr=>{tr.hidden=!tr.textContent.toLocaleLowerCase('tr-TR').includes(e.target.value.toLocaleLowerCase('tr-TR'));})});
  return {actions:[button('Yeni Kayıt',()=>edit(null),'primary')],body:el('div',{},search,body)};}
 function menuEntities(rows){
@@ -75,7 +75,7 @@ function menuEntities(rows){
  };
  const body=table(['Görsel','Ürün','Kategori','Fiyat','Durum','İşlemler'],rows.map(row=>[
   imageCell(row),el('div',{className:'menu-item-name'},el('strong',{},row.item_name),el('small',{},row.item_code)),row.category,money(row.current_price),row.is_available?'Satışta':'Pasif',
-  el('div',{className:'row-actions'},button('Düzenle',()=>edit(row)),button(row.is_available?'Pasif Yap':'Aktif Yap',()=>confirmDialog('Durumu Değiştir','Bu ürünün satış durumunu değiştirmek istiyor musunuz?',()=>mutate(`/menu-items/${row.menu_item_id}`,'PATCH',{is_available:!row.is_available}))),button('Sil',()=>confirmDialog('Menü Ürününü Sil','Geçmiş siparişlerde kullanılan ürünler silinemez. Silmek istiyor musunuz?',()=>mutate(`/menu-items/${row.menu_item_id}`,'DELETE'))))
+  el('div',{className:'row-actions'},button('Düzenle',()=>edit(row)),button(row.is_available?'Pasif Yap':'Aktif Yap',()=>confirmDialog('Durumu Değiştir','Bu ürünün satış durumunu değiştirmek istiyor musunuz?',()=>mutate(`/menu-items/${row.menu_item_id}`,'PATCH',{is_available:!row.is_available}))),button('Sil',()=>confirmDialog('Menü Ürününü Sil','Geçmiş siparişlerde kullanılan ürünler silinemez. Silmek istiyor musunuz?',()=>mutate(`/menu-items/${row.menu_item_id}`,'DELETE'),'danger'),'danger'))
  ]));
  const categoryFilter=el('select',{'aria-label':'Kategoriye göre filtrele'},el('option',{value:''},'Tüm kategoriler'),categories.map(value=>el('option',{value},value)));
  categoryFilter.value=menuState.category;
@@ -174,7 +174,7 @@ async function bookings(){const selectedDate=state.reservationDate;const [rows,c
  const filters=reservationDateFilter(selectedDate);
  const customerNames=new Map(customers.map(c=>[c.customer_id,name(c)]));const tableNames=new Map(tables.map(t=>[t.table_id,t.table_number]));
  const edit=row=>editReservation(row,customers,tables);
- return {actions:[button('Rezervasyon Oluştur',()=>edit(null),'primary'),button('Yeni Müşteri',()=>newCustomer()),admin?go('customers'):null].filter(Boolean),body:el('div',{},filters,table(['Müşteri','Masa','Saat','Kişi','Durum','İşlemler'],rows.map(r=>[customerNames.get(r.customer_id)||'Müşteri',`Masa ${tableNames.get(r.table_id)||r.table_id}`,`${timeLabel(r.starts_at)} – ${timeLabel(r.ends_at)}`,r.party_size,status(r.status),r.status==='CONFIRMED'?el('div',{className:'row-actions'},button('Düzenle',()=>edit(r)),button('İptal',()=>confirmDialog('Rezervasyon İptali','Bu rezervasyonu iptal etmek istiyor musunuz?',()=>mutate(`/reservations/${r.reservation_id}/cancel`,'POST',{})))):'—'])))};}
+ return {actions:[button('Rezervasyon Oluştur',()=>edit(null),'primary'),button('Yeni Müşteri',()=>newCustomer()),admin?go('customers'):null].filter(Boolean),body:el('div',{},filters,table(['Müşteri','Masa','Saat','Kişi','Durum','İşlemler'],rows.map(r=>[customerNames.get(r.customer_id)||'Müşteri',`Masa ${tableNames.get(r.table_id)||r.table_id}`,`${timeLabel(r.starts_at)} – ${timeLabel(r.ends_at)}`,r.party_size,status(r.status),r.status==='CONFIRMED'?el('div',{className:'row-actions'},button('Düzenle',()=>edit(r)),button('İptal',()=>confirmDialog('Rezervasyon İptali','Bu rezervasyonu iptal etmek istiyor musunuz?',()=>mutate(`/reservations/${r.reservation_id}/cancel`,'POST',{}),'danger'),'danger')):'—'])))};}
 async function createOrder(tableId=null){
  const [tables,employees,reservations,menu]=await Promise.all([all('/tables'),request('/employee-options'),all('/reservations'),all('/menu-items')]);
  if(dialogIsBusy())return;
@@ -242,7 +242,7 @@ function orderLinePanel(row,menu){
  const lines=orderProductsTable(row,menu);
  const actions=el('div',{className:'row-actions'});
  if(row.status==='OPEN'&&cents(row.paid_amount)===0n)actions.append(button('Hesabı Hazırla',()=>confirmDialog('Hesabı Hazırla','Ürünler artık değiştirilemeyecek. Devam edilsin mi?',()=>mutate(`/orders/${row.order_id}/bill`,'POST',{})),'primary'));
- if(['OPEN','BILLED'].includes(row.status)&&cents(row.paid_amount)===0n)actions.append(button('Siparişi İptal Et',()=>confirmDialog('Sipariş İptali','Ödenmemiş sipariş iptal edilsin mi?',()=>mutate(`/orders/${row.order_id}/cancel`,'POST',{}))));
+ if(['OPEN','BILLED'].includes(row.status)&&cents(row.paid_amount)===0n)actions.append(button('Siparişi İptal Et',()=>confirmDialog('Sipariş İptali','Ödenmemiş sipariş iptal edilsin mi?',()=>mutate(`/orders/${row.order_id}/cancel`,'POST',{}),'danger'),'danger'));
  if(row.status==='BILLED')actions.append(go('payments','Ödeme Al'));
  return el('div',{className:'order-inline-panel'},el('h3',{},`Sipariş #${row.order_id} Ürünleri`),lines,label('Sipariş Toplamı',money(row.total_amount)),label('Kalan',money(row.balance_due)),actions);
 }

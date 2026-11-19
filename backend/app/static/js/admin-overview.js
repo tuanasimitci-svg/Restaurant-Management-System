@@ -55,7 +55,7 @@ export async function createDashboard(state,render) {
   const pie=slot('Kategoriye Göre Ciro','Dolu pasta grafiği · kategori, tutar ve yüzde');
   const daily=slot('Günlük Ciro Değişimi','Kapanış tarihine göre · Türkiye saati (UTC+03)');
   const top=slot('En Çok Satılan 5 Ürün','Satış anındaki fiyatlarla');
-  const recent=slot('Son Ödemeler','Seçilen dönem · ödeme tarihine göre',el('a',{href:'/payments',className:'button small'},'Tüm ödemeler'));
+  const recent=slot('Son Ödemeler','Seçilen dönem · ödeme tarihine göre',el('a',{href:'/payments',className:'button secondary'},'Tüm ödemeler'));
   const live=slot('Şu An ve Bugün','Bu bilgiler seçilen geçmiş dönemden bağımsızdır.');
   const body=el('div',{className:'admin-overview'},el('div',{className:'dashboard-intro'},el('h2',{},'Yönetici Paneli'),el('p',{},`${dateLabel(range.start)} – ${dateLabel(range.end)} · Türkiye saati`)),form,
     el('div',{className:'stats dashboard-metrics'},metrics.map(s=>s.node)),
