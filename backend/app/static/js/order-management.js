@@ -7,6 +7,13 @@ export function productMedia(product) {
   return media;
 }
 
+// Line amount: API line_total when present, otherwise exact unit price × quantity.
+export function lineAmount(item) {
+  if (item.line_total !== undefined && item.line_total !== null) return item.line_total;
+  const total = cents(item.unit_price) * BigInt(item.quantity);
+  return `${total / 100n}.${String(total % 100n).padStart(2, '0')}`;
+}
+
 export function productCard(product, initialQuantity, onChange) {
   const input=el('input',{type:'number',min:0,max:999,step:1,value:initialQuantity,'aria-label':`${product.item_name} adedi`,oninput:()=>onChange(input.value===''?0:Number(input.value))});
   const change=delta=>{input.value=String(Math.min(999,Math.max(0,(Number(input.value)||0)+delta)));onChange(Number(input.value));};

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {el,button,all,addDays,timeLabel,request,formDialog,closeDialog,dialogIsBusy,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel} from '../../backend/app/static/js/core.js';
+import {lineAmount} from '../../backend/app/static/js/order-management.js';
+import {el,button,all,addDays,timeLabel,request,formDialog,closeDialog,dialogIsBusy,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,toggleClass,sumAmounts} from '../../backend/app/static/js/core.js';
 
 const source=fs.readFileSync(new URL('../../backend/app/static/js/dashboard.js',import.meta.url),'utf8');
 const helpers=source.slice(source.indexOf('const name='),source.indexOf('async function mutate('));
@@ -82,7 +83,7 @@ async function fixture(run,{admin=false,selectedDate=date,capacity=4}={}){
     assert.fail('Unexpected request '+url);
   };
   const state={reservationDate:selectedDate,reservationOpening:false,generation:0};
-  const context={dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,editOrder:async()=>{},state,admin,el,button,all,addDays,timeLabel,request,formDialog,dialogIsBusy,document,Intl,Date:FixedDate,Promise,Map,encodeURIComponent,
+  const context={toggleClass,sumAmounts,lineAmount,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,editOrder:async()=>{},state,admin,el,button,all,addDays,timeLabel,request,formDialog,dialogIsBusy,document,Intl,Date:FixedDate,Promise,Map,encodeURIComponent,
     today:()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'}).format(new FixedDate()),
     titles:{customers:'Müşteriler',reservations:'Rezervasyonlar'},toast:(...a)=>toasts.push(a),
     table:(headers,rows)=>el('div',{},rows.flat()),status:v=>v,

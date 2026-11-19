@@ -107,6 +107,17 @@ export function segmented(label, options, current, onChange) {
     'data-value': option.value, onclick: () => onChange(option.value)},
     option.label, option.count === undefined ? null : el('span', {className: 'seg-count'}, option.count))));
 }
+// Adds or removes one class name without needing classList (works with simple DOM doubles).
+export function toggleClass(node, name, on) {
+  const set = new Set(String(node.className || '').split(/\s+/).filter(Boolean));
+  if (on) set.add(name); else set.delete(name);
+  node.className = [...set].join(' ');
+}
+// Exact sum of decimal amounts as a "123.45" string.
+export function sumAmounts(values) {
+  const total = values.reduce((sum, value) => sum + cents(value ?? '0'), 0n);
+  return `${total / 100n}.${String(total % 100n).padStart(2, '0')}`;
+}
 export function timeLabel(value) {
   if (!value) return '—';
   return String(value).replace('T', ' ').slice(0, 16);

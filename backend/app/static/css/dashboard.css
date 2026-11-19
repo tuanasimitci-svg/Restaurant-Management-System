@@ -1325,19 +1325,6 @@ dialog::backdrop {
 }
 
 /* Orders */
-.order-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: end;
-  margin-bottom: var(--space-5);
-}
-.order-filters .field {
-  flex: 1 1 150px;
-}
-.order-filters .form-error {
-  flex-basis: 100%;
-}
 .order-category-list {
   max-height: 48vh;
   overflow: auto;
@@ -1415,30 +1402,176 @@ dialog::backdrop {
   width: 100%;
   text-align: center;
 }
-.order-inline-panel {
-  padding: var(--space-4);
-  border-inline-start: 3px solid var(--turquoise-deep);
-  background: var(--sand);
-  white-space: normal;
+
+/* Orders list: status tabs, search, date/filter popovers, day-grouped table */
+.orders-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
 }
-.order-inline-panel h3 {
-  margin-bottom: var(--space-3);
+.orders-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
-.order-detail-product {
+.search-field {
   display: flex;
   align-items: center;
+  gap: var(--space-2);
+  min-width: 260px;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.search-field svg.icon {
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+}
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.search-field input:focus-visible {
+  outline: none;
+}
+.search-field:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.filter-popover {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: var(--space-3);
-  max-width: 300px;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel-bg);
 }
-.order-detail-product .order-product-media {
-  width: 64px;
-  height: 64px;
-  flex-shrink: 0;
+.filter-popover[hidden] {
+  display: none;
 }
-.order-detail-product .order-image-placeholder small {
+.filter-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.filter-fields .field {
+  width: 170px;
+}
+.filter-actions {
+  display: flex;
+  gap: var(--space-1);
+}
+.filter-popover .form-error {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+.orders .table-wrap {
+  margin-top: var(--space-2);
+}
+.orders-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.orders-table th {
+  text-align: left;
   font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--text-muted);
+  padding: 10px var(--space-3);
+  border-bottom: 1px solid var(--border-strong);
+  white-space: nowrap;
+}
+.orders-table td {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.orders-table .ra {
+  text-align: right;
+}
+.orders-table .items {
+  color: var(--text-soft);
+  white-space: normal;
+  min-width: 220px;
+}
+.order-row {
+  cursor: pointer;
+}
+.order-row:hover td,
+.order-row.is-selected td {
+  background: var(--sand);
+}
+.group-row td {
+  padding: 20px var(--space-3) var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--text-soft);
+  border-bottom: 1px solid var(--border-strong);
+}
+.row-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+.row-link:hover {
+  color: var(--link);
+}
+.is-cancelled {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+.chevron-cell {
+  width: 16px;
+  color: var(--text-faint);
+}
+.chevron-cell svg.icon {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+.order-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+.order-status i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+.order-status.is-open i {
+  background: var(--accent);
+}
+.order-status.is-billed i {
+  background: var(--terracotta);
+}
+.order-status.is-cancelled {
+  color: var(--text);
+  text-decoration: none;
+}
+.order-status.is-cancelled i {
+  background: var(--terracotta-dark);
 }
 
 /* Payments */
