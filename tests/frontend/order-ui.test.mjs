@@ -122,13 +122,13 @@ test('ADMIN and STAFF composer use the identical menu image path',async()=>{
 
 test('STAFF sections and filter put main dishes before drinks and preserve quantities',async()=>fixture(async f=>{
  await f.create();const content=f.dialog.content;
- assert.deepEqual(find(content,'h3').map(n=>n.textContent),['Ana Yemekler','İçecekler']);
+ assert.deepEqual(find(content,'h3').map(n=>n.textContent),['Main','Drink']);
  const select=find(content,'select')[0];
- assert.deepEqual(find(select,'option').map(n=>n.textContent),['All categories','Ana Yemekler','İçecekler']);
+ assert.deepEqual(find(select,'option').map(n=>n.textContent),['All categories','Main','Drink']);
  const plus=find(content,'button').find(n=>n.attrs['aria-label']==='Increase Pilav quantity');
  plus.events.click();plus.events.click();
  assert.ok(content.textContent.includes('50.00'));
- select.value='İçecekler';select.events.change();assert.deepEqual(find(content,'h3').map(n=>n.textContent),['İçecekler']);
+ select.value='Drink';select.events.change();assert.deepEqual(find(content,'h3').map(n=>n.textContent),['Drink']);
  select.value='';select.events.change();
  assert.equal(find(content,'input')[0].value,'2');
  const minus=find(content,'button').find(n=>n.attrs['aria-label']==='Decrease Pilav quantity');minus.events.click();

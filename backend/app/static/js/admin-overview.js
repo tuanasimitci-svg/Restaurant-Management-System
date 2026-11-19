@@ -12,7 +12,7 @@ export function presetRange(preset,day=today()) {
   return {preset:'today',start:day,end:day};
 }
 export function groupedCategories(rows,maxSlices=6) {
-  const sorted=rows.filter(r=>cents(r.revenue)>0n).map(r=>({...r})).sort((a,b)=>cents(a.revenue)>cents(b.revenue)?-1:cents(a.revenue)<cents(b.revenue)?1:a.category.localeCompare(b.category,'tr'));
+  const sorted=rows.filter(r=>cents(r.revenue)>0n).map(r=>({...r})).sort((a,b)=>cents(a.revenue)>cents(b.revenue)?-1:cents(a.revenue)<cents(b.revenue)?1:a.category.localeCompare(b.category,'en'));
   if(sorted.length<=maxSlices)return sorted;
   const total=sorted.reduce((sum,r)=>sum+cents(r.revenue),0n);
   const primary=[],other=[];

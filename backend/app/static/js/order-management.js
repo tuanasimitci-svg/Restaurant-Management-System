@@ -37,14 +37,9 @@ export function editPreview(order, quantities, menu, additions) {
   return `${total/100n}.${String(total%100n).padStart(2,'0')}`;
 }
 
-// Normalize display categories without changing stored menu data.
+// Category label as stored (whitespace normalized); the shared order lives in menu-management.js.
 export function orderCategory(value) {
-  const key=String(value || '').trim().toLocaleLowerCase('tr-TR');
-  if (['main','main course','main courses','ana yemek','ana yemekler'].includes(key)) return 'Ana Yemekler';
-  if (['drink','drinks','beverage','beverages','içecek','içecekler'].includes(key)) return 'İçecekler';
-  if (['dessert','desert','tatlı','tatlılar'].includes(key)) return 'Tatlılar';
-  if (['starter','starters','başlangıç','başlangıçlar'].includes(key)) return 'Başlangıçlar';
-  return String(value || '').trim() || 'Other';
+  return String(value || '').replace(/\s+/g, ' ').trim() || 'Other';
 }
 
 export function orderCategories(menu) {

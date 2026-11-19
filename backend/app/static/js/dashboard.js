@@ -33,7 +33,7 @@ async function entities(kind){const endpoint={menu:'/menu-items',employees:'/emp
  if(kind==='employees'){key='employee_id';specs=[text('employee_code','Staff code',30),...customerSpecs.filter(s=>s.name!=='phone'),{name:'role',label:'Role',options:Object.entries(job)},date('hired_on','Start date'),checkbox('is_active','Active')];headers=['Name','Role','Status'];cells=r=>[name(r),job[r.role],r.is_active?'Active':'Inactive'];}
  const edit=row=>formDialog(row?'Edit':'New record',specs,row||{is_active:true,is_available:true,hired_on:today()},data=>mutate(row?`${endpoint}/${row[key]}`:endpoint,row?'PATCH':'POST',data));
  const body=table([...headers,'Actions'],rows.map(r=>[...cells(r),el('div',{className:'row-actions'},button('Edit',()=>edit(r)),kind!=='customers'?button((r.is_active??r.is_available)?'Deactivate':'Activate',()=>confirmDialog('Change status','Change the status of this record?',()=>mutate(`${endpoint}/${r[key]}`,'PATCH',{[kind==='menu'?'is_available':'is_active']:!(r.is_active??r.is_available)}))):null,button('Delete',()=>confirmDialog('Delete record','Records used in past transactions cannot be deleted. Delete it?',()=>mutate(`${endpoint}/${r[key]}`,'DELETE'),'danger'),'danger'))]));
- const search=el('input',{type:'search',placeholder:'Search…','aria-label':'Search records',oninput:e=>body.querySelectorAll?.('tbody tr').forEach(tr=>{tr.hidden=!tr.textContent.toLocaleLowerCase('tr-TR').includes(e.target.value.toLocaleLowerCase('tr-TR'));})});
+ const search=el('input',{type:'search',placeholder:'Search…','aria-label':'Search records',oninput:e=>body.querySelectorAll?.('tbody tr').forEach(tr=>{tr.hidden=!tr.textContent.toLocaleLowerCase('en-US').includes(e.target.value.toLocaleLowerCase('en-US'));})});
  return {actions:[button('New record',()=>edit(null),'primary')],body:el('div',{},search,body)};}
 function menuEntities(rows){
  const categories=menuCategories(rows);
@@ -327,8 +327,8 @@ async function ordersPage(){
  const headers=['No','Table','Time','Duration','Items',...(admin?['Waiter']:[]),'Amount','Status'];
  const columns=headers.length+1;
  const search=el('input',{type:'search',placeholder:'Order no., table or waiter','aria-label':'Search orders',value:state.orderSearch||'',oninput:e=>{state.orderSearch=e.target.value;draw();}});
- const matches=order=>{const q=String(state.orderSearch||'').trim().toLocaleLowerCase('tr-TR');if(!q)return true;
-  return [`#${order.order_id}`,String(order.order_id),orderTableLabel(order),admin?String(order.order_employee_name||''):''].some(v=>v.toLocaleLowerCase('tr-TR').includes(q));};
+ const matches=order=>{const q=String(state.orderSearch||'').trim().toLocaleLowerCase('en-US');if(!q)return true;
+  return [`#${order.order_id}`,String(order.order_id),orderTableLabel(order),admin?String(order.order_employee_name||''):''].some(v=>v.toLocaleLowerCase('en-US').includes(q));};
  const range=state.orderFilters||{};
  const dateLabel=range.start||range.end?[range.start?dayMonth(range.start):'…',range.end?dayMonth(range.end):'…'].join(' – '):'All dates';
  const datePopover=orderFilterPopover('order-date-filter',[{name:'start',label:'Start',type:'date'},{name:'end',label:'End',type:'date'}]);

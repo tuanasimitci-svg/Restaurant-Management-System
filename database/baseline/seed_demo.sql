@@ -33,22 +33,22 @@ INSERT INTO Employees(employee_id,employee_code,first_name,last_name,role,email,
 (1006,'EMP-K02','Cemal','Ateş','CHEF',NULL,'2023-08-01',FALSE);
 -- I06: food menu with exact two-decimal prices.
 INSERT INTO Menu_Items(menu_item_id,item_code,item_name,category,current_price,image_path) VALUES
-(1001,'SOUP-01','Mercimek Çorbası','Çorbalar',145.00,'uploads/menu/8d07aab2f1924ddb92d25b2c57bae9c3.png'),
-(1002,'SALAD-01','Çoban Salata','Salatalar',165.00,'uploads/menu/d2454187308041cfb44ccb4f7fe405f8.png'),
-(1003,'MAIN-01','Adana Kebap','Izgaralar',420.00,'uploads/menu/46d01cceca59422384f3a6e02f9cbb9b.png'),
-(1004,'MAIN-02','Tavuk Şiş','Izgaralar',345.00,'uploads/menu/634b22e0fc54472fa5fbc54dce9ba2d7.png'),
-(1005,'MAIN-03','Lahmacun','Pideler',185.00,NULL),
-(1006,'DESSERT-01','Fırın Sütlaç','Tatlılar',135.00,'uploads/menu/9d258a5909d84d538ec307e6b233de55.png');
+(1001,'SOUP-01','Lentil Soup','Soups',145.00,'uploads/menu/8d07aab2f1924ddb92d25b2c57bae9c3.png'),
+(1002,'SALAD-01','Shepherd''s Salad','Salads',165.00,'uploads/menu/d2454187308041cfb44ccb4f7fe405f8.png'),
+(1003,'MAIN-01','Adana Kebab','Grills',420.00,'uploads/menu/46d01cceca59422384f3a6e02f9cbb9b.png'),
+(1004,'MAIN-02','Chicken Shish','Grills',345.00,'uploads/menu/634b22e0fc54472fa5fbc54dce9ba2d7.png'),
+(1005,'MAIN-03','Lahmacun','Pide',185.00,NULL),
+(1006,'DESSERT-01','Rice Pudding','Desserts',135.00,'uploads/menu/9d258a5909d84d538ec307e6b233de55.png');
 -- I07: drinks and an unavailable item that has never been ordered.
 INSERT INTO Menu_Items(menu_item_id,item_code,item_name,category,current_price,is_available,image_path) VALUES
-(1007,'DRINK-01','Çay','İçecekler',27.50,TRUE,'uploads/menu/5c640ee80c27452ca8d1efc1608ea23f.png'),
-(1008,'DRINK-02','Ayran','İçecekler',47.50,TRUE,'uploads/menu/2f29af513fc442c7a3052d5d3676b082.png'),
-(1009,'DRINK-03','Türk Kahvesi','İçecekler',95.00,TRUE,'uploads/menu/1f6ee4ea540f48d4ada854ffe665e237.png'),
-(1010,'SPECIAL-01','Sigara Böreği','Ara Sıcaklar',155.00,FALSE,NULL);
+(1007,'DRINK-01','Turkish Tea','Drinks',27.50,TRUE,'uploads/menu/5c640ee80c27452ca8d1efc1608ea23f.png'),
+(1008,'DRINK-02','Ayran','Drinks',47.50,TRUE,'uploads/menu/2f29af513fc442c7a3052d5d3676b082.png'),
+(1009,'DRINK-03','Turkish Coffee','Drinks',95.00,TRUE,'uploads/menu/1f6ee4ea540f48d4ada854ffe665e237.png'),
+(1010,'SPECIAL-01','Cigar Börek','Starters',155.00,FALSE,NULL);
 
 -- Additional synthetic placeholder-only catalog example; no real account data.
 INSERT INTO Menu_Items(menu_item_id,item_code,item_name,category,current_price,image_path)
-VALUES(1011,'0125','Fıstıklı Baklava','Tatlılar',265.00,NULL);
+VALUES(1011,'0125','Pistachio Baklava','Desserts',265.00,NULL);
 
 -- I08: completed, seated, future, cancelled and no-show bookings.
 -- Intervals are half-open: bookings 1003 and 1005 are back-to-back.
@@ -69,8 +69,8 @@ INSERT INTO Orders(order_id,customer_id,table_id,employee_id,order_type,ordered_
 (1006,1005,NULL,1002,'TAKEAWAY','2026-10-10 14:00:00');
 -- I10: unit_price intentionally omitted; trigger captures the current menu price.
 INSERT INTO Order_Items(order_id,line_number,menu_item_id,quantity,notes) VALUES
-(1001,1,1003,2,'Bir porsiyon soğansız'),(1001,2,1008,2,NULL),(1001,3,1006,1,NULL),
-(1002,1,1005,1,'Paket servis'),(1002,2,1009,2,NULL),
+(1001,1,1003,2,'One portion without onion'),(1001,2,1008,2,NULL),(1001,3,1006,1,NULL),
+(1002,1,1005,1,'Takeaway box'),(1002,2,1009,2,NULL),
 (1003,1,1001,2,NULL),(1003,2,1004,2,NULL),(1003,3,1008,2,NULL),
 (1004,1,1002,1,NULL),(1004,2,1007,2,NULL),
 (1005,1,1003,1,NULL),(1005,2,1008,1,NULL);
