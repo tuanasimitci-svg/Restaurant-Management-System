@@ -310,22 +310,6 @@ export function infoDialog(title, content) {
   document.getElementById('dialog-body').replaceChildren(content, el('div', {className:'form-actions'}, button('Close', closeDialog)));
   if (!dialog.open) dialog.showModal();
 }
-export function revenueChart(rows, title = 'Daily sales') {
-  if (!rows.length) return empty('No sales in this period');
-  // Chart coordinates use Number only for visualization; no financial writes/calculations use it.
-  const maximum = Math.max(...rows.map(r => Number(r.sales_amount)), 1);
-  const width = 600, height = 180, padding = 32, inner = width - padding * 2;
-  const chart = svg('svg', {class:'chart', viewBox:`0 0 ${width} ${height}`, role:'img', 'aria-label':title}, svg('title', {}, title));
-  for (const y of [20,60,100,140]) chart.append(svg('line', {class:'chart-grid',x1:padding,x2:width-padding,y1:y,y2:y}));
-  const step = inner / rows.length;
-  rows.forEach((row, index) => {
-    const barHeight = Number(row.sales_amount) / maximum * 115;
-    const x = padding + index * step + step * .2;
-    chart.append(svg('rect', {class:'chart-bar', x,y:140-barHeight,width:Math.max(step*.6,1),height:barHeight,rx:4}, svg('title', {}, `${row.sales_date}: ${money(row.sales_amount)}, ${row.order_count} orders`)));
-    if (rows.length <= 10 || index % Math.ceil(rows.length/8) === 0) chart.append(svg('text', {class:'chart-label',x:padding+index*step+step/2,y:163,'text-anchor':'middle'}, row.sales_date.slice(5)));
-  });
-  return el('div', {}, chart, el('details', {}, el('summary', {}, 'Show table'), table(['Date','Order','Revenue'],rows.map(r => [r.sales_date,r.order_count,money(r.sales_amount)]),'Daily sales data')));
-}
 
 // Status with a coloured dot ("On sale", "Confirmed", …). tone picks the dot colour class.
 export function dotStatus(text, tone = '') {
@@ -418,7 +402,7 @@ export function listView(label, headers, entries, emptyNode) {
     const tr = el('tr', {className: ['order-row', entry.className].filter(Boolean).join(' '), onclick: event => {
       if (event?.target?.closest?.('button,a,input,select')) return;
       entry.open?.(tr.querySelector?.('button'));
-    }}, cells, el('td', {className: entry.actions ? 'row-tools' : 'chevron-cell'}, entry.actions || icon('chevron')));
+    }}, cells, entry.actions ? el('td', {className: 'row-tools'}, entry.actions) : el('td', {className: 'chevron-cell'}, entry.open ? icon('chevron') : null));
     if (!entry.open) toggleClass(tr, 'order-row', false);
     const m = entry.mobile || {};
     const content = [

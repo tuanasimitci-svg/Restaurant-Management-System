@@ -200,12 +200,10 @@ b {
 /* Amounts, quantities, dates and times line up in columns. */
 .data-table td,
 .stat-value,
-.bill-row,
 .order-product-price,
 .order-quantity input,
 .quantity-stepper input,
 .dashboard-live,
-.report-pagination,
 .chart-label,
 input[type=number],
 input[type=date],
@@ -786,17 +784,6 @@ textarea {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-}
-.bill-row {
-  display: flex;
-  justify-content: space-between;
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-}
-.bill-row.total {
-  font-size: var(--text-2xl);
-  font-weight: var(--weight-semibold);
-  color: var(--text);
 }
 
 /* Empty / error states */
@@ -1720,46 +1707,6 @@ dialog::backdrop {
 }
 
 /* Reports */
-.category-revenue {
-  display: grid;
-  grid-template-columns: minmax(180px, 280px) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-5);
-}
-.revenue-pie {
-  display: block;
-  width: 100%;
-  max-width: 280px;
-  margin: auto;
-}
-.category-key {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.category-key svg {
-  flex-shrink: 0;
-}
-.report-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-4);
-  margin-top: var(--space-4);
-}
-.report-filters {
-  display: flex;
-  align-items: end;
-  gap: var(--space-3);
-  margin-bottom: var(--space-5);
-  flex-wrap: wrap;
-}
-.report-filters .field {
-  width: 180px;
-}
-.report-filters .form-error {
-  flex-basis: 100%;
-}
 
 /* Overview: "now" strip, period summary, bars and lists separated by 1px lines */
 .overview {
@@ -2017,22 +1964,11 @@ dialog::backdrop {
   .noscript {
     left: 0;
   }
-  .report-filters .field {
-    flex: 1;
-    min-width: 140px;
-  }
   .chart {
     height: 170px;
   }
   .login-card {
     padding: var(--space-5);
-  }
-  .category-revenue {
-    grid-template-columns: 1fr;
-  }
-  .report-pagination {
-    justify-content: center;
-    flex-wrap: wrap;
   }
 }
 @media (max-width:768px) {
@@ -2392,6 +2328,62 @@ dialog::backdrop {
   border: 0;
   background: transparent;
   font-size: var(--text-xs);
+}
+/* Sales reports: daily revenue columns */
+.reports .kpis {
+  margin-top: var(--space-5);
+}
+.report-section {
+  margin-top: 28px;
+}
+.day-chart-wrap {
+  overflow-x: auto;
+}
+.day-chart {
+  display: grid;
+  grid-template-columns: repeat(var(--days), minmax(48px, 1fr));
+  gap: var(--space-4);
+  height: 220px;
+  min-width: calc(var(--days) * 64px);
+}
+.dcol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.dv,
+.dl {
+  font-size: var(--text-xs);
+  text-align: center;
+  white-space: nowrap;
+}
+.dv {
+  min-height: 18px;
+  color: var(--text-soft);
+}
+.dl {
+  color: var(--text-muted);
+}
+.dtrack {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 3px;
+  background: var(--sand);
+}
+.dfill {
+  width: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.dcol.is-today .dl {
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+}
+.dcol.is-future .dtrack {
+  background: transparent;
+  border: 1px dashed var(--border-strong);
 }
 @media (prefers-reduced-motion:reduce) {
   *,

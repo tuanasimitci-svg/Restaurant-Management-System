@@ -1,4 +1,5 @@
-import {el,svg,money,cents,today,addDays,timeLabel,status,request,all,button,empty,panel,table,field,values,revenueChart} from './core.js';
+import {el,money,cents,today,addDays,request,all,button,empty,field,values,segmented,listView,dayMonth,dayShort,weekdayShort} from './core.js';
+import {categoryBars} from './admin-overview.js';
 
 export function dateRange(start, end) {
   const valid = value => !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && value >= '1000-01-01' && value <= '9999-12-30' && new Date(`${value}T12:00:00Z`).toISOString().slice(0,10) === value);
@@ -6,81 +7,96 @@ export function dateRange(start, end) {
   return {start, end};
 }
 
-export function paymentQuery(filters, offset = 0) {
-  dateRange(filters.start_date, filters.end_date);
-  if (filters.table_number && (!/^\d+$/.test(filters.table_number) || Number(filters.table_number) < 1 || Number(filters.table_number) > 65535)) throw new Error('Table number must be between 1 and 65535.');
-  const query = new URLSearchParams({limit:'51',offset:String(offset)});
-  for (const name of ['table_number','start_date','end_date']) if (filters[name]) query.set(name,filters[name]);
-  return query.toString();
+const PERIODS = [['today','Today'],['week','This week'],['month','This month'],['custom','Custom range']];
+const PERIOD_NAMES = Object.fromEntries(PERIODS);
+// Whole calendar periods: a week runs Monday–Sunday, a month from the 1st to its last day.
+export function salesPeriod(preset, day = today(), custom = {}) {
+  if (preset === 'week') { const offset = (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7; return {preset, start: addDays(day, -offset), end: addDays(day, 6 - offset)}; }
+  if (preset === 'month') { const next = new Date(`${day.slice(0, 7)}-01T12:00:00Z`); next.setUTCMonth(next.getUTCMonth() + 1); return {preset, start: `${day.slice(0, 7)}-01`, end: addDays(next.toISOString().slice(0, 10), -1)}; }
+  if (preset === 'custom' && custom.start && custom.end) return {preset, start: custom.start, end: custom.end};
+  if (preset === 'custom') return {preset, start: day, end: day};
+  return {preset: 'today', start: day, end: day};
 }
-
-// Brand chart palette; the values live in dashboard.css (--chart-1 … --chart-8).
-const colors = Array.from({length:8},(_,i)=>`var(--chart-${i+1})`);
-export function categoryShares(rows) {
-  const positive = rows.filter(row => cents(row.revenue) > 0n);
-  const total = positive.reduce((sum,row) => sum+cents(row.revenue),0n);
-  return positive.map((row,index) => ({...row,color:colors[index%colors.length],fraction:Number(cents(row.revenue))/Number(total),percentage:`${(cents(row.revenue)*10000n+total/2n)/total/100n}.${String((cents(row.revenue)*10000n+total/2n)/total%100n).padStart(2,'0')}%`}));
+export function periodDays(range) {
+  return Math.round((Date.parse(`${range.end}T12:00:00Z`) - Date.parse(`${range.start}T12:00:00Z`)) / 86400000) + 1;
 }
-
-export function categoryPie(rows,{formatMoney=money,emptyMessage='No sales in this period.'}={}) {
-  const shares=categoryShares(rows);
-  if (!shares.length) return el('div',{className:'dashboard-chart-empty',role:'status'},el('strong',{},'No revenue breakdown'),el('p',{},emptyMessage));
-  const chart=svg('svg',{viewBox:'0 0 240 240',class:'revenue-pie',role:'img','aria-label':'Revenue by category. Amounts and shares are in the table next to it.'});
-  let angle=-Math.PI/2;
-  for (const row of shares) {
-    const end=angle+row.fraction*Math.PI*2;
-    const shape=shares.length===1?svg('circle',{cx:120,cy:120,r:105,style:`fill:${row.color}`}):svg('path',{d:`M120 120 L${120+105*Math.cos(angle)} ${120+105*Math.sin(angle)} A105 105 0 ${row.fraction>0.5?1:0} 1 ${120+105*Math.cos(end)} ${120+105*Math.sin(end)} Z`,style:`fill:${row.color}`,tabindex:0});
-    shape.append(svg('title',{},`${row.category}: ${formatMoney(row.revenue)} (${row.percentage})`));chart.append(shape);angle=end;
-  }
-  return el('div',{className:'category-revenue'},chart,table(['Category','Revenue','Pay'],shares.map(row=>[
-    el('span',{className:'category-key'},svg('svg',{width:16,height:16,'aria-hidden':'true'},svg('rect',{width:16,height:16,rx:3,style:`fill:${row.color}`})),row.category),formatMoney(row.revenue),row.percentage
-  ]),'Revenue by category'));
+// "16–22 November", "28 October – 3 November", "19 November"
+export function rangeLabel(start, end) {
+  if (start === end) return dayMonth(start);
+  const [sy, sm] = start.split('-'), [ey, em] = end.split('-');
+  if (sy === ey && sm === em) return `${Number(start.slice(8))}–${dayMonth(end)}`;
+  if (sy === ey) return `${dayMonth(start)} – ${dayMonth(end)}`;
+  return `${dayMonth(start)} ${sy} – ${dayMonth(end)} ${ey}`;
 }
-
-function rangeForm(specs, initial, onApply, onClear) {
-  const fields=specs.map(spec=>field(spec,initial[spec.name]||''));
-  const error=el('p',{role:'alert',className:'form-error'});
-  const form=el('form',{className:'report-filters'},fields.map(f=>f.wrapper),el('button',{type:'submit',className:'button primary'},'Filter'),button('Clear filters',onClear),error);
-  form.addEventListener('submit',event=>{event.preventDefault();if(!form.reportValidity())return;try{onApply(values(fields));error.textContent='';}catch(e){error.textContent=e.message;}});
-  return form;
+export const wholeMoney = value => `₺${Math.round(Number(value) || 0).toLocaleString('en-US')}`;
+export function bestDay(rows) {
+  return rows.filter(r => cents(r.sales_amount) > 0n).reduce((best, r) => !best || cents(r.sales_amount) > cents(best.sales_amount) ? r : best, null);
 }
-const dates=[{name:'start_date',label:'Start date',type:'date'},{name:'end_date',label:'End date (inclusive)',type:'date'}];
-const failure=(error,retry)=>el('div',{role:'alert',className:'error-state'},el('p',{},error.message),button('Try again',retry));
-
-export async function createPaymentHistory(state, render) {
-  const filters=state.paymentFilters||{},offset=state.paymentOffset||0;
-  const apply=data=>{paymentQuery(data);state.paymentFilters=data;state.paymentOffset=0;render();};
-  const form=rangeForm([{name:'table_number',label:'Table number',type:'number',min:1,maximum:65535},...dates],filters,apply,()=>apply({}));
-  const result=el('div',{},form);
-  try {
-    const rows=await request(`/reports/payments?${paymentQuery(filters,offset)}`),visible=rows.slice(0,50);
-    result.append(visible.length?table(['Table','Order','Payment reference','Method','Amount','Order status','Received by','Bill','Paid at'],visible.map(p=>[
-      p.table_number==null?'No table':`Table ${p.table_number}`,`#${p.order_id}`,p.payment_reference,
-      {CASH:'Cash',CARD:'Card',BANK_TRANSFER:'Bank transfer'}[p.method]||p.method,money(p.amount),p.order_status?status(p.order_status):'—',
-      [p.first_name,p.last_name].filter(Boolean).join(' ')||'Legacy record',p.username||'Legacy record · no account',timeLabel(p.paid_at)
-    ]),'Filtered payment history'):empty('No payments'));
-    const prev=button('Previous',()=>{state.paymentOffset=Math.max(0,offset-50);render();});prev.disabled=offset===0;
-    const next=button('Next',()=>{state.paymentOffset=offset+50;render();});next.disabled=rows.length<=50||offset>=1000000;
-    result.append(el('nav',{'aria-label':'Payment history pages',className:'report-pagination'},prev,el('span',{'aria-live':'polite'},`Page ${offset/50+1}`),next));
-  } catch(e) { result.append(failure(e,render)); }
-  return panel('Payment history',null,result);
+// Vertical bars per day: value on top, "Mon 16" below; today in bold; days after today dashed and empty.
+export function dailyColumns(rows, range, currentDay = today()) {
+  const map = new Map(rows.map(r => [String(r.sales_date).slice(0, 10), r]));
+  const length = periodDays(range);
+  const series = length <= 62 ? Array.from({length}, (_, i) => addDays(range.start, i)) : [...map.keys()].sort();
+  const max = series.reduce((m, d) => { const c = cents(map.get(d)?.sales_amount ?? '0'); return c > m ? c : m; }, 1n);
+  const label = d => `${weekdayShort(d)} ${Number(d.slice(8))}`;
+  const spoken = series.filter(d => d <= currentDay).map(d => `${label(d)}: ${money(map.get(d)?.sales_amount ?? '0')}`).join(', ');
+  const chart = el('div', {className: 'day-chart', role: 'img', 'aria-label': `Daily revenue. ${spoken || 'No days yet'}.`, style: `--days:${series.length}`},
+    series.map(d => {
+      const future = d > currentDay, amount = map.get(d)?.sales_amount ?? '0';
+      const height = future ? 0 : Number(cents(amount) * 10000n / max) / 100;
+      return el('div', {className: `dcol${future ? ' is-future' : ''}${d === currentDay ? ' is-today' : ''}`, 'aria-hidden': 'true'},
+        el('span', {className: 'dv num'}, future ? '' : wholeMoney(amount)),
+        el('span', {className: 'dtrack'}, future ? null : el('span', {className: 'dfill', style: `height:${height}%`})),
+        el('span', {className: 'dl'}, label(d), d === currentDay ? ' · today' : ''));
+    }));
+  return el('div', {className: 'day-chart-wrap'}, chart);
 }
+const failure = (error, retry) => el('div', {role: 'alert', className: 'error-state'}, el('p', {}, error.message), button('Try again', retry));
+const sectionHead = title => el('div', {className: 'section-head'}, el('h2', {}, title));
 
 export async function createReportsPage(state, render) {
-  const filters=state.salesFilters||{start_date:today(),end_date:today()};
-  const apply=data=>{dateRange(data.start_date,data.end_date);state.salesFilters=data;render();};
-  const form=rangeForm(dates,filters,apply,()=>apply({}));
-  const body=el('div',{},form);
+  const currentDay = today();
+  const preset = PERIOD_NAMES[state.salesPeriod] ? state.salesPeriod : 'week';
+  const range = salesPeriod(preset, currentDay, state.salesCustom || {});
+  const periodSeg = segmented('Period', PERIODS.map(([value, label]) => ({value, label})), preset, value => {
+    if (value === 'custom' && !state.salesCustom) state.salesCustom = {start: range.start, end: range.end};
+    state.salesPeriod = value; render();
+  });
+  // "Custom range" shows the existing start/end fields; a change applies as soon as both are valid.
+  let custom = null;
+  if (preset === 'custom') {
+    const dates = [field({name: 'start_date', label: 'Start', type: 'date', required: true}, range.start), field({name: 'end_date', label: 'End', type: 'date', required: true}, range.end)];
+    const error = el('p', {role: 'alert', className: 'form-error'});
+    const apply = () => { try { const d = values(dates); if (!d.start_date || !d.end_date) return; dateRange(d.start_date, d.end_date); error.textContent = ''; state.salesCustom = {start: d.start_date, end: d.end_date}; render(); } catch (e) { error.textContent = e.message; } };
+    dates.forEach(f => f.input.addEventListener('change', apply));
+    custom = el('div', {className: 'dashboard-dates'}, dates.map(f => f.wrapper), error);
+  }
+  const meta = `${PERIOD_NAMES[preset]} · ${rangeLabel(range.start, range.end)}`;
+  const body = el('div', {className: 'reports'}, el('div', {className: 'order-tabs'}, periodSeg), custom);
   try {
-    dateRange(filters.start_date,filters.end_date);
-    const query=new URLSearchParams();
-    if(filters.start_date)query.set('start',`${filters.start_date}T00:00:00`);
-    if(filters.end_date)query.set('end',`${addDays(filters.end_date,1)}T00:00:00`);
-    const [summary,sales,categories,top]=await Promise.all([request(`/reports/revenue?${query}`),all(`/reports/daily-sales?${query}`),request(`/reports/category-revenue?${query}`),all(`/reports/top-items?${query}`)]);
-    body.append(el('div',{className:'stats'},[['Total revenue',money(summary.total_revenue)],['Completed orders',summary.order_count],['Average order',money(summary.average_order_amount)]].map(([title,value])=>el('div',{className:'stat'},el('div',{className:'stat-label'},title),el('div',{className:'stat-value'},value)))),
-      panel('Revenue by category',null,categoryPie(categories)),
-      panel('Daily sales',null,revenueChart(sales)),
-      panel('Item sales',null,table(['Item','Qty','Revenue'],top.map(r=>[r.item_name,r.quantity_sold,money(r.item_revenue)]),'Item sales report')));
-  } catch(e) { body.append(failure(e,render)); }
-  return {actions:[],body};
+    dateRange(range.start, range.end);
+    const query = new URLSearchParams({start: `${range.start}T00:00:00`, end: `${addDays(range.end, 1)}T00:00:00`});
+    const [summary, sales, categories, top, menu, orders] = await Promise.all([
+      request(`/reports/revenue?${query}`), all(`/reports/daily-sales?${query}`), request(`/reports/category-revenue?${query}`),
+      request(`/reports/top-items?${query}&limit=10`), all('/menu-items').catch(() => []), all('/orders').catch(() => null)]);
+    const multiDay = periodDays(range) > 1;
+    const cancelled = orders ? orders.filter(o => o.status === 'CANCELLED' && String(o.ordered_at).slice(0, 10) >= range.start && String(o.ordered_at).slice(0, 10) <= range.end).length : null;
+    const best = multiDay ? bestDay(sales) : null;
+    const kpi = (label, value, sub) => el('div', {}, el('p', {className: 'kpi-label'}, label), el('div', {className: 'kpi-value num'}, value), sub ? el('div', {className: 'kpi-sub'}, sub) : null);
+    body.append(el('div', {className: 'kpis'},
+      kpi('Revenue', money(summary.total_revenue), 'closed orders'),
+      kpi('Completed orders', String(summary.order_count), cancelled === null ? null : `${cancelled} cancelled`),
+      kpi('Average bill', money(summary.average_order_amount)),
+      multiDay ? kpi('Best day', best ? weekdayShort(best.sales_date) : '—', best ? money(best.sales_amount) : null) : null));
+    if (multiDay) body.append(el('section', {className: 'report-section'}, sectionHead('Daily revenue'), dailyColumns(sales, range, currentDay)));
+    const categoryOf = new Map(menu.map(m => [m.menu_item_id, m.category]));
+    const topList = listView('Top items', [['#', 'num'], 'Item', 'Category', ['Sold', 'num ra'], ['Revenue', 'ra']], top.map((r, i) => ({
+      cells: [[String(i + 1), 'num muted'], [r.item_name], [categoryOf.get(r.menu_item_id) || '—', 'muted'], [String(r.quantity_sold), 'num ra'], [money(r.item_revenue), 'num ra']],
+      mobile: {title: `${i + 1}. ${r.item_name}`, aside: el('span', {className: 'num'}, money(r.item_revenue)), meta: [categoryOf.get(r.menu_item_id), `${r.quantity_sold} sold`].filter(Boolean).join(' · ')}})),
+      empty('No sales in this period'));
+    body.append(el('div', {className: 'overview-columns'},
+      el('section', {}, sectionHead('Revenue by category'), categoryBars(categories)),
+      el('section', {}, sectionHead('Top items'), topList.node)));
+  } catch (e) { body.append(failure(e, render)); }
+  return {meta, actions: [], body};
 }
