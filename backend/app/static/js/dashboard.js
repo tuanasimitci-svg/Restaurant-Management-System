@@ -223,8 +223,12 @@ async function floor(){const TABLE_FILTERS=[['all','Tümü'],['occupied','Dolu']
    const visible=details.filter(Boolean);
    if(!visible.length){box.replaceChildren(empty('Bu masada aktif sipariş yok.'));return;}
    box.replaceChildren(...visible.map(row=>row.error?el('p',{role:'alert',className:'form-error'},`Sipariş #${row.order_id} alınamadı: ${row.error.message}`):orderBlock(row)));
-   const editable=visible.find(row=>!row.error&&row.status==='OPEN'&&cents(row.paid_amount)===0n);
-   actions.replaceChildren(...[button('Ödeme al',()=>openTablePayments(t.table_id,t.table_number),'primary'),editable?button('Ürün ekle',()=>editOrder(editable.order_id),'secondary','plus'):null].filter(Boolean));
+   // Open order: prepare the bill first (existing bill flow); billed order: take payment.
+   const open=visible.find(row=>!row.error&&row.status==='OPEN'&&cents(row.paid_amount)===0n);
+   const billed=visible.find(row=>!row.error&&row.status==='BILLED'&&cents(row.balance_due)>0n);
+   const prepare=open?button('Hesabı hazırla',()=>confirmDialog('Hesabı Hazırla','Ürünler artık değiştirilemeyecek. Devam edilsin mi?',()=>mutate(`/orders/${open.order_id}/bill`,'POST',{})),'primary'):null;
+   const pay=billed?button('Ödeme al',()=>openTablePayments(t.table_id,t.table_number),open?'secondary':'primary'):null;
+   actions.replaceChildren(...[prepare,pay,open?button('Ürün ekle',()=>editOrder(open.order_id),'secondary','plus'):null].filter(Boolean));
   }catch(error){box.replaceChildren(el('p',{role:'alert',className:'form-error'},`Siparişler yüklenemedi: ${error.message}`),button('Yeniden Dene',()=>loadTableOrders(t,box,actions)));}
  }
  function orderBlock(row){
@@ -357,9 +361,9 @@ async function ordersPage(){
     el('div',{className:'panel-row'},el('span',{className:'panel-label'},'Ödenen'),el('span',{className:'num'},money(row.paid_amount))),
     el('div',{className:'panel-row is-total'},el('span',{},'Kalan'),el('span',{className:'num'},money(row.balance_due))));
    const actions=el('div',{className:'panel-actions'},
-    editable?button('Düzenle',()=>editOrder(row.order_id),'primary'):null,
-    row.status==='BILLED'?(row.table_id?button('Ödeme al',()=>openTablePayments(row.table_id,row.table_number??order.table_number),'primary'):go('payments','Ödeme al')):null,
-    editable?button('Hesabı hazırla',()=>confirmDialog('Hesabı Hazırla','Ürünler artık değiştirilemeyecek. Devam edilsin mi?',()=>mutate(`/orders/${row.order_id}/bill`,'POST',{})),'secondary'):null,
+    editable?button('Hesabı hazırla',()=>confirmDialog('Hesabı Hazırla','Ürünler artık değiştirilemeyecek. Devam edilsin mi?',()=>mutate(`/orders/${row.order_id}/bill`,'POST',{})),'primary'):null,
+    row.status==='BILLED'?(row.table_id?button('Ödeme al',()=>openTablePayments(row.table_id,row.table_number??order.table_number),'primary'):el('a',{href:'/payments',className:buttonClass('primary')},'Ödeme al')):null,
+    editable?button('Düzenle',()=>editOrder(row.order_id),'secondary'):null,
     ['OPEN','BILLED'].includes(row.status)&&unpaid?button('Siparişi iptal et',()=>confirmDialog('Sipariş İptali','Ödenmemiş sipariş iptal edilsin mi?',()=>mutate(`/orders/${row.order_id}/cancel`,'POST',{}),'danger'),'danger'):null);
    body.replaceChildren(facts,lines,totals,actions);
   }catch(error){if(version!==panelVersion)return;body.replaceChildren(el('p',{role:'alert',className:'form-error'},`Ürünler yüklenemedi: ${error.message}`),button('Yeniden Dene',()=>openOrder(order,{focus:false})));}

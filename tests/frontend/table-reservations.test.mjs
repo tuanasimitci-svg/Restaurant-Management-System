@@ -65,6 +65,7 @@ async function fixture(run,{admin=false,date=day,tables=[tableRow()],reservation
     render:()=>{renders++;},createOrder:async id=>effects.push(['createOrder',id]),
     location:{},history:{pushState:(...args)=>effects.push(['navigate',...args])},
     numeric:()=>({}),checkbox:()=>({}),formDialog:(title,specs,row,submit)=>submit({capacity:6,is_active:true}),
+    confirmDialog:(title,description,onConfirm)=>{effects.push(['confirm',title]);return onConfirm();},
     mutate:async(...args)=>effects.push(['mutate',...args])};
   vm.createContext(context);vm.runInContext(renderers,context);
   const load=()=>vm.runInContext('floor()',context),loadBookings=()=>vm.runInContext('bookings()',context);
@@ -114,7 +115,7 @@ test('orders determine Dolu; seated reservations remain separate and prevent ord
   await fixture(async f=>{
     const view=await f.load(),tiles=tilesOf(view);
     assert.equal(statusText(tiles[0]),'Durum: Dolu');
-    await openTile(view,0);assert.ok(panelButton(view,'Ödeme al'));
+    await openTile(view,0);assert.ok(panelButton(view,'Hesabı hazırla'));
     assert.equal(statusText(tiles[1]),'Durum: Boş');
     await openTile(view,1);assert.equal(panelButton(view,'Sipariş aç').disabled,true);
     for(const tile of tiles)assert.equal(reserved(tile),true);
@@ -181,7 +182,7 @@ test('order and ADMIN settings actions retain table IDs and role restrictions',a
     await panelButton(view,'Ödeme al').events.click();assert.equal(f.state.paymentGroup,'table:2');assert.equal(f.state.paymentOrder,null);
     assert.equal(f.effects.find(e=>e[0]==='navigate')[3],'/payments?table_id=2');
     if(admin){await openTile(view,0);await panelButton(view,'Masa ayarları').events.click();assert.equal(f.effects.at(-1)[1],'/tables/1');assert.equal(f.effects.at(-1)[2],'PATCH');}
-  },{admin,tables:[tableRow(1),tableRow(2,{is_occupied:1})],reservations:[booking()]});
+  },{admin,tables:[tableRow(1),tableRow(2,{is_occupied:1})],reservations:[booking()],orders:[{order_id:102,table_id:2,status:'BILLED',total_amount:'10.00',paid_amount:'0',balance_due:'10.00'}]});
 });
 
 test('occupied table panel lists only its own multiple orders and closes without navigation',async()=>{
@@ -270,4 +271,19 @@ test('reserved tile shows the next booking time, surname and party size',async()
     const tile=tilesOf(await f.load())[0];
     assert.ok(tile.className.includes('is-reserved'));assert.ok(tile.textContent.includes('18:00 · Customer'));assert.ok(tile.textContent.includes('2 kişi'));
   },{reservations:[booking()]});
+});
+
+test('open order offers Hesabı hazırla and Ürün ekle; a billed order offers only Ödeme al',async()=>{
+  await fixture(async f=>{
+    const view=await f.load();
+    await openTile(view,0);
+    const prepare=panelButton(view,'Hesabı hazırla');assert.ok(prepare.className.includes('primary'));
+    assert.ok(panelButton(view,'Ürün ekle'));assert.equal(panelButton(view,'Ödeme al'),undefined);
+    await prepare.events.click();assert.deepEqual(structuredClone(f.effects.slice(-2)),[['confirm','Hesabı Hazırla'],['mutate','/orders/101/bill','POST',{}]]);
+    await openTile(view,1);
+    const pay=panelButton(view,'Ödeme al');assert.ok(pay.className.includes('primary'));
+    assert.equal(panelButton(view,'Hesabı hazırla'),undefined);assert.equal(panelButton(view,'Ürün ekle'),undefined);
+  },{tables:[tableRow(1,{is_occupied:1}),tableRow(2,{is_occupied:1})],orders:[
+    {order_id:101,table_id:1,status:'OPEN',total_amount:'10.00',paid_amount:'0',balance_due:'10.00'},
+    {order_id:102,table_id:2,status:'BILLED',total_amount:'20.00',paid_amount:'5.00',balance_due:'15.00'}]});
 });
