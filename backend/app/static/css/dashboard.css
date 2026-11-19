@@ -882,81 +882,77 @@ dialog::backdrop {
   border: 0;
 }
 
-/* Login, password change, forbidden */
-.login-page {
+/* Sign in, password change, access denied: sand page, centred logo, one bordered form */
+.auth-page {
+  min-height: 100dvh;
   display: grid;
   place-items: center;
-  min-height: 100dvh;
-  padding: var(--space-5);
-  background: var(--turquoise-deep);
+  padding: var(--space-6) var(--space-4);
+  background: var(--sand);
 }
-.login-card {
-  width: min(480px, 100%);
-  background: var(--surface);
-  border: 1px solid var(--turquoise-light);
-  padding: var(--space-6);
-  border-radius: var(--radius-lg);
+.auth {
+  width: min(380px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
 }
-.login-wordmark,
-.auth-wordmark {
+.auth:focus {
+  outline: none;
+}
+.auth-logo {
   display: block;
-  width: min(100%, 360px);
+  width: 220px;
+  max-width: 100%;
   height: auto;
-  max-height: 156px;
-  object-fit: contain;
-  margin: 0 auto var(--space-5);
 }
-.auth-wordmark {
-  width: min(100%, 320px);
-}
-.auth-emblem {
-  display: block;
-  width: 74px;
-  height: 74px;
-  object-fit: contain;
-  margin: 0 auto var(--space-4);
-}
-.login-card h1 {
-  font-size: var(--text-3xl);
-  margin: var(--space-3) 0;
-  color: var(--turquoise-deep);
-}
-.login-card p,
-.login-card .muted {
-  color: var(--olive);
-}
-.login-card .field {
-  margin: var(--space-4) 0;
-}
-.login-card fieldset legend {
-  margin-bottom: var(--space-3);
-}
-.login-card .button {
+.auth-form {
   width: 100%;
-}
-.login-help {
-  margin-top: var(--space-4);
-  font-size: var(--text-xs);
-}
-.role-choices {
-  border: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-3);
-  margin: var(--space-5) 0;
-}
-.role-choices label {
-  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 28px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  cursor: pointer;
+  background: var(--surface);
 }
-.role-choices input {
-  width: 18px;
-  min-height: 18px;
-  accent-color: var(--turquoise-deep);
-  vertical-align: middle;
-  margin-right: var(--space-2);
+.auth-form h1 {
+  font-size: 28px;
+  line-height: 1.2;
+}
+.auth-form .button {
+  width: 100%;
+}
+.auth-seg {
+  display: flex;
+  width: 100%;
+}
+.auth-seg button {
+  flex: 1;
+}
+.auth-note {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.auth-foot {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.password-input {
+  position: relative;
+  display: flex;
+}
+.password-input input {
+  flex: 1;
+  min-width: 0;
+  padding-right: 48px;
+}
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  transform: translateY(-50%);
 }
 
 /* Menu management */
@@ -1967,7 +1963,7 @@ dialog::backdrop {
   .chart {
     height: 170px;
   }
-  .login-card {
+  .auth-form {
     padding: var(--space-5);
   }
 }

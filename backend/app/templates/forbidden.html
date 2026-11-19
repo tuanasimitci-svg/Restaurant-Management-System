@@ -7,12 +7,14 @@
   <link rel="icon" type="image/png" href="{{ url_for('static',filename='img/turquoise-favicon.png') }}">
   <link rel="stylesheet" href="{{ url_for('static',filename='css/dashboard.css') }}">
 </head>
-<body class="login-page">
+<body class="auth-page">
   <a class="skip-link" href="#main">Skip to content</a>
-  <main id="main" tabindex="-1" class="login-card forbidden-card">
-    <img class="auth-emblem" src="{{ url_for('static',filename='img/turquoise-emblem.png') }}" alt="">
-    <h1>You do not have access to this page.</h1>
-    <a class="button primary" href="/">Back to work</a>
+  <main id="main" tabindex="-1" class="auth">
+    <img class="auth-logo" src="{{ url_for('static',filename='img/turquoise-full-wordmark.png') }}" alt="TURQUOISE Turkish Restaurant">
+    <section class="auth-form" aria-labelledby="forbidden-title">
+      <h1 id="forbidden-title">You do not have access to this page.</h1>
+      <a class="button primary" href="/">Back to work</a>
+    </section>
   </main>
 </body>
 </html>

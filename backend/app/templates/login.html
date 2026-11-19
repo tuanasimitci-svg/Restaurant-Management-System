@@ -9,23 +9,25 @@
   <link rel="stylesheet" href="{{ url_for('static',filename='css/dashboard.css') }}">
   <script type="module" src="{{ url_for('static',filename='js/login.js') }}"></script>
 </head>
-<body class="login-page">
+<body class="auth-page">
   <a class="skip-link" href="#main">Skip to content</a>
-  <main id="main" tabindex="-1" class="login-card">
-    <img class="login-wordmark" src="{{ url_for('static',filename='img/turquoise-full-wordmark.png') }}" alt="TURQUOISE Turkish Restaurant">
-    <h1>Sign in</h1>
-    <form id="login-form">
-      <fieldset class="role-choices">
-        <legend>Account type</legend>
-        <label><input type="radio" name="role" value="ADMIN" checked> Manager</label>
-        <label><input type="radio" name="role" value="STAFF"> Waiter / Cashier</label>
-      </fieldset>
+  <main id="main" tabindex="-1" class="auth">
+    <img class="auth-logo" src="{{ url_for('static',filename='img/turquoise-full-wordmark.png') }}" alt="TURQUOISE Turkish Restaurant">
+    <form id="login-form" class="auth-form" aria-labelledby="login-title">
+      <h1 id="login-title">Sign in</h1>
+      <div class="seg auth-seg" role="group" aria-label="Account type">
+        <button type="button" class="is-on" aria-pressed="true" data-value="ADMIN">Manager</button>
+        <button type="button" aria-pressed="false" data-value="STAFF">Waiter / Cashier</button>
+      </div>
+      <input type="hidden" name="role" value="ADMIN">
       <div class="field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" required minlength="3" maxlength="80"></div>
-      <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256"></div>
+      <div class="field"><label for="password">Password</label>
+        <div class="password-input"><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256"><button type="button" class="icon-button password-toggle" aria-label="Show password" aria-pressed="false" aria-controls="password"></button></div>
+      </div>
       <p id="login-error" class="form-error" role="alert"></p>
       <button class="button primary" type="submit">Sign in</button>
     </form>
-    <p class="muted login-help">Need an account? Ask your manager.</p>
+    <p class="auth-foot">Need an account? Ask your manager.</p>
   </main>
 </body>
 </html>
