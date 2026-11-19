@@ -4,6 +4,18 @@ export function normalizeCategory(value) {
   return String(value ?? '').replace(/\s+/g, ' ').trim();
 }
 
+// The one menu category order used by every category list (menu filter and form, order composer).
+// Categories not listed here come after Tatlılar in alphabetical order; İçecekler is always last.
+export const CATEGORY_ORDER = ['Çorbalar', 'Ara Sıcaklar', 'Salatalar', 'Izgaralar', 'Pideler', 'Tatlılar', 'İçecekler'];
+const categoryKey = value => normalizeCategory(value).toLocaleLowerCase('tr-TR');
+export function categoryRank(value) {
+  const index = CATEGORY_ORDER.findIndex(name => categoryKey(name) === categoryKey(value));
+  return index >= 0 ? index : CATEGORY_ORDER.length - 1.5;
+}
+export function compareCategories(a, b) {
+  return categoryRank(a) - categoryRank(b) || normalizeCategory(a).localeCompare(normalizeCategory(b), 'tr');
+}
+
 export function menuCategories(rows) {
   const unique = new Map();
   for (const row of rows) {
@@ -11,7 +23,7 @@ export function menuCategories(rows) {
     const key = value.toLocaleLowerCase('tr-TR');
     if (value && !unique.has(key)) unique.set(key, value);
   }
-  return [...unique.values()].sort((a, b) => a.localeCompare(b, 'tr'));
+  return [...unique.values()].sort(compareCategories);
 }
 
 export function categorySelection(categories, currentCategory) {

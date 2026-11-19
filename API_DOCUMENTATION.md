@@ -43,7 +43,7 @@ Each route executes within one transaction. Failure rolls back the complete requ
 | Reservations | GET / POST `/reservations` | List (optional date=YYYY-MM-DD before pagination) / atomically create CONFIRMED reservation with existing or new customer |
 | Reservations | PATCH `/reservations/{id}` | Update/reschedule unfulfilled CONFIRMED booking |
 | Reservations | POST `/reservations/{id}/cancel` | Cancel unfulfilled CONFIRMED booking |
-| Orders | GET / POST `/orders` | List balances with table_id, table_number and ordered_at / create OPEN order, optional lines/reservation |
+| Orders | GET / POST `/orders` | List balances with table_id, table_number, ordered_at and `item_lines` (item_name, quantity per line, in line order) / create OPEN order, optional lines/reservation |
 | Orders | GET `/orders/{id}` | Locked consistent detail, lines, payments and balance |
 | Orders | POST `/orders/{id}/items` | Add item; trigger captures price |
 | Orders | PUT `/orders/{id}/items` | Atomically edit existing quantities/removals and add lines; OPEN and unpaid only; ADMIN/STAFF |

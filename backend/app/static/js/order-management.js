@@ -1,16 +1,24 @@
-import {cents,el,button,money} from './core.js';
+import {cents,el,button,money,icon} from './core.js';
+import {compareCategories} from './menu-management.js';
 
 export function productMedia(product) {
-  const placeholder=el('div',{className:'order-image-placeholder','aria-label':'Ürün görseli bulunmuyor'},el('span',{'aria-hidden':'true'},'◇'),el('small',{},'Görsel yok'));
+  const placeholder=el('div',{className:'order-image-placeholder','aria-label':'Ürün görseli bulunmuyor'},icon('image'),el('small',{},'Görsel yok'));
   const media=el('div',{className:'order-product-media'},placeholder);
   if(product.image_path) media.append(el('img',{src:`/static/${product.image_path}`,alt:product.item_name,loading:'lazy',onload:()=>{placeholder.hidden=true;},onerror:e=>{e.target.hidden=true;placeholder.hidden=false;}}));
   return media;
 }
 
+// Line amount: API line_total when present, otherwise exact unit price × quantity.
+export function lineAmount(item) {
+  if (item.line_total !== undefined && item.line_total !== null) return item.line_total;
+  const total = cents(item.unit_price) * BigInt(item.quantity);
+  return `${total / 100n}.${String(total % 100n).padStart(2, '0')}`;
+}
+
 export function productCard(product, initialQuantity, onChange) {
   const input=el('input',{type:'number',min:0,max:999,step:1,value:initialQuantity,'aria-label':`${product.item_name} adedi`,oninput:()=>onChange(input.value===''?0:Number(input.value))});
   const change=delta=>{input.value=String(Math.min(999,Math.max(0,(Number(input.value)||0)+delta)));onChange(Number(input.value));};
-  const minus=button('−',()=>change(-1)),plus=button('+',()=>change(1));
+  const minus=button(null,()=>change(-1),'secondary','minus'),plus=button(null,()=>change(1),'secondary','plus');
   minus.setAttribute('aria-label',`${product.item_name} adedini azalt`);plus.setAttribute('aria-label',`${product.item_name} adedini artır`);
   return el('article',{className:'order-product'},productMedia(product),el('small',{className:'order-product-category'},orderCategory(product.category)),el('strong',{},product.item_name),el('span',{className:'order-product-price'},money(product.unit_price??product.current_price)),el('div',{className:'order-quantity'},minus,input,plus));
 }
@@ -40,8 +48,7 @@ export function orderCategory(value) {
 }
 
 export function orderCategories(menu) {
-  const rank=category=>category==='Ana Yemekler'?0:category==='İçecekler'?1:2;
-  return [...new Set(menu.map(item=>orderCategory(item.category)))].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b,'tr'));
+  return [...new Set(menu.map(item=>orderCategory(item.category)))].sort(compareCategories);
 }
 
 // Filters operate on the complete, paginated API result, never fabricated rows.

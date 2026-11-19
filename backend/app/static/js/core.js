@@ -13,18 +13,32 @@ export function el(tag, attributes = {}, ...children) {
   return node;
 }
 
-const paths = {
-  grid: ['M3 3h7v7H3z','M14 3h7v7h-7z','M3 14h7v7H3z','M14 14h7v7h-7z'],
-  receipt: ['M6 3h12v18l-3-2-3 2-3-2-3 2z','M9 8h6','M9 12h6'],
-  table: ['M4 8h16v8H4z','M7 4v4','M17 4v4','M7 16v4','M17 16v4'],
-  calendar: ['M4 5h16v16H4z','M8 3v4','M16 3v4','M4 10h16','M8 14h2','M14 14h2'],
-  users: ['M15 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2','M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0','M17 4a4 4 0 0 1 0 8','M18 14a4 4 0 0 1 3 4v2'],
-  menu: ['M4 6h16','M4 12h16','M4 18h16'],
-  wallet: ['M3 5h16v15H3z','M15 10h6v6h-6z','M17 13h1'],
-  staff: ['M8 7a4 4 0 1 0 8 0 4 4 0 0 0-8 0','M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2','M9 13l3 5 3-5'],
-  chart: ['M4 3v18h17','M8 16v-5','M13 16V6','M18 16v-8'],
-  plus: ['M12 5v14','M5 12h14'], search: ['M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0','M15 15l5 5'],
-  arrow: ['M5 12h14','M14 7l5 5-5 5'], refresh: ['M20 7v5h-5','M4 17v-5h5','M5 8a8 8 0 0 1 14-2l1 6','M19 16A8 8 0 0 1 5 18l-1-6'],
+// One icon set: Lucide (https://lucide.dev, ISC licence), 24px grid, drawn with
+// the stroke width and size defined for svg.icon in dashboard.css.
+// Lucide rect/circle primitives are expressed as path data so icon() only draws <path>.
+const R = (x, y, w, h, r = 0) => r ? `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 -${r} ${r}h-${w - 2 * r}a${r} ${r} 0 0 1 -${r} -${r}v-${h - 2 * r}a${r} ${r} 0 0 1 ${r} -${r}z` : `M${x} ${y}h${w}v${h}h-${w}z`;
+const C = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 -${2 * r} 0`;
+export const ICON_PATHS = {
+  menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
+  x: ['M18 6 6 18', 'm6 6 12 12'],
+  minus: ['M5 12h14'],
+  plus: ['M5 12h14', 'M12 5v14'],
+  image: [R(3, 3, 18, 18, 2), C(9, 9, 2), 'm21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21'],
+  receipt: ['M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z', 'M16 8h-6', 'M16 12H8'],
+  grid: [R(3, 3, 7, 7, 1), R(14, 3, 7, 7, 1), R(14, 14, 7, 7, 1), R(3, 14, 7, 7, 1)],
+  calendar: [R(3, 4, 18, 18, 2), 'M16 2v4', 'M8 2v4', 'M3 10h18'],
+  card: [R(2, 5, 20, 14, 2), 'M2 10h20'],
+  chart: ['M3 3v18h18', 'M18 17V9', 'M13 17V5', 'M8 17v-3'],
+  report: ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z', 'M14 2v6h6', 'M8 18v-2', 'M12 18v-5', 'M16 18v-3'],
+  utensils: ['M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2', 'M7 2v20', 'M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7'],
+  users: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', C(9, 7, 4), 'M22 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75'],
+  user: [C(12, 8, 5), 'M20 21a8 8 0 0 0-16 0'],
+  guests: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', C(9, 7, 4)],
+  logout: ['M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4', 'm16 17 5-5-5-5', 'M21 12H9'],
+  clock: [C(12, 12, 10), 'M12 6v6l4 2'],
+  search: [C(11, 11, 8), 'm21 21-4.3-4.3'],
+  filter: ['M4 6h16', 'M7 12h10', 'M10 18h4'],
+  chevron: ['m9 18 6-6-6-6'],
 };
 export function svg(tag, attrs = {}, ...children) {
   const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -33,7 +47,7 @@ export function svg(tag, attrs = {}, ...children) {
   return node;
 }
 export function icon(name) {
-  return svg('svg', {class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true'}, (paths[name] || paths.grid).map(d => svg('path', {d})));
+  return svg('svg', {class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true'}, (ICON_PATHS[name] || []).map(d => svg('path', {d})));
 }
 export function cents(value) {
   const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(String(value));
@@ -44,7 +58,7 @@ export function money(value) {
   const raw = String(value ?? '0');
   const negative = raw.startsWith('-');
   const amount = cents(negative ? raw.slice(1) : raw);
-  return `${negative ? '−' : ''}₺ ${(amount / 100n).toLocaleString('tr-TR')},${String(amount % 100n).padStart(2, '0')}`;
+  return `${negative ? '−' : ''}₺${(amount / 100n).toLocaleString('tr-TR')},${String(amount % 100n).padStart(2, '0')}`;
 }
 export function today() {
   const parts = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(new Date());
@@ -55,6 +69,63 @@ export function addDays(day, count) {
   const date = new Date(`${day}T12:00:00Z`);
   date.setUTCDate(date.getUTCDate() + count);
   return date.toISOString().slice(0, 10);
+}
+// Istanbul wall-clock helpers. API timestamps are naive Istanbul DATETIME strings
+// ("2026-11-19T19:35:00"), so they are compared as plain local values.
+const TZ = 'Europe/Istanbul';
+export function nowStamp(date = new Date()) {
+  return new Intl.DateTimeFormat('sv-SE', {timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false}).format(date).replace(' ', 'T');
+}
+export function clock(value) {
+  return value ? String(value).replace(' ', 'T').slice(11, 16) : '—';
+}
+const asUtc = value => Date.parse(`${String(value).replace(' ', 'T').slice(0, 19)}Z`);
+export function elapsedMinutes(from, now = nowStamp()) {
+  const minutes = Math.floor((asUtc(now) - asUtc(from)) / 60000);
+  return Number.isFinite(minutes) && minutes >= 0 ? minutes : null;
+}
+export function elapsedLabel(from, now = nowStamp()) {
+  const minutes = elapsedMinutes(from, now);
+  if (minutes === null) return null;
+  const hours = Math.floor(minutes / 60), rest = minutes % 60;
+  return hours ? `${hours} sa${rest ? ` ${rest} dk` : ''}` : `${rest} dk`;
+}
+const dayFormat = options => day => new Intl.DateTimeFormat('tr-TR', {timeZone: 'UTC', ...options}).format(new Date(`${String(day).slice(0, 10)}T12:00:00Z`));
+export const dayMonth = dayFormat({day: 'numeric', month: 'long'});
+export const weekday = dayFormat({weekday: 'long'});
+export const dayMonthYear = dayFormat({day: 'numeric', month: 'long', year: 'numeric'});
+export function headerStamp(now = nowStamp()) {
+  return `${weekday(now)}, ${dayMonth(now)} · ${clock(now)}`;
+}
+export function percentLabel(fraction) {
+  return `%${(Math.round(fraction * 1000) / 10).toLocaleString('tr-TR', {minimumFractionDigits: 1, maximumFractionDigits: 1})}`;
+}
+// Segmented control: one real button per option, the current one marked with aria-pressed.
+// On narrow screens the group scrolls sideways; reveal() keeps the selected option in view.
+export function segmented(label, options, current, onChange) {
+  const group = el('div', {className: 'seg', role: 'group', 'aria-label': label}, options.map(option => el('button', {
+    type: 'button', className: option.value === current ? 'is-on' : '', 'aria-pressed': String(option.value === current),
+    'data-value': option.value, onclick: () => onChange(option.value)},
+    option.label, option.count === undefined ? null : el('span', {className: 'seg-count'}, option.count))));
+  group.reveal = () => {
+    const on = [...(group.children || [])].find(b => b.getAttribute?.('aria-pressed') === 'true');
+    if (!on || group.scrollWidth <= group.clientWidth) return;
+    group.scrollLeft = Math.max(0, on.offsetLeft - (group.clientWidth - on.offsetWidth) / 2);
+  };
+  // After the page has attached the group (also runs in background tabs, unlike requestAnimationFrame).
+  if (typeof window !== 'undefined') setTimeout(group.reveal, 0);
+  return group;
+}
+// Adds or removes one class name without needing classList (works with simple DOM doubles).
+export function toggleClass(node, name, on) {
+  const set = new Set(String(node.className || '').split(/\s+/).filter(Boolean));
+  if (on) set.add(name); else set.delete(name);
+  node.className = [...set].join(' ');
+}
+// Exact sum of decimal amounts as a "123.45" string.
+export function sumAmounts(values) {
+  const total = values.reduce((sum, value) => sum + cents(value ?? '0'), 0n);
+  return `${total / 100n}.${String(total % 100n).padStart(2, '0')}`;
 }
 export function timeLabel(value) {
   if (!value) return '—';
@@ -102,21 +173,27 @@ export async function all(path) {
   }
   throw new Error('Kayıt listesi desteklenen sınırı aşıyor.');
 }
-export function button(label, action, variant = '', symbol = null) {
-  return el('button', {type: 'button', className: `button ${variant}`, onclick: action}, symbol ? icon(symbol) : null, label);
+// Four button variants: primary (main action), secondary (outlined, default),
+// ghost (text only) and danger (delete/cancel). Unknown values fall back to secondary.
+export const BUTTON_VARIANTS = ['primary', 'secondary', 'ghost', 'danger'];
+export function buttonClass(variant = 'secondary') {
+  return `button ${BUTTON_VARIANTS.includes(variant) ? variant : 'secondary'}`;
 }
-export function empty(title, description = 'Yeni kayıtlar burada görünecek.') {
-  return el('div', {className: 'empty-state'}, icon('receipt'), el('h3', {}, title), el('p', {}, description));
+export function button(label, action, variant = 'secondary', symbol = null) {
+  return el('button', {type: 'button', className: buttonClass(variant), onclick: action}, symbol ? icon(symbol) : null, label);
+}
+export function empty(title, description = null) {
+  return el('div', {className: 'empty-state'}, icon('receipt'), el('h3', {}, title), description ? el('p', {}, description) : null);
 }
 export function panel(title, description, content, action = null) {
   return el('section', {className:'panel'}, el('div', {className:'panel-header'}, el('div', {}, el('h3', {}, title), description ? el('p', {}, description) : null), action), el('div', {className:'panel-body'}, content));
 }
 export function table(headers, rows, label = 'Restoran kayıtları') {
-  if (!rows.length) return empty('Kayıt yok', 'Bu görünümde kayıt bulunamadı.');
+  if (!rows.length) return empty('Kayıt yok');
   return el('div', {className:'table-wrap'}, el('table', {className:'data-table', 'aria-label':label}, el('thead', {}, el('tr', {}, headers.map(h => el('th', {scope:'col'}, h)))), el('tbody', {}, rows.map(row => el('tr', {}, row.map(cell => el('td', {}, cell)))))));
 }
 export function toast(message, isError = false) {
-  const node = el('div', {className:`toast ${isError ? 'error' : ''}`, role:isError ? 'alert' : 'status'}, message, el('button', {'aria-label':'Bildirimi kapat', onclick:() => node.remove()}, '×'));
+  const node = el('div', {className:`toast ${isError ? 'error' : ''}`, role:isError ? 'alert' : 'status'}, message, el('button', {'aria-label':'Bildirimi kapat', onclick:() => node.remove()}, icon('x')));
   document.getElementById('toasts').append(node);
   setTimeout(() => node.remove(), isError ? 12000 : 6000);
 }
@@ -160,7 +237,7 @@ export function formDialog(title, specs, initial, onSave, validate = null, descr
   const error = el('div', {className:'form-error', role:'alert'});
   const save = el('button', {type:'submit', className:'button primary'}, saveLabel);
   const cancel = button('Vazgeç', closeDialog);
-  const form = el('form', {}, description ? el('p', {className:'notice'}, description) : null, el('div', {className:'form-grid'}, fields.map(f => f.wrapper)), content, error, el('div', {className:'form-actions'}, cancel, save));
+  const form = el('form', {}, description ? el('p', {className:'dialog-description'}, description) : null, el('div', {className:'form-grid'}, fields.map(f => f.wrapper)), content, error, el('div', {className:'form-actions'}, cancel, save));
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (dialogBusy || !form.reportValidity()) return;
@@ -179,9 +256,11 @@ export function formDialog(title, specs, initial, onSave, validate = null, descr
   document.getElementById('dialog-body').replaceChildren(form);
   if (!dialog.open) dialog.showModal();
 }
-export function confirmDialog(title, description, onConfirm) {
+export function confirmDialog(title, description, onConfirm, variant = 'primary') {
   formDialog(title, [], {}, onConfirm, null, description);
-  document.querySelector('#dialog-body button[type="submit"]').textContent = 'Onayla';
+  const submit = document.querySelector('#dialog-body button[type="submit"]');
+  submit.textContent = 'Onayla';
+  submit.className = buttonClass(variant);
 }
 export function dialogIsBusy() { return dialogBusy; }
 export function infoDialog(title, content) {
@@ -192,7 +271,7 @@ export function infoDialog(title, content) {
   if (!dialog.open) dialog.showModal();
 }
 export function revenueChart(rows, title = 'Günlük satış') {
-  if (!rows.length) return empty('Bu dönemde satış yok', 'Tamamlanmış siparişlerin olduğu bir dönem seçin.');
+  if (!rows.length) return empty('Bu dönemde satış yok');
   // Chart coordinates use Number only for visualization; no financial writes/calculations use it.
   const maximum = Math.max(...rows.map(r => Number(r.sales_amount)), 1);
   const width = 600, height = 180, padding = 32, inner = width - padding * 2;

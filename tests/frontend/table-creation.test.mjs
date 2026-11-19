@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {el,button,all,addDays,timeLabel,request,formDialog,closeDialog,dialogIsBusy} from '../../backend/app/static/js/core.js';
+import {lineAmount} from '../../backend/app/static/js/order-management.js';
+import {el,button,all,addDays,timeLabel,request,formDialog,closeDialog,dialogIsBusy,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,toggleClass,sumAmounts} from '../../backend/app/static/js/core.js';
 const source=fs.readFileSync(new URL('../../backend/app/static/js/dashboard.js',import.meta.url),'utf8');
 const helpers=source.slice(source.indexOf('const name='),source.indexOf('async function mutate('));
 const renderers=source.slice(source.indexOf('function reservationDateFilter('),source.indexOf('async function createOrder('));
@@ -41,7 +42,7 @@ async function fixture(run,{admin=true}={}){
   const saved={fetch:globalThis.fetch,document:globalThis.document,Node:globalThis.Node};
   const roots=Object.fromEntries(['editor-dialog','dialog-body','dialog-title','dialog-close'].map(id=>[id,new NodeDouble('div')]));
   const get=id=>roots[id]||Object.values(roots).flatMap(descendants).find(n=>n.attrs.id===id)||null;
-  const doc={createElement:t=>new NodeDouble(t),createTextNode:s=>new NodeDouble('#text',s),getElementById:get,
+  const doc={createElement:t=>new NodeDouble(t),createElementNS:(_,t)=>new NodeDouble(t),createTextNode:s=>new NodeDouble('#text',s),getElementById:get,
     querySelector:s=>s==='meta[name="csrf-token"]'?{content:'synthetic-create-csrf'}:roots['dialog-body'].querySelector(s)};
   globalThis.Node=NodeDouble;globalThis.document=doc;
   const rows=[{table_id:40,table_number:3,capacity:2,is_active:1}],calls=[],toasts=[];
@@ -59,13 +60,13 @@ async function fixture(run,{admin=true}={}){
     return {status:200,ok:true,json:async()=>({data:path==='/api/tables'?rows:[]})};
   };
   const state={reservationDate:'',generation:0};
-  const context={admin,state,el,button,all,addDays,timeLabel,request,formDialog,dialogIsBusy,document:doc,Intl,Date,Promise,Map,encodeURIComponent,
+  const context={toggleClass,sumAmounts,lineAmount,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,editOrder:async()=>{},admin,state,el,button,all,addDays,timeLabel,request,formDialog,dialogIsBusy,document:doc,Intl,Date,Promise,Map,encodeURIComponent,
     today:()=> '2026-10-20',titles:{reservations:'Rezervasyonlar'},toast:(...a)=>toasts.push(a)};
   vm.createContext(context);vm.runInContext(helpers+renderers,context);
   context.render=async()=>{renders++;lastView=await vm.runInContext('floor()',context);};
   context.mutate=async(path,method,body)=>{await request(path,{method,body});context.toast('İşlem kaydedildi.');await context.render();};
   const floor=()=>vm.runInContext('floor()',context);
-  const open=async()=>{const view=await floor(),action=view.actions.find(n=>n.textContent==='Yeni Masa Ekle');assert.ok(action);action.events.click();};
+  const open=async()=>{const view=await floor(),action=view.actions.find(n=>n.textContent==='Masa ekle');assert.ok(action);action.events.click();};
   const field=name=>roots['dialog-body'].querySelector(`[name=${name}]`);
   const submit=()=>roots['dialog-body'].querySelector('form').events.submit({preventDefault(){}});
   const writes=()=>calls.filter(c=>c.method!=='GET');
@@ -73,10 +74,10 @@ async function fixture(run,{admin=true}={}){
   finally{await turn();if(!dialogIsBusy())closeDialog();Object.assign(globalThis,saved);}
 }
 
-test('only ADMIN sees the new table action while shared cards remain available',async()=>{
+test('only ADMIN sees the new table action while shared tiles remain available',async()=>{
   for(const admin of [true,false])await fixture(async f=>{
-    const view=await f.floor();assert.equal(view.actions.some(n=>n.textContent==='Yeni Masa Ekle'),admin);
-    assert.equal(descendants(view.body).filter(n=>n.tag==='article').length,1);
+    const view=await f.floor();assert.equal(view.actions.some(n=>n.textContent==='Masa ekle'),admin);
+    assert.equal(descendants(view.body).filter(n=>n.tag==='button'&&String(n.className).includes('table-tile')).length,1);
     assert.ok(view.body.textContent.includes('Masa 3'));
   },{admin});
 });
@@ -97,7 +98,7 @@ test('successful form sends typed payload and CSRF, then refreshes the actual ta
     await f.submit();assert.equal(f.writes().length,1);
     assert.deepEqual(f.writes()[0].body,{table_number:12,capacity:6,is_active:false});
     assert.equal(f.writes()[0].csrf,'synthetic-create-csrf');assert.equal(f.renders,1);
-    const card=descendants(f.lastView.body).find(n=>n.tag==='article'&&n.textContent.includes('Masa 12'));
+    const card=descendants(f.lastView.body).find(n=>n.tag==='button'&&String(n.className).includes('table-tile')&&n.textContent.includes('Masa 12'));
     assert.ok(card);assert.ok(card.textContent.includes('6 kişi'));assert.ok(card.className.includes('is-inactive'));
     assert.equal(f.roots['editor-dialog'].open,false);
   });
@@ -129,5 +130,13 @@ test('pending creation is submitted once and controls are restored after complet
     const pending=f.submit();await f.submit();assert.equal(f.writes().length,1);assert.equal(dialogIsBusy(),true);
     f.control.gate.resolve();await pending;assert.equal(dialogIsBusy(),false);assert.equal(f.rows.length,2);
     assert.equal(f.roots['dialog-close'].disabled,false);
+  });
+});
+
+test('Masa ekle keeps its accessible name when shown as an icon-only button',async()=>{
+  await fixture(async f=>{
+    const view=await f.floor(),action=view.actions.find(n=>n.textContent==='Masa ekle');
+    assert.equal(action.attrs['aria-label'],'Masa ekle');assert.ok(action.className.includes('collapse-label'));
+    assert.ok(descendants(action).some(n=>n.tag==='svg'));
   });
 });

@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {filterOrders,basketItems,previewTotal,orderPayload,orderCategory,orderCategories,editPayload,editPreview} from '../../backend/app/static/js/order-management.js';
+import {menuCategories} from '../../backend/app/static/js/menu-management.js';
 
 test('edit preview preserves captured price and payload cannot alter line identity',()=>{
  const order={items:[{line_number:1,menu_item_id:99,quantity:2,unit_price:'10.00'}]};
@@ -13,7 +14,7 @@ test('edit preview preserves captured price and payload cannot alter line identi
 });
 
 test('actual database categories map to main dishes then drinks then other sections',()=>{
- assert.deepEqual(orderCategories(['DESERT','Drink','Main','Starter','Dessert'].map(category=>({category}))),['Ana Yemekler','İçecekler','Başlangıçlar','Tatlılar']);
+ assert.deepEqual(orderCategories(['DESERT','Drink','Main','Starter','Dessert'].map(category=>({category}))),['Tatlılar','Ana Yemekler','Başlangıçlar','İçecekler']);
  assert.equal(orderCategory('ana yemekler'),'Ana Yemekler');
  assert.equal(orderCategory('İçecekler'),'İçecekler');
  assert.equal(orderCategory(''),'Diğer');
@@ -63,4 +64,11 @@ test('refreshed menu price changes preview without changing payload shape',()=>{
  const fresh=menu.map(m=>({...m,current_price:'20.00'}));
  assert.equal(previewTotal(fresh,new Map([[1,2]])),'40.00');
  assert.deepEqual(basketItems(fresh,new Map([[1,2]])),[{menu_item_id:1,quantity:2}]);
+});
+
+test('menu categories follow the shared order; unknown ones come before İçecekler alphabetically',()=>{
+ const names=['İçecekler','Tatlılar','Kahvaltılık','Izgaralar','Çorbalar','Ara Sıcaklar','Dürümler','Pideler','Salatalar'];
+ const expected=['Çorbalar','Ara Sıcaklar','Salatalar','Izgaralar','Pideler','Tatlılar','Dürümler','Kahvaltılık','İçecekler'];
+ assert.deepEqual(orderCategories(names.map(category=>({category}))),expected);
+ assert.deepEqual(menuCategories(names.map(category=>({category}))),expected);
 });

@@ -34,7 +34,7 @@ test('pie percentages use exact monetary cents and never invent a category',()=>
 });
 test('pie renders labels, amounts and percentages, including one full slice',()=>fixture(async()=>{
  const chart=categoryPie([{category:'Yemek <script>',revenue:'75.00'},{category:'İçecek',revenue:'25.00'}]);
- assert.equal(find(chart,'path').length,2);assert.ok(chart.textContent.includes('75,00%'));assert.ok(chart.textContent.includes('Yemek <script>'));assert.ok(chart.textContent.includes('₺ 75,00'));
+ assert.equal(find(chart,'path').length,2);assert.ok(chart.textContent.includes('75,00%'));assert.ok(chart.textContent.includes('Yemek <script>'));assert.ok(chart.textContent.includes('₺75,00'));
  assert.equal(find(categoryPie([{category:'Only',revenue:'1.00'}]),'circle').length,1);
  assert.ok(categoryPie([]).textContent.includes('Ciro dağılımı yok'));
 }));

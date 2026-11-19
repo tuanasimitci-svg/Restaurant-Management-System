@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {el,button,all,addDays,timeLabel,request,formDialog,closeDialog,dialogIsBusy} from '../../backend/app/static/js/core.js';
+import {lineAmount} from '../../backend/app/static/js/order-management.js';
+import {el,button,all,addDays,timeLabel,request,formDialog,closeDialog,dialogIsBusy,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,toggleClass,sumAmounts} from '../../backend/app/static/js/core.js';
 
 const source=fs.readFileSync(new URL('../../backend/app/static/js/dashboard.js',import.meta.url),'utf8');
 const helpers=source.slice(source.indexOf('const name='),source.indexOf('async function mutate('));
@@ -48,7 +49,7 @@ async function fixture(run,{admin=false,selectedDate=date,capacity=4}={}){
   const saved={fetch:globalThis.fetch,document:globalThis.document,Node:globalThis.Node};
   const roots=Object.fromEntries(['editor-dialog','dialog-body','dialog-title','dialog-close'].map(id=>[id,new NodeDouble('div')]));
   const get=id=>roots[id]||Object.values(roots).flatMap(descendants).find(n=>n.attrs.id===id)||null;
-  const document={createElement:t=>new NodeDouble(t),createTextNode:s=>new NodeDouble('#text',s),getElementById:get,
+  const document={createElement:t=>new NodeDouble(t),createElementNS:(_,t)=>new NodeDouble(t),createTextNode:s=>new NodeDouble('#text',s),getElementById:get,
     querySelector:s=>s==='meta[name="csrf-token"]'?{content:'synthetic-test-csrf'}:roots['dialog-body'].querySelector(s)};
   globalThis.Node=NodeDouble;globalThis.document=document;
   const tables=[{table_id:31,table_number:101,capacity,is_active:1},{table_id:32,table_number:102,capacity:6,is_active:1},{table_id:33,table_number:103,capacity:4,is_active:0}];
@@ -82,7 +83,7 @@ async function fixture(run,{admin=false,selectedDate=date,capacity=4}={}){
     assert.fail('Unexpected request '+url);
   };
   const state={reservationDate:selectedDate,reservationOpening:false,generation:0};
-  const context={state,admin,el,button,all,addDays,timeLabel,request,formDialog,dialogIsBusy,document,Intl,Date:FixedDate,Promise,Map,encodeURIComponent,
+  const context={toggleClass,sumAmounts,lineAmount,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,editOrder:async()=>{},state,admin,el,button,all,addDays,timeLabel,request,formDialog,dialogIsBusy,document,Intl,Date:FixedDate,Promise,Map,encodeURIComponent,
     today:()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'}).format(new FixedDate()),
     titles:{customers:'Müşteriler',reservations:'Rezervasyonlar'},toast:(...a)=>toasts.push(a),
     table:(headers,rows)=>el('div',{},rows.flat()),status:v=>v,
@@ -100,8 +101,9 @@ async function fixture(run,{admin=false,selectedDate=date,capacity=4}={}){
 
 test('ADMIN and STAFF table action opens the existing form with table/date/capacity and no writes',async()=>{
   for(const admin of [false,true])await fixture(async f=>{
-    const cards=descendants((await f.load()).body).filter(n=>n.tag==='article');
-    const action=descendants(cards[0]).find(n=>n.tag==='button'&&n.textContent==='Rezervasyon Oluştur');
+    const view=await f.load(),tiles=descendants(view.body).filter(n=>n.tag==='button'&&String(n.className).includes('table-tile'));
+    await tiles[0].events.click();
+    const action=descendants(view.aside).find(n=>n.tag==='button'&&n.textContent==='Rezervasyon oluştur');
     assert.ok(action);await action.events.click({currentTarget:action});await turn();
     assert.equal(f.roots['editor-dialog'].open,true);assert.equal(f.roots['dialog-title'].textContent,'Rezervasyon Oluştur');
     assert.equal(f.field('table_id').value,'31');assert.equal(f.field('day').value,date);assert.equal(f.field('endday').value,date);
@@ -109,7 +111,8 @@ test('ADMIN and STAFF table action opens the existing form with table/date/capac
     assert.ok(f.roots['dialog-body'].textContent.includes('Masa 101 · 4 kişi'));
     for(const name of ['customer_id','party_size','start','end'])assert.ok(f.field(name));
     assert.equal(f.writes().length,0);assert.equal(action.disabled,false);
-    assert.equal(descendants(cards[2]).some(n=>n.tag==='button'&&n.textContent==='Rezervasyon Oluştur'),false);
+    await tiles[2].events.click();
+    assert.equal(descendants(view.aside).some(n=>n.tag==='button'&&n.textContent==='Rezervasyon oluştur'),false);
   },{admin});
 });
 

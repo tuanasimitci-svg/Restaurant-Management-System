@@ -21,6 +21,9 @@ class OrderManagementTests(unittest.TestCase):
                 if 'AS order_employee_name' in sql:
                     cursor.rows[0]['order_employee_name'] = 'Synthetic Creator'
                 return
+            if 'FROM Order_Items i JOIN Menu_Items m' in sql:
+                cursor.rows = []  # item_lines preview query; covered by its own test below
+                return
             return original(cursor, sql, params)
 
         with patch.object(Cursor, 'execute', execute):
@@ -36,6 +39,33 @@ class OrderManagementTests(unittest.TestCase):
         self.assertIn("CONCAT_WS(' ', e.first_name, e.last_name)", queries[0][0])
         self.assertNotIn('Payments', queries[0][0])
         self.assertNotIn('LEFT JOIN Employees', queries[1][0])
+
+    def test_list_adds_item_lines_with_one_query_per_page(self):
+        original = Cursor.execute
+        line_queries = []
+
+        def execute(cursor, sql, params=()):
+            if 'FROM v_order_balances b JOIN Orders o' in sql:
+                cursor.rows = [dict(order_id=51, table_id=None, table_number=None, ordered_at='2026-10-18T12:05:00', total_amount='0.00'),
+                               dict(order_id=50, table_id=40, table_number=3, ordered_at='2026-10-18T12:00:00', total_amount='70.00')]
+                return
+            if 'FROM Order_Items i JOIN Menu_Items m' in sql:
+                line_queries.append((' '.join(sql.split()), params))
+                cursor.rows = [dict(order_id=50, line_number=1, item_name='Mercimek Çorbası', quantity=2),
+                               dict(order_id=50, line_number=2, item_name='Ayran', quantity=1)]
+                return
+            return original(cursor, sql, params)
+
+        with patch.object(Cursor, 'execute', execute):
+            response = self.client.get('/api/orders?limit=20&offset=0')
+        self.assertEqual(response.status_code, 200)
+        data = {row['order_id']: row for row in response.json['data']}
+        self.assertEqual(data[50]['item_lines'], [{'item_name': 'Mercimek Çorbası', 'quantity': 2}, {'item_name': 'Ayran', 'quantity': 1}])
+        self.assertEqual(data[51]['item_lines'], [])
+        self.assertEqual(len(line_queries), 1)
+        self.assertEqual(line_queries[0][1], (51, 50))
+        self.assertIn('WHERE i.order_id IN (%s,%s)', line_queries[0][0])
+        self.assertIn('ORDER BY i.order_id, i.line_number', line_queries[0][0])
 
     def test_staff_multi_item_payload_and_database_total_response(self):
         self.store.role = 'STAFF'
