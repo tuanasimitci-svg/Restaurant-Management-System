@@ -174,7 +174,7 @@ async function floor(){const TABLE_FILTERS=[['all','Tümü'],['occupied','Dolu']
  const counts=Object.fromEntries(TABLE_FILTERS.map(([key])=>[key,key==='all'?info.length:info.filter(x=>x.kind===key).length]));
  const filter=TABLE_FILTERS.some(([key])=>key===state.tableFilter)?state.tableFilter:'all';
  const grid=el('div',{className:'table-grid'},[...tiles.values()]);
- const applyFilter=key=>{state.tableFilter=key;for(const x of info)tiles.get(x.t.table_id).hidden=!(key==='all'||x.kind===key);for(const b of seg.children||[]){const on=(b.dataset?.value??b.attrs?.['data-value'])===key;toggleClass(b,'is-on',on);b.setAttribute('aria-pressed',String(on));}};
+ const applyFilter=key=>{state.tableFilter=key;for(const x of info)tiles.get(x.t.table_id).hidden=!(key==='all'||x.kind===key);for(const b of seg.children||[]){const on=(b.dataset?.value??b.attrs?.['data-value'])===key;toggleClass(b,'is-on',on);b.setAttribute('aria-pressed',String(on));}seg.reveal?.();};
  const seg=segmented('Duruma göre filtrele',TABLE_FILTERS.map(([value,label])=>({value,label,count:counts[value]})),filter,applyFilter);
  const swatch=cls=>el('span',{className:`legend-swatch ${cls}`,'aria-hidden':'true'});
  const legend=el('p',{className:'table-legend'},el('span',{},swatch('is-occupied'),'Dolu'),el('span',{},swatch('is-reserved'),'Bugün rezervasyonlu'),el('span',{},el('span',{className:'tile-bill'},'Hesap'),'Hesap hazırlandı, ödeme bekliyor'));

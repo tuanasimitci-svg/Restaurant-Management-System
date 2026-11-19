@@ -80,3 +80,17 @@ test('list loading reads every API page instead of treating one page as all data
 test('password form conversion preserves leading and trailing spaces',()=>{
   assert.deepEqual(values([{spec:{name:'temporary_password',type:'password'},input:{value:'  secret with spaces  '}}]),{temporary_password:'  secret with spaces  '});
 });
+
+test('segmented control reveals the selected option when it overflows sideways',async()=>{
+  const {segmented}=await import('../../backend/app/static/js/core.js');
+  class Node{constructor(tag){this.tag=tag;this.children=[];this.attrs={};}append(...n){this.children.push(...n);}setAttribute(k,v){this.attrs[k]=v;}getAttribute(k){return this.attrs[k];}addEventListener(){}}
+  const saved={document:globalThis.document,Node:globalThis.Node};globalThis.Node=Node;
+  globalThis.document={createElement:t=>new Node(t),createTextNode:t=>Object.assign(new Node('#text'),{text:t})};
+  try{
+    const group=segmented('Test',[{value:'a',label:'A'},{value:'b',label:'B'},{value:'c',label:'C'}],'c',()=>{});
+    Object.assign(group,{scrollWidth:400,clientWidth:200,scrollLeft:0});
+    group.children.forEach((b,i)=>Object.assign(b,{offsetLeft:i*150,offsetWidth:100}));
+    group.reveal();assert.equal(group.scrollLeft,250);
+    Object.assign(group,{scrollWidth:200,scrollLeft:0});group.reveal();assert.equal(group.scrollLeft,0,'no scrolling when everything fits');
+  }finally{Object.assign(globalThis,saved);}
+});

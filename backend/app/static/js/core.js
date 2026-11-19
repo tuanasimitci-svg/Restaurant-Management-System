@@ -101,11 +101,20 @@ export function percentLabel(fraction) {
   return `%${(Math.round(fraction * 1000) / 10).toLocaleString('tr-TR', {minimumFractionDigits: 1, maximumFractionDigits: 1})}`;
 }
 // Segmented control: one real button per option, the current one marked with aria-pressed.
+// On narrow screens the group scrolls sideways; reveal() keeps the selected option in view.
 export function segmented(label, options, current, onChange) {
-  return el('div', {className: 'seg', role: 'group', 'aria-label': label}, options.map(option => el('button', {
+  const group = el('div', {className: 'seg', role: 'group', 'aria-label': label}, options.map(option => el('button', {
     type: 'button', className: option.value === current ? 'is-on' : '', 'aria-pressed': String(option.value === current),
     'data-value': option.value, onclick: () => onChange(option.value)},
     option.label, option.count === undefined ? null : el('span', {className: 'seg-count'}, option.count))));
+  group.reveal = () => {
+    const on = [...(group.children || [])].find(b => b.getAttribute?.('aria-pressed') === 'true');
+    if (!on || group.scrollWidth <= group.clientWidth) return;
+    group.scrollLeft = Math.max(0, on.offsetLeft - (group.clientWidth - on.offsetWidth) / 2);
+  };
+  // After the page has attached the group (also runs in background tabs, unlike requestAnimationFrame).
+  if (typeof window !== 'undefined') setTimeout(group.reveal, 0);
+  return group;
 }
 // Adds or removes one class name without needing classList (works with simple DOM doubles).
 export function toggleClass(node, name, on) {

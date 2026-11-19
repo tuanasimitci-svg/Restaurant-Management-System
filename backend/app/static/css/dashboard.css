@@ -422,6 +422,9 @@ main {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--sand);
+
+  position: relative;
+  max-width: 100%;
 }
 .seg button {
   display: inline-flex;
@@ -2059,6 +2062,23 @@ dialog::backdrop {
     position: absolute;
     top: var(--space-2);
     right: var(--space-2);
+  }
+  .seg {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .seg::-webkit-scrollbar {
+    display: none;
+  }
+  .seg button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .order-tabs {
+    min-width: 0;
+    max-width: 100%;
   }
 }
 @media (prefers-reduced-motion:reduce) {
