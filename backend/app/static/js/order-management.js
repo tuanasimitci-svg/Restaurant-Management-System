@@ -1,4 +1,5 @@
 import {cents,el,button,money,icon} from './core.js';
+import {compareCategories} from './menu-management.js';
 
 export function productMedia(product) {
   const placeholder=el('div',{className:'order-image-placeholder','aria-label':'Ürün görseli bulunmuyor'},icon('image'),el('small',{},'Görsel yok'));
@@ -47,8 +48,7 @@ export function orderCategory(value) {
 }
 
 export function orderCategories(menu) {
-  const rank=category=>category==='Ana Yemekler'?0:category==='İçecekler'?1:2;
-  return [...new Set(menu.map(item=>orderCategory(item.category)))].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b,'tr'));
+  return [...new Set(menu.map(item=>orderCategory(item.category)))].sort(compareCategories);
 }
 
 // Filters operate on the complete, paginated API result, never fabricated rows.
