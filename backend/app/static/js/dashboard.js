@@ -27,13 +27,29 @@ function stepper(value,onChange){const input=el('input',{type:'number',min:1,max
 const customerSpecs=[text('first_name','First name',80),text('last_name','Last name',80),{...text('phone','Phone',25,false),nullable:true},{...text('email','Email',254,false),type:'email',nullable:true}];
 function newCustomer(after=render){cancelReservationOpening();formDialog('New customer',customerSpecs,{},async data=>{await request('/customers',{method:'POST',body:data});toast('Customer added.');await after();});}
 async function overview(){return createDashboard(state,render);}
-async function entities(kind){const endpoint={menu:'/menu-items',employees:'/employees',customers:'/customers'}[kind],rows=await all(endpoint);if(kind==='menu')return menuEntities(rows);let specs,key,headers,cells;
- if(kind==='customers'){key='customer_id';specs=customerSpecs;headers=['Name','Phone','Email'];cells=r=>[name(r),r.phone||'—',r.email||'—'];}
- if(kind==='employees'){key='employee_id';specs=[text('employee_code','Staff code',30),...customerSpecs.filter(s=>s.name!=='phone'),{name:'role',label:'Role',options:Object.entries(job)},date('hired_on','Start date'),checkbox('is_active','Active')];headers=['Name','Role','Status'];cells=r=>[name(r),job[r.role],r.is_active?'Active':'Inactive'];}
- const edit=row=>formDialog(row?'Edit':'New record',specs,row||{is_active:true,is_available:true,hired_on:today()},data=>mutate(row?`${endpoint}/${row[key]}`:endpoint,row?'PATCH':'POST',data));
- const body=table([...headers,'Actions'],rows.map(r=>[...cells(r),el('div',{className:'row-actions'},button('Edit',()=>edit(r)),kind!=='customers'?button((r.is_active??r.is_available)?'Deactivate':'Activate',()=>confirmDialog('Change status','Change the status of this record?',()=>mutate(`${endpoint}/${r[key]}`,'PATCH',{[kind==='menu'?'is_available':'is_active']:!(r.is_active??r.is_available)}))):null,button('Delete',()=>confirmDialog('Delete record','Records used in past transactions cannot be deleted. Delete it?',()=>mutate(`${endpoint}/${r[key]}`,'DELETE'),'danger'),'danger'))]));
- const search=el('input',{type:'search',placeholder:'Search…','aria-label':'Search records',oninput:e=>body.querySelectorAll?.('tbody tr').forEach(tr=>{tr.hidden=!tr.textContent.toLocaleLowerCase('en-US').includes(e.target.value.toLocaleLowerCase('en-US'));})});
- return {actions:[button('New record',()=>edit(null),'primary')],body:el('div',{},search,body)};}
+async function entities(kind){return kind==='menu'?menuEntities(await all('/menu-items')):customersPage(await all('/customers'));}
+function customersPage(rows){
+ const sorted=[...rows].sort((a,b)=>name(a).localeCompare(name(b),'tr'));
+ const edit=row=>formDialog(row?'Edit customer':'New customer',customerSpecs,row||{},data=>mutate(row?`/customers/${row.customer_id}`:'/customers',row?'PATCH':'POST',data,row?'Customer updated.':'Customer added.'));
+ const remove=row=>confirmDialog(`Delete ${name(row)}`,'Customers with past reservations or orders cannot be deleted. Delete this customer?',()=>mutate(`/customers/${row.customer_id}`,'DELETE',undefined,'Customer deleted.'),'danger');
+ const holder=el('div',{});
+ const search=el('input',{type:'search',placeholder:'Name, phone or email','aria-label':'Search customers',value:state.customerSearch||'',oninput:e=>{state.customerSearch=e.target.value;draw();}});
+ function draw(){
+  const q=String(state.customerSearch||'').trim().toLocaleLowerCase('tr-TR'),digits=q.replace(/\D/g,'');
+  const visible=sorted.filter(r=>!q||[name(r),r.email||''].some(v=>v.toLocaleLowerCase('tr-TR').includes(q))||(digits.length>=3&&String(r.phone||'').replace(/\D/g,'').includes(digits)));
+  const list=listView('Customers',['Name','Phone','Email'],visible.map(row=>{
+   const more=()=>moreMenu(name(row),[{label:'Delete',danger:true,action:()=>remove(row)}]);
+   return {key:row.customer_id,open:()=>edit(row),
+    cells:[[personCell(name(row))],[row.phone?phoneLabel(row.phone):el('span',{className:'muted'},'—'),'num'],[row.email||el('span',{className:'muted'},'—')]],
+    actions:el('div',{},el('button',{type:'button',className:'text-button','aria-label':`Edit ${name(row)}`,onclick:()=>edit(row)},'Edit'),more()),
+    mobile:{title:personCell(name(row)),lines:[[row.phone?phoneLabel(row.phone):null,row.email].filter(Boolean).join(' · ')||'—']},mobileActions:more()};
+  }),empty(rows.length?'No customers match this search':'No customers yet'));
+  holder.replaceChildren(list.node);
+ }
+ draw();
+ return {meta:`${rows.length} ${rows.length===1?'customer':'customers'}`,actions:[button('Add customer',()=>edit(null),'primary','plus')],
+  body:el('div',{className:'customers'},el('div',{className:'list-toolbar'},el('label',{className:'search-field'},icon('search'),search)),holder)};
+}
 // "On sale" switch: a real button with role="switch" and aria-checked.
 function saleSwitch(on){
  const control=el('button',{type:'button',role:'switch',id:'field-is_available','aria-checked':String(on),className:`switch${on?'':' is-off'}`,'aria-label':'On sale'});

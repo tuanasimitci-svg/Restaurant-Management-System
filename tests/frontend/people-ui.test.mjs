@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import {el,button,empty,icon,dotStatus,personCell,listView,moreMenu,toggleClass,phoneLabel,initials} from '../../backend/app/static/js/core.js';
 const source=fs.readFileSync(new URL('../../backend/app/static/js/dashboard.js',import.meta.url),'utf8');
 const staffCode=source.slice(source.indexOf('async function employeesPage('));
-const customerCode='';
+const customerCode=source.slice(source.indexOf('function customersPage('),source.indexOf('// "On sale" switch'));
 class NodeDouble{
  constructor(tag,text=''){Object.assign(this,{tag,text,children:[],attrs:{},events:{},value:''});}
  append(...nodes){this.children.push(...nodes);}
@@ -32,7 +32,7 @@ async function fixture(run,{staff=STAFF,customers=CUSTOMERS}={}){
   formDialog:(title,specs,initial,onSave)=>forms.push({title,specs,initial,onSave}),confirmDialog:(title,description,onConfirm,variant)=>confirms.push({title,description,onConfirm,variant}),
   mutate:async(...args)=>mutations.push(args)};
  vm.createContext(context);vm.runInContext(staffCode+customerCode,context);
- try{await run({context,state,forms,confirms,mutations,staffPage:()=>vm.runInContext('employeesPage()',context)});}
+ try{await run({context,state,forms,confirms,mutations,staffPage:()=>vm.runInContext('employeesPage()',context),customersPage:()=>vm.runInContext('customersPage',context)(structuredClone(customers))});}
  finally{Object.assign(globalThis,saved);}
 }
 const STAFF=[
@@ -76,3 +76,27 @@ const CUSTOMERS=[
  {customer_id:2,first_name:'Derya',last_name:'Sönmez',phone:'+905301257784',email:null},
  {customer_id:3,first_name:'İsmail',last_name:'Çakır',phone:null,email:null},
 ];
+test('customers are sorted alphabetically with formatted phone and muted empty email',()=>fixture(async f=>{
+ const view=f.customersPage();assert.equal(view.meta,'3 customers');assert.deepEqual(Array.from(view.actions,a=>a.textContent),['Add customer']);
+ const rows=bodyRows(view);
+ assert.deepEqual(rows.map(r=>r.textContent.split('+')[0].replace(/—.*/,'')),['DSDerya Sönmez','İÇİsmail Çakır','KAKerem Aydemir']);
+ assert.ok(rows[0].textContent.includes('+90 530 125 77 84'));
+ assert.ok(find(rows[0],'span').some(n=>n.className==='muted'&&n.textContent==='—'));
+},{customers:CUSTOMERS}));
+test('customer search matches name, email and phone digits and is kept in state',()=>fixture(async f=>{
+ const view=f.customersPage(),search=find(view.body,'input')[0];
+ search.events.input({target:{value:'kerem@'}});assert.equal(bodyRows(view).length,1);assert.equal(f.state.customerSearch,'kerem@');
+ search.events.input({target:{value:'530 125'}});assert.ok(bodyRows(view)[0].textContent.includes('Derya'));
+ search.events.input({target:{value:'zzz'}});assert.ok(view.body.textContent.includes('No customers match this search'));
+},{customers:CUSTOMERS}));
+test('a search set by another screen (View customer) is applied on load',()=>fixture(async f=>{
+ f.state.customerSearch='İsmail Çakır';const view=f.customersPage();assert.equal(bodyRows(view).length,1);
+},{customers:CUSTOMERS}));
+test('customer Edit opens the form and Delete asks for confirmation',()=>fixture(async f=>{
+ const view=f.customersPage();byLabel(view.body,'Edit Kerem Aydemir').click();
+ assert.equal(f.forms[0].title,'Edit customer');assert.equal(f.forms[0].initial.customer_id,1);
+ const menu=menuOf(view,'More actions for Kerem Aydemir');assert.deepEqual(menu.children.map(b=>b.textContent),['Delete']);
+ menu.children[0].click();assert.equal(f.confirms[0].variant,'danger');assert.equal(f.mutations.length,0);
+ await f.confirms[0].onConfirm();assert.deepEqual(structuredClone(f.mutations[0]).slice(0,2),['/customers/1','DELETE']);
+ view.actions[0].click();assert.equal(f.forms[1].title,'New customer');
+},{customers:CUSTOMERS}));
