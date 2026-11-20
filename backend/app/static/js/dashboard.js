@@ -76,7 +76,13 @@ function menuEntities(rows){
   const syncCategory=()=>{const custom=categoryField.input.value===NEW_CATEGORY;newCategoryField.wrapper.hidden=!custom;newCategoryField.input.required=custom;newCategoryField.input.disabled=!custom;};
   categoryField.input.addEventListener('change',syncCategory);syncCategory();
   const sale=saleSwitch(row?Boolean(row.is_available):true);
-  const imageField=field({name:'image',label:'Photo (optional)',type:'file',accept:'image/png,image/jpeg,image/webp'});
+  // Photo: the real file input stays in the tab order but is visually hidden; the label opens it.
+  const fileInput=el('input',{type:'file',id:'field-image',name:'image',className:'visually-hidden file-input',accept:'image/png,image/jpeg,image/webp'});
+  const currentPhoto=row?.image_path?'Current photo':'';
+  const fileName=el('span',{className:'muted file-name','aria-live':'polite'},currentPhoto);
+  fileInput.addEventListener('change',()=>{fileName.textContent=fileInput.files?.[0]?.name||currentPhoto;});
+  const imageField={spec:{name:'image',type:'file'},input:fileInput,wrapper:el('div',{className:'field photo-field'},el('span',{className:'field-label'},'Photo (optional)'),
+   el('div',{className:'photo-pick'},fileInput,el('label',{for:'field-image',className:`${buttonClass('secondary')} upload-label`},'Upload photo'),fileName))};
   const fields=[nameField,codeField,priceField,categoryField,newCategoryField,imageField];
   const error=el('p',{role:'alert',className:'form-error'}),save=el('button',{type:'submit',className:'button primary'},'Save changes');
   const cancel=button('Cancel',closePanel,'secondary');let busy=false;

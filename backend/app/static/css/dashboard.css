@@ -2324,18 +2324,41 @@ dialog::backdrop {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
-.panel-form .field input,
+.panel-form .field input:not([type=file]),
 .panel-form .field select {
   width: 100%;
   min-width: 0;
 }
-.photo-row .field input[type=file] {
-  max-width: 100%;
+.photo-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.photo-pick .file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   min-height: 0;
-  padding: var(--space-1) 0;
+  padding: 0;
+  margin: -1px;
   border: 0;
-  background: transparent;
-  font-size: var(--text-xs);
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+.upload-label {
+  cursor: pointer;
+}
+.file-input:focus-visible + .upload-label {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
 }
 /* Sales reports: daily revenue columns */
 .reports .kpis {

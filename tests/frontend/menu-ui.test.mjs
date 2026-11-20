@@ -18,6 +18,7 @@ class NodeDouble{
  contains(node){return node===this||this.children.some(c=>c.contains?.(node));}
  click(){return this.events.click?.({stopPropagation(){}});}
  get textContent(){return this.text+this.children.map(n=>n.textContent).join('');}
+ set textContent(text){this.text=text;this.children=[];}
 }
 const find=(node,tag)=>[...(node.tag===tag?[node]:[]),...node.children.flatMap(n=>find(n,tag))];
 const byLabel=(node,label)=>find(node,'button').find(b=>b.attrs['aria-label']===label);
@@ -101,4 +102,20 @@ test('"…" menu hides or shows an item and delete asks for confirmation',()=>fi
  const hiddenMenu=find(view.body,'div').find(n=>n.attrs.id===hiddenMore.attrs['aria-controls']);assert.equal(hiddenMenu.children[0].textContent,'Show');
  byText(hiddenMenu,'button','Delete').click();assert.equal(f.confirms[0].variant,'danger');assert.equal(f.requests.length,0);
  await f.confirms[0].onConfirm();assert.equal(f.requests[0].options.method,'DELETE');assert.equal(f.requests[0].path,'/menu-items/4');
+}));
+
+test('the photo row uses a hidden file input opened by an Upload photo label',()=>fixture(async f=>{
+ const view=f.load();f.rows;byLabel(view.body,'Edit Adana Kebab').click();
+ const panel=view.aside,file=input(panel,'image');
+ assert.equal(file.attrs.type,'file');assert.ok(String(file.className).includes('visually-hidden'));
+ const label=find(panel,'label').find(l=>l.textContent==='Upload photo');assert.equal(label.attrs.for,file.attrs.id);
+ assert.ok(String(label.className).includes('button secondary'));
+ const name=find(panel,'span').find(n=>String(n.className).includes('file-name'));assert.equal(name.textContent,'');
+ file.files=[{name:'kebab.webp'}];file.events.change();assert.equal(name.textContent,'kebab.webp');
+}));
+test('items with a photo say Current photo until another file is chosen',()=>fixture(async f=>{
+ const view=vm.runInContext('menuEntities',f.context)([{...f.rows[2],image_path:'uploads/menu/a.png'}]);
+ byLabel(view.body,'Edit Adana Kebab').click();
+ const name=find(view.aside,'span').find(n=>String(n.className).includes('file-name'));assert.equal(name.textContent,'Current photo');
+ const file=input(view.aside,'image');file.files=[];file.events.change();assert.equal(name.textContent,'Current photo');
 }));
