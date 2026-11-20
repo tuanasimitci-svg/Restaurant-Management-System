@@ -51,6 +51,15 @@ export function dailyColumns(rows, range, currentDay = today()) {
     }));
   return el('div', {className: 'day-chart-wrap'}, chart);
 }
+// Category for each top-item row: by menu item id, otherwise by item name when that name belongs to
+// exactly one category on the menu. Rows that cannot be matched reliably get null.
+export function topItemCategories(top, menu) {
+  const byId = new Map(menu.map(m => [m.menu_item_id, m.category]));
+  const key = value => String(value ?? '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('en-US');
+  const byName = new Map();
+  for (const m of menu) { const k = key(m.item_name), c = String(m.category ?? '').trim(); if (!k || !c) continue; byName.set(k, byName.has(k) && byName.get(k) !== c ? null : c); }
+  return top.map(r => (r.menu_item_id != null && byId.has(r.menu_item_id) ? byId.get(r.menu_item_id) : byName.get(key(r.item_name))) || null);
+}
 const failure = (error, retry) => el('div', {role: 'alert', className: 'error-state'}, el('p', {}, error.message), button('Try again', retry));
 const sectionHead = title => el('div', {className: 'section-head'}, el('h2', {}, title));
 
@@ -89,10 +98,10 @@ export async function createReportsPage(state, render) {
       kpi('Average bill', money(summary.average_order_amount)),
       multiDay ? kpi('Best day', best ? weekdayShort(best.sales_date) : '—', best ? money(best.sales_amount) : null) : null));
     if (multiDay) body.append(el('section', {className: 'report-section'}, sectionHead('Daily revenue'), dailyColumns(sales, range, currentDay)));
-    const categoryOf = new Map(menu.map(m => [m.menu_item_id, m.category]));
-    const topList = listView('Top items', [['#', 'num'], 'Item', 'Category', ['Sold', 'num ra'], ['Revenue', 'ra']], top.map((r, i) => ({
-      cells: [[String(i + 1), 'num muted'], [r.item_name], [categoryOf.get(r.menu_item_id) || '—', 'muted'], [String(r.quantity_sold), 'num ra'], [money(r.item_revenue), 'num ra']],
-      mobile: {title: `${i + 1}. ${r.item_name}`, aside: el('span', {className: 'num'}, money(r.item_revenue)), meta: [categoryOf.get(r.menu_item_id), `${r.quantity_sold} sold`].filter(Boolean).join(' · ')}})),
+    const categoryOf = topItemCategories(top, menu), withCategory = top.some((_, i) => categoryOf[i]);
+    const topList = listView('Top items', [['#', 'num'], 'Item', ...(withCategory ? ['Category'] : []), ['Sold', 'num ra'], ['Revenue', 'ra']], top.map((r, i) => ({
+      cells: [[String(i + 1), 'num muted'], [r.item_name], ...(withCategory ? [[categoryOf[i] || '—', 'muted']] : []), [String(r.quantity_sold), 'num ra'], [money(r.item_revenue), 'num ra']],
+      mobile: {title: `${i + 1}. ${r.item_name}`, aside: el('span', {className: 'num'}, money(r.item_revenue)), meta: [categoryOf[i], `${r.quantity_sold} sold`].filter(Boolean).join(' · ')}})),
       empty('No sales in this period'));
     body.append(el('div', {className: 'overview-columns'},
       el('section', {}, sectionHead('Revenue by category'), categoryBars(categories)),

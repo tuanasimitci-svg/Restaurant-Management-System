@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {dateRange,salesPeriod,periodDays,rangeLabel,wholeMoney,bestDay,dailyColumns,createReportsPage} from '../../backend/app/static/js/admin-reporting.js';
+import {topItemCategories,dateRange,salesPeriod,periodDays,rangeLabel,wholeMoney,bestDay,dailyColumns,createReportsPage} from '../../backend/app/static/js/admin-reporting.js';
 import {today} from '../../backend/app/static/js/core.js';
 
 class NodeDouble {
@@ -98,4 +98,20 @@ test('empty and failed reports give meaningful feedback and keep the period cont
  let view=await createReportsPage(f.state,f.render);assert.ok(view.body.textContent.includes('No completed sales in this period'));assert.ok(view.body.textContent.includes('No sales in this period'));
  f.fail=true;view=await createReportsPage(f.state,f.render);
  assert.ok(find(view.body,'div').some(n=>n.attrs['aria-label']==='Period'));assert.ok(view.body.textContent.includes('Synthetic failure'));assert.ok(view.body.textContent.includes('Try again'));
+}));
+
+test('top item categories match by id, then by an unambiguous item name',()=>{
+ const menu=[{menu_item_id:1,item_name:'Adana Kebab',category:'Grills'},{menu_item_id:2,item_name:'Ayran',category:'Drinks'},
+  {menu_item_id:3,item_name:'Special',category:'Starters'},{menu_item_id:4,item_name:'special ',category:'Desserts'}];
+ assert.deepEqual(topItemCategories([{menu_item_id:1,item_name:'Renamed'},{item_name:'  ayran '},{item_name:'Special'},{item_name:'Gone'},{menu_item_id:99,item_name:'Adana Kebab'}],menu),
+  ['Grills','Drinks',null,null,'Grills']);
+});
+test('Top items without a menu item id still show the category; with no match the column is removed',()=>fixture(async f=>{
+ f.data.top=[{item_name:'Chicken Shish',quantity_sold:18,item_revenue:'6210.00'}];
+ f.data.menu=[{menu_item_id:3,item_name:'Chicken Shish',category:'Grills'}];
+ let view=await createReportsPage(f.state,f.render);
+ const heads=v=>find(v.body,'table').find(t=>t.attrs['aria-label']==='Top items');
+ assert.ok(heads(view).textContent.includes('Category'));assert.ok(heads(view).textContent.includes('Grills'));
+ f.data.menu=[];view=await createReportsPage(f.state,f.render);
+ assert.equal(heads(view).textContent.includes('Category'),false);assert.equal(heads(view).textContent.includes('—'),false);
 }));
