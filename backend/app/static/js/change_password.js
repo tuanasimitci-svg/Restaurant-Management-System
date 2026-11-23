@@ -3,7 +3,7 @@ const form=document.getElementById('password-form'),message=document.getElementB
 let busy=false;
 form.addEventListener('submit',async event=>{
   event.preventDefault();if(busy||!form.reportValidity())return;
-  if(form.new_password.value!==form.confirmation.value){message.textContent='Yeni şifreler eşleşmiyor.';return;}
+  if(form.new_password.value!==form.confirmation.value){message.textContent='The new passwords do not match.';return;}
   const submit=form.querySelector('button');busy=true;submit.disabled=true;message.textContent='';
   try{await request('/auth/change-password',{method:'POST',body:{current_password:form.current_password.value,new_password:form.new_password.value}});
     form.reset();location.assign('/login?password_changed=1');

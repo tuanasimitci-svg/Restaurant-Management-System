@@ -7,7 +7,7 @@ from pymysql.err import OperationalError
 
 from . import services as s
 from .db import all_rows, one, transaction
-from .errors import APIError
+from .errors import APIError, public
 from .menu_images import InvalidMenuImage, store_menu_image, unlink_menu_image
 from .validation import body, boolean, choice, day, email, integer, money, page, text, timestamp
 
@@ -39,7 +39,7 @@ def limit_api_payloads():
     limit = (current_app.config["MENU_IMAGE_MAX_BYTES"] + 256 * 1024
              if image_upload else current_app.config["API_JSON_MAX_BYTES"])
     if request.content_length > limit:
-        raise APIError("İstek boyutu izin verilen sınırı aşıyor.", 413, "payload_too_large")
+        raise APIError(public("The request is too large."), 413, "payload_too_large")
 
 
 def category(value):
@@ -80,19 +80,19 @@ def register_entity(entity, fields, required, defaults):
             try:
                 payload = json.loads(request.form.get("payload", ""))
             except (TypeError, ValueError) as error:
-                raise APIError("Ürün bilgileri geçersiz.") from error
+                raise APIError(public("Invalid item details.")) from error
             data = body(fields, required, defaults, payload=payload)
             uploads = request.files.getlist("image")
             if len(uploads) != 1:
                 for upload in uploads:
                     upload.close()
-                raise APIError("Ürün görseli eksik veya geçersiz.")
+                raise APIError(public("The photo is missing or invalid."))
             try:
                 c.execute("SELECT image_path FROM Menu_Items LIMIT 0")
             except OperationalError as error:
                 uploads[0].close()
                 if error.args and error.args[0] == 1054:
-                    raise APIError("Görsel yüklemek için menü görseli migration'ı uygulanmalı.", 503, "migration_required") from error
+                    raise APIError(public("The menu photo migration must be applied before uploading photos."), 503, "migration_required") from error
                 raise
             try:
                 image_path = store_menu_image(uploads[0], current_app.config["MENU_UPLOAD_DIR"], current_app.config["MENU_IMAGE_MAX_BYTES"])
@@ -150,11 +150,11 @@ def menu_item_image(c, identifier):
     if len(uploads) != 1:
         for upload in uploads:
             upload.close()
-        raise APIError("Tek bir ürün görseli seçin.")
+        raise APIError(public("Choose a single photo."))
     row = s.entity_get(c, "menu-items", identifier, True)
     if "image_path" not in row:
         uploads[0].close()
-        raise APIError("Görsel yüklemek için menü görseli migration'ı uygulanmalı.", 503, "migration_required")
+        raise APIError(public("The menu photo migration must be applied before uploading photos."), 503, "migration_required")
     try:
         image_path = store_menu_image(uploads[0], current_app.config["MENU_UPLOAD_DIR"], current_app.config["MENU_IMAGE_MAX_BYTES"])
     except InvalidMenuImage as error:
@@ -243,7 +243,7 @@ def reservations(c):
             start = datetime.combine(day(value), time.min)
             end = start + timedelta(days=1)
         except (ValueError, TypeError, OverflowError) as error:
-            raise APIError("date: geçerli bir YYYY-MM-DD tarihi girin (1000-01-01 – 9999-12-30).") from error
+            raise APIError(public("date: enter a valid YYYY-MM-DD date (1000-01-01 – 9999-12-30).")) from error
         # DATETIME values represent local Europe/Istanbul time, not UTC.
         # Half-open intervals exclude reservations ending at this day's midnight.
         where, params = " WHERE starts_at < %s AND ends_at > %s", (end, start)
@@ -256,9 +256,9 @@ def reservations(c):
 def reservation_create(c):
     payload = request.get_json()
     if not isinstance(payload, dict):
-        raise APIError("Rezervasyon için JSON nesnesi gerekli.")
+        raise APIError(public("A JSON object is required for the reservation."))
     if ("customer_id" in payload) == ("new_customer" in payload):
-        raise APIError("Mevcut müşteri veya yeni müşteri bilgilerinden yalnızca birini gönderin.")
+        raise APIError(public("Send either an existing customer or new customer details, not both."))
 
     def new_customer(value):
         return body(CUSTOMER, ("first_name", "last_name"), {"phone": None, "email": None}, payload=value)
@@ -408,14 +408,14 @@ def payment_create(c):
             attributed_employee(data['employee_id'])
         data['employee_id'] = g.principal['employee_id']
     if g.principal["account_role"] == "STAFF" and data["method"] not in ("CASH", "CARD"):
-        raise APIError("Nakit veya kart ödeme seçin.", 403, "forbidden")
+        raise APIError(public("Choose cash or card."), 403, "forbidden")
     row, created = s.record_payment(c, data)
     if created:
         c.execute("INSERT INTO Payment_Actors (payment_id,user_id) VALUES (%s,%s)", (row["payment_id"], g.principal["user_id"]))
     elif g.principal["account_role"] == "STAFF":
         actor = one(c, "SELECT user_id FROM Payment_Actors WHERE payment_id=%s", (row["payment_id"],))
         if not actor or actor["user_id"] != g.principal["user_id"]:
-            raise APIError("Bu ödeme referansı başka bir hesaba ait.", 409, "business_conflict")
+            raise APIError(public("This payment reference belongs to another bill."), 409, "business_conflict")
     return jsonify(data=row, idempotent_replay=not created), 201 if created else 200
 
 
@@ -425,7 +425,7 @@ def payments(c):
     limit, offset = page()
     identifier = request.args.get("order_id")
     if g.principal["account_role"] == "STAFF" and identifier is None:
-        raise APIError("Ödeme geçmişi için sipariş seçin.", 403, "forbidden")
+        raise APIError(public("Choose an order for the payment history."), 403, "forbidden")
     if identifier is not None:
         try:
             identifier = integer(int(identifier))
@@ -527,7 +527,7 @@ def payment_history_filters(args):
         start = day(args['start_date']) if args.get('start_date') else None
         end = day(args['end_date']) if args.get('end_date') else None
         if start and end and start > end:
-            raise ValueError('Başlangıç tarihi bitiş tarihinden sonra olamaz.')
+            raise ValueError(public('The start date cannot be after the end date.'))
         if start:
             clauses.append('p.paid_at >= %s')
             params.append(datetime.combine(start, time.min))
@@ -538,7 +538,7 @@ def payment_history_filters(args):
             clauses.append('t.table_number = %s')
             params.append(integer(int(args['table_number']), 1, 65535))
     except (ValueError, TypeError, OverflowError) as error:
-        raise APIError('Geçerli bir masa numarası ve tarih aralığı seçin. Başlangıç bitişten sonra olamaz.') from error
+        raise APIError(public('Choose a valid table number and date range. The start cannot be after the end.')) from error
     return (' WHERE ' + ' AND '.join(clauses) if clauses else ''), params
 
 

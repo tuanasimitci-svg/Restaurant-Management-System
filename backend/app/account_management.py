@@ -6,7 +6,7 @@ from werkzeug.security import generate_password_hash
 
 from .auth import new_password, username
 from .db import all_rows, one, transaction
-from .errors import APIError
+from .errors import APIError, public
 from .validation import body, boolean, choice, integer, text
 
 PUBLIC_COLUMNS = '''e.employee_id,e.first_name,e.last_name,e.role,e.is_active,
@@ -17,7 +17,7 @@ def split_name(value):
     value = text(value, 161)
     parts = value.rsplit(None, 1)
     if len(parts) != 2 or any(len(p) > 80 for p in parts):
-        raise ValueError('Ad ve soyad girin; her biri en fazla 80 karakter olmalı.')
+        raise ValueError(public('Enter a first and last name of at most 80 characters each.'))
     return parts
 
 
@@ -26,9 +26,9 @@ def staff_identity(c, employee_id):
     account = one(c, 'SELECT user_id,account_role FROM User_Accounts WHERE employee_id=%s FOR UPDATE', (employee_id,))
     employee = one(c, 'SELECT employee_id,role FROM Employees WHERE employee_id=%s FOR UPDATE', (employee_id,))
     if not employee:
-        raise APIError('Çalışan bulunamadı.', 404)
+        raise APIError(public('Staff member not found.'), 404)
     if employee['role'] not in ('WAITER', 'CASHIER') or account and account['account_role'] != 'STAFF':
-        raise APIError('Bu bölüm yalnızca garson ve kasiyer hesaplarını yönetir.', 409)
+        raise APIError(public('This section only manages waiter and cashier accounts.'), 409)
     return account
 
 
@@ -55,12 +55,12 @@ def register_account_routes(api):
         employee_id = data.get('employee_id')
         if employee_id is not None:
             if 'full_name' in data or 'role' in data:
-                raise APIError('Mevcut çalışan için yalnızca hesap bilgilerini girin.')
+                raise APIError(public('For an existing staff member, enter only the account details.'))
             if staff_identity(c, employee_id):
-                raise APIError('Bu çalışanın zaten hesabı var.', 409, 'account_exists')
+                raise APIError(public('This staff member already has an account.'), 409, 'account_exists')
         else:
             if 'full_name' not in data or 'role' not in data:
-                raise APIError('Ad soyad ve görev seçin.')
+                raise APIError(public('Enter a name and choose a role.'))
             first, last = data['full_name']
             c.execute('''INSERT INTO Employees
               (employee_code,first_name,last_name,role,hired_on,is_active)
@@ -80,7 +80,7 @@ def register_account_routes(api):
                      'username': username, 'is_active': boolean}, partial=True)
         account = staff_identity(c, employee_id)
         if 'username' in data and not account:
-            raise APIError('Önce bu çalışan için hesap oluşturun.', 409)
+            raise APIError(public('Create an account for this staff member first.'), 409)
         if 'full_name' in data:
             c.execute('UPDATE Employees SET first_name=%s,last_name=%s WHERE employee_id=%s', (*data['full_name'], employee_id))
         for field in ('role','is_active'):
@@ -100,8 +100,8 @@ def register_account_routes(api):
         data = body({'temporary_password': new_password}, ('temporary_password',))
         account = staff_identity(c, employee_id)
         if not account:
-            raise APIError('Çalışanın hesabı bulunamadı.', 404)
+            raise APIError(public('Account not found for this staff member.'), 404)
         c.execute('''UPDATE User_Accounts SET password_hash=%s,must_change_password=1,
           session_version=session_version+1,failed_login_attempts=0,locked_until=NULL WHERE user_id=%s''',
           (generate_password_hash(data['temporary_password'], method='scrypt'), account['user_id']))
-        return jsonify(data={'message': 'Geçici şifre kaydedildi. İlk girişte değiştirilmesi gerekiyor.'})
+        return jsonify(data={'message': public('Temporary password saved. It must be changed at next sign-in.')})

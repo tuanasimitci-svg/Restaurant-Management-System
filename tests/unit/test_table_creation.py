@@ -155,7 +155,7 @@ class TableCreationTests(unittest.TestCase):
     def test_unique_constraint_is_authority_for_duplicate(self):
         response = self.rejected(dict(table_number=3, capacity=4), 409)
         self.assertEqual(response.json['error']['code'], 'conflict')
-        self.assertIn('zaten', response.json['error']['message'])
+        self.assertIn('already in use', response.json['error']['message'])
         self.assertEqual(self.store.insert_attempts, 1)
         self.assertEqual(self.store.rollbacks, 1)
 

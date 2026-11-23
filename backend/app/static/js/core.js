@@ -39,6 +39,10 @@ export const ICON_PATHS = {
   search: [C(11, 11, 8), 'm21 21-4.3-4.3'],
   filter: ['M4 6h16', 'M7 12h10', 'M10 18h4'],
   chevron: ['m9 18 6-6-6-6'],
+  'chevron-left': ['m15 18-6-6 6-6'],
+  more: [C(12, 12, 1), C(19, 12, 1), C(5, 12, 1)],
+  eye: ['M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0', C(12, 12, 3)],
+  'eye-off': ['M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49', 'M14.084 14.158a3 3 0 0 1-4.242-4.242', 'M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143', 'm2 2 20 20'],
 };
 export function svg(tag, attrs = {}, ...children) {
   const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -51,14 +55,14 @@ export function icon(name) {
 }
 export function cents(value) {
   const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(String(value));
-  if (!match) throw new Error('En fazla iki ondalık basamaklı, pozitif bir tutar girin.');
+  if (!match) throw new Error('Enter a positive amount with at most two decimals.');
   return BigInt(match[1]) * 100n + BigInt((match[2] || '').padEnd(2, '0'));
 }
 export function money(value) {
   const raw = String(value ?? '0');
   const negative = raw.startsWith('-');
   const amount = cents(negative ? raw.slice(1) : raw);
-  return `${negative ? '−' : ''}₺${(amount / 100n).toLocaleString('tr-TR')},${String(amount % 100n).padStart(2, '0')}`;
+  return `${negative ? '−' : ''}₺${(amount / 100n).toLocaleString('en-US')}.${String(amount % 100n).padStart(2, '0')}`;
 }
 export function today() {
   const parts = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(new Date());
@@ -88,17 +92,19 @@ export function elapsedLabel(from, now = nowStamp()) {
   const minutes = elapsedMinutes(from, now);
   if (minutes === null) return null;
   const hours = Math.floor(minutes / 60), rest = minutes % 60;
-  return hours ? `${hours} sa${rest ? ` ${rest} dk` : ''}` : `${rest} dk`;
+  return hours ? `${hours} h${rest ? ` ${rest} min` : ''}` : `${rest} min`;
 }
-const dayFormat = options => day => new Intl.DateTimeFormat('tr-TR', {timeZone: 'UTC', ...options}).format(new Date(`${String(day).slice(0, 10)}T12:00:00Z`));
+const dayFormat = options => day => new Intl.DateTimeFormat('en-GB', {timeZone: 'UTC', ...options}).format(new Date(`${String(day).slice(0, 10)}T12:00:00Z`));
 export const dayMonth = dayFormat({day: 'numeric', month: 'long'});
+export const dayShort = dayFormat({day: 'numeric', month: 'short'});
+export const weekdayShort = dayFormat({weekday: 'short'});
 export const weekday = dayFormat({weekday: 'long'});
 export const dayMonthYear = dayFormat({day: 'numeric', month: 'long', year: 'numeric'});
 export function headerStamp(now = nowStamp()) {
   return `${weekday(now)}, ${dayMonth(now)} · ${clock(now)}`;
 }
 export function percentLabel(fraction) {
-  return `%${(Math.round(fraction * 1000) / 10).toLocaleString('tr-TR', {minimumFractionDigits: 1, maximumFractionDigits: 1})}`;
+  return `${(Math.round(fraction * 1000) / 10).toFixed(1)}%`;
 }
 // Segmented control: one real button per option, the current one marked with aria-pressed.
 // On narrow screens the group scrolls sideways; reveal() keeps the selected option in view.
@@ -127,14 +133,48 @@ export function sumAmounts(values) {
   const total = values.reduce((sum, value) => sum + cents(value ?? '0'), 0n);
   return `${total / 100n}.${String(total % 100n).padStart(2, '0')}`;
 }
+// Date and time in tables: "19 Nov, 16:56" (24-hour clock).
+const shortDay = dayFormat({day: 'numeric', month: 'short'});
+// Detail panels: on small screens they are bottom sheets, so the page behind becomes inert and Tab
+// stays inside the sheet. On close, focus returns to the control that opened the panel.
+const SMALL_SCREEN = '(max-width: 768px)';
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+export function sheetFocus(panel) {
+  let opener = null;
+  const isSheet = () => typeof matchMedia === 'function' && matchMedia(SMALL_SCREEN).matches;
+  const background = () => [globalThis.document?.querySelector?.('.sidebar'), globalThis.document?.getElementById?.('content')].filter(Boolean);
+  panel.addEventListener?.('keydown', event => {
+    if (event.key !== 'Tab' || !isSheet() || !panel.querySelectorAll) return;
+    const items = [...panel.querySelectorAll(FOCUSABLE)].filter(n => n.offsetParent !== null);
+    if (!items.length) return;
+    const first = items[0], last = items.at(-1), active = globalThis.document.activeElement;
+    if (event.shiftKey && (active === first || active === panel)) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && active === last) { event.preventDefault(); first.focus(); }
+  });
+  return {
+    open(from) {
+      opener = from || null;
+      const sheet = isSheet();
+      for (const node of background()) node.inert = sheet;
+    },
+    close() {
+      for (const node of background()) node.inert = false;
+      const target = opener && opener.isConnected !== false && opener.offsetParent !== null ? opener : null;
+      opener = null;
+      if (target) { target.focus?.(); return true; }
+      return false;
+    },
+  };
+}
 export function timeLabel(value) {
   if (!value) return '—';
-  return String(value).replace('T', ' ').slice(0, 16);
+  const text = String(value).replace(' ', 'T');
+  return text.length > 10 ? `${shortDay(text)}, ${text.slice(11, 16)}` : shortDay(text);
 }
 export function status(value) {
   const text = String(value);
   const allowed = ['OPEN','BILLED','CLOSED','CANCELLED','CONFIRMED','SEATED','COMPLETED','NO_SHOW','AVAILABLE','OCCUPIED','RESERVED','INACTIVE','UNAVAILABLE'];
-  const labels={OPEN:'Açık',BILLED:'Ödeme Bekliyor',CLOSED:'Tamamlandı',CANCELLED:'İptal',CONFIRMED:'Onaylı',SEATED:'Oturan',COMPLETED:'Tamamlandı',NO_SHOW:'Gelmedi',AVAILABLE:'Boş',OCCUPIED:'Dolu',RESERVED:'Rezerve'};
+  const labels={OPEN:'Open',BILLED:'Awaiting payment',CLOSED:'Completed',CANCELLED:'Cancelled',CONFIRMED:'Confirmed',SEATED:'Seated',COMPLETED:'Completed',NO_SHOW:'No-show',AVAILABLE:'Free',OCCUPIED:'Occupied',RESERVED:'Reserved'};
   return el('span', {className: `badge ${allowed.includes(text) ? text.toLowerCase() : ''}`}, labels[text]||text);
 }
 export async function request(path, {method = 'GET', body} = {}) {
@@ -147,18 +187,18 @@ export async function request(path, {method = 'GET', body} = {}) {
       ...(body !== undefined ? {body: multipart ? body : JSON.stringify(body)} : {}), signal: controller.signal, cache: 'no-store', credentials: 'same-origin'});
     if (response.status === 204) return null;
     let payload;
-    try { payload = await response.json(); } catch { throw new Error('Sunucudan beklenmeyen yanıt alındı.'); }
+    try { payload = await response.json(); } catch { throw new Error('Unexpected response from the server.'); }
     if (!response.ok) {
       if(payload.error?.code==='password_change_required'&&globalThis.location)globalThis.location.assign('/change-password');
       if(response.status===401&&!path.startsWith('/auth/')&&globalThis.location)globalThis.location.assign('/login');
-      const error = new Error(payload.error?.message || `İstek başarısız (${response.status}).`);
+      const error = new Error(payload.error?.message || `Request failed (${response.status}).`);
       error.status = response.status;
       throw error;
     }
     return payload.data;
   } catch (error) {
     if (error.name === 'AbortError' || error instanceof TypeError) {
-      throw new Error(method === 'GET' ? 'Sunucuya erişilemiyor. Bağlantınızı kontrol edin.' : 'Bağlantı kesildi. İşlem tamamlanmış olabilir; tekrar denemeden önce yenileyip kontrol edin. Ödeme referansını değiştirmeyin.');
+      throw new Error(method === 'GET' ? 'Cannot reach the server. Check your connection.' : 'Connection lost. The action may have completed; refresh and check before trying again. Do not change the payment reference.');
     }
     throw error;
   } finally { clearTimeout(timeout); }
@@ -167,11 +207,11 @@ export async function all(path) {
   const result = [];
   for (let offset = 0; offset <= 1000000; offset += 500) {
     const rows = await request(`${path}${path.includes('?') ? '&' : '?'}limit=500&offset=${offset}`);
-    if (!Array.isArray(rows)) throw new Error('Sunucu liste döndürmedi.');
+    if (!Array.isArray(rows)) throw new Error('The server did not return a list.');
     result.push(...rows);
     if (rows.length < 500) return result;
   }
-  throw new Error('Kayıt listesi desteklenen sınırı aşıyor.');
+  throw new Error('The list is larger than supported.');
 }
 // Four button variants: primary (main action), secondary (outlined, default),
 // ghost (text only) and danger (delete/cancel). Unknown values fall back to secondary.
@@ -188,12 +228,12 @@ export function empty(title, description = null) {
 export function panel(title, description, content, action = null) {
   return el('section', {className:'panel'}, el('div', {className:'panel-header'}, el('div', {}, el('h3', {}, title), description ? el('p', {}, description) : null), action), el('div', {className:'panel-body'}, content));
 }
-export function table(headers, rows, label = 'Restoran kayıtları') {
-  if (!rows.length) return empty('Kayıt yok');
+export function table(headers, rows, label = 'Restaurant records') {
+  if (!rows.length) return empty('No records');
   return el('div', {className:'table-wrap'}, el('table', {className:'data-table', 'aria-label':label}, el('thead', {}, el('tr', {}, headers.map(h => el('th', {scope:'col'}, h)))), el('tbody', {}, rows.map(row => el('tr', {}, row.map(cell => el('td', {}, cell)))))));
 }
 export function toast(message, isError = false) {
-  const node = el('div', {className:`toast ${isError ? 'error' : ''}`, role:isError ? 'alert' : 'status'}, message, el('button', {'aria-label':'Bildirimi kapat', onclick:() => node.remove()}, icon('x')));
+  const node = el('div', {className:`toast ${isError ? 'error' : ''}`, role:isError ? 'alert' : 'status'}, message, el('button', {'aria-label':'Dismiss notification', onclick:() => node.remove()}, icon('x')));
   document.getElementById('toasts').append(node);
   setTimeout(() => node.remove(), isError ? 12000 : 6000);
 }
@@ -230,13 +270,13 @@ export function values(fields) {
 }
 let dialogBusy = false;
 export function closeDialog() { if (!dialogBusy) document.getElementById('editor-dialog').close(); }
-export function formDialog(title, specs, initial, onSave, validate = null, description = null, content = null, saveLabel = 'Kaydet') {
+export function formDialog(title, specs, initial, onSave, validate = null, description = null, content = null, saveLabel = 'Save') {
   const dialog = document.getElementById('editor-dialog');
   document.getElementById('dialog-title').textContent = title;
   const fields = specs.map(spec => field(spec, initial?.[spec.name]));
   const error = el('div', {className:'form-error', role:'alert'});
   const save = el('button', {type:'submit', className:'button primary'}, saveLabel);
-  const cancel = button('Vazgeç', closeDialog);
+  const cancel = button('Cancel', closeDialog);
   const form = el('form', {}, description ? el('p', {className:'dialog-description'}, description) : null, el('div', {className:'form-grid'}, fields.map(f => f.wrapper)), content, error, el('div', {className:'form-actions'}, cancel, save));
   form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -247,7 +287,7 @@ export function formDialog(title, specs, initial, onSave, validate = null, descr
       if (validate) validate(data);
       dialogBusy = true; save.disabled = true; cancel.disabled = true;
       document.getElementById('dialog-close').disabled = true;
-      save.textContent = 'Kaydediliyor…';
+      save.textContent = 'Saving…';
       await onSave(data);
       dialogBusy = false; dialog.close();
     } catch (err) { error.textContent = err.message; }
@@ -259,7 +299,7 @@ export function formDialog(title, specs, initial, onSave, validate = null, descr
 export function confirmDialog(title, description, onConfirm, variant = 'primary') {
   formDialog(title, [], {}, onConfirm, null, description);
   const submit = document.querySelector('#dialog-body button[type="submit"]');
-  submit.textContent = 'Onayla';
+  submit.textContent = 'Confirm';
   submit.className = buttonClass(variant);
 }
 export function dialogIsBusy() { return dialogBusy; }
@@ -267,22 +307,133 @@ export function infoDialog(title, content) {
   if (dialogBusy) return;
   const dialog = document.getElementById('editor-dialog');
   document.getElementById('dialog-title').textContent = title;
-  document.getElementById('dialog-body').replaceChildren(content, el('div', {className:'form-actions'}, button('Kapat', closeDialog)));
+  document.getElementById('dialog-body').replaceChildren(content, el('div', {className:'form-actions'}, button('Close', closeDialog)));
   if (!dialog.open) dialog.showModal();
 }
-export function revenueChart(rows, title = 'Günlük satış') {
-  if (!rows.length) return empty('Bu dönemde satış yok');
-  // Chart coordinates use Number only for visualization; no financial writes/calculations use it.
-  const maximum = Math.max(...rows.map(r => Number(r.sales_amount)), 1);
-  const width = 600, height = 180, padding = 32, inner = width - padding * 2;
-  const chart = svg('svg', {class:'chart', viewBox:`0 0 ${width} ${height}`, role:'img', 'aria-label':title}, svg('title', {}, title));
-  for (const y of [20,60,100,140]) chart.append(svg('line', {class:'chart-grid',x1:padding,x2:width-padding,y1:y,y2:y}));
-  const step = inner / rows.length;
-  rows.forEach((row, index) => {
-    const barHeight = Number(row.sales_amount) / maximum * 115;
-    const x = padding + index * step + step * .2;
-    chart.append(svg('rect', {class:'chart-bar', x,y:140-barHeight,width:Math.max(step*.6,1),height:barHeight,rx:4}, svg('title', {}, `${row.sales_date}: ${money(row.sales_amount)}, ${row.order_count} sipariş`)));
-    if (rows.length <= 10 || index % Math.ceil(rows.length/8) === 0) chart.append(svg('text', {class:'chart-label',x:padding+index*step+step/2,y:163,'text-anchor':'middle'}, row.sales_date.slice(5)));
-  });
-  return el('div', {}, chart, el('details', {}, el('summary', {}, 'Tabloyu göster'), table(['Tarih','Sipariş','Ciro'],rows.map(r => [r.sales_date,r.order_count,money(r.sales_amount)]),'Günlük satış verileri')));
+
+// Status with a coloured dot ("On sale", "Confirmed", …). tone picks the dot colour class.
+export function dotStatus(text, tone = '') {
+  return el('span', {className: `order-status${tone ? ` is-${tone}` : ''}`}, el('i', {'aria-hidden': 'true'}), text);
+}
+// Initials avatar followed by the full name.
+export function initials(fullName) {
+  const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] || '') + (parts.length > 1 ? parts.at(-1)[0] : '')).toLocaleUpperCase('en-US');
+}
+export function personCell(fullName) {
+  return el('span', {className: 'person'}, el('span', {className: 'avatar', 'aria-hidden': 'true'}, initials(fullName)), el('span', {}, fullName));
+}
+// "…" menu: a disclosure button with a short list of real buttons. Escape or an outside click closes it.
+let menuSeq = 0;
+export function moreMenu(subject, items) {
+  const id = `more-menu-${++menuSeq}`;
+  const list = el('div', {className: 'more-menu', id, hidden: true});
+  const toggle = el('button', {type: 'button', className: 'icon-button more-toggle', 'aria-label': `More actions for ${subject}`, 'aria-expanded': 'false', 'aria-controls': id}, icon('more'));
+  const wrapper = el('div', {className: 'more-wrap'}, toggle, list);
+  const outside = event => { if (!wrapper.contains?.(event.target)) close(); };
+  function close(focus = false) {
+    list.hidden = true; toggle.setAttribute('aria-expanded', 'false');
+    globalThis.document?.removeEventListener?.('click', outside, true);
+    if (focus) toggle.focus?.();
+  }
+  function open() {
+    list.hidden = false; toggle.setAttribute('aria-expanded', 'true');
+    globalThis.document?.addEventListener?.('click', outside, true);
+    list.querySelector?.('button')?.focus?.();
+  }
+  toggle.addEventListener('click', event => { event?.stopPropagation?.(); if (list.hidden) open(); else close(); });
+  wrapper.addEventListener('keydown', event => { if (event.key === 'Escape' && !list.hidden) { event.stopPropagation?.(); close(true); } });
+  for (const item of items.filter(Boolean)) {
+    list.append(el('button', {type: 'button', className: `more-item${item.danger ? ' is-danger' : ''}`, onclick: event => { event?.stopPropagation?.(); close(); item.action(toggle); }}, item.label));
+  }
+  wrapper.close = close; wrapper.toggle = toggle;
+  return wrapper;
+}
+// Right-hand detail panel (a bottom sheet on small screens). The page keeps the close function in
+// state.closePanel so Escape and the close button behave the same way everywhere.
+export function detailPanel(label) {
+  const aside = el('aside', {className: 'detail-panel', hidden: true, 'aria-label': label, tabindex: '-1'});
+  const sheet = sheetFocus(aside);
+  let onClose = null;
+  const api = {
+    aside,
+    get isOpen() { return !aside.hidden; },
+    open(nodes, {opener = null, focus = true, close = null} = {}) {
+      onClose = close;
+      aside.hidden = false;
+      aside.replaceChildren(...nodes.filter(Boolean));
+      if (focus) { sheet.open(opener); aside.focus?.(); }
+    },
+    close() {
+      if (aside.hidden) return false;
+      aside.hidden = true; aside.replaceChildren();
+      const done = onClose; onClose = null; done?.();
+      return sheet.close();
+    },
+    head(title, subtitle, onCloseClick) {
+      return el('div', {className: 'panel-head'},
+        el('div', {}, el('h2', {className: 'panel-title'}, title), subtitle ? el('p', {className: 'muted'}, subtitle) : null),
+        el('button', {type: 'button', className: 'icon-button', 'aria-label': 'Close panel', onclick: onCloseClick}, icon('x')));
+    },
+  };
+  return api;
+}
+export function panelRow(labelText, value, className = '') {
+  return el('div', {className: `panel-row${className ? ` ${className}` : ''}`}, el('span', {className: 'panel-label'}, labelText), value);
+}
+// One list, two layouts: a table on wide screens and tappable rows on small screens.
+// entries: {group} headings or rows {key, cells:[[content, className?]], className, open(opener), link,
+//  mobile:{title, aside, lines, meta, status}, actions:[nodes]}.
+export function listView(label, headers, entries, emptyNode) {
+  const rows = entries.filter(entry => !entry.group);
+  if (!rows.length) return {node: emptyNode, rows: new Map(), items: new Map()};
+  const columns = headers.length + 1, trs = new Map(), items = new Map();
+  const tbody = el('tbody', {}), list = el('ul', {className: 'order-list', 'aria-label': label});
+  for (const entry of entries) {
+    if (entry.group) {
+      tbody.append(el('tr', {className: `group-row${entry.className ? ` ${entry.className}` : ''}`}, el('td', {colspan: columns}, entry.group)));
+      list.append(el('li', {className: `order-list-group${entry.className ? ` ${entry.className}` : ''}`}, entry.group));
+      continue;
+    }
+    const cells = entry.cells.map(([content, className], index) => {
+      const linked = index === 0 && entry.open && !entry.actions;
+      return el('td', {className: className || null}, linked ? el('button', {type: 'button', className: 'row-link', 'aria-label': entry.link || null, onclick: event => entry.open(event?.currentTarget)}, content) : content);
+    });
+    const tr = el('tr', {className: ['order-row', entry.className].filter(Boolean).join(' '), onclick: event => {
+      if (event?.target?.closest?.('button,a,input,select')) return;
+      entry.open?.(tr.querySelector?.('button'));
+    }}, cells, entry.actions ? el('td', {className: 'row-tools'}, entry.actions) : el('td', {className: 'chevron-cell'}, entry.open ? icon('chevron') : null));
+    if (!entry.open) toggleClass(tr, 'order-row', false);
+    const m = entry.mobile || {};
+    const content = [
+      el('span', {className: 'oi-line'}, el('span', {className: 'oi-title'}, m.title), m.aside ?? null),
+      ...(m.lines || []).map(line => el('span', {className: 'oi-items'}, line)),
+      m.meta || m.status ? el('span', {className: 'oi-line'}, el('span', {className: 'oi-meta'}, m.meta ?? ''), m.status ?? null) : null,
+    ];
+    const item = entry.open
+      ? el('button', {type: 'button', className: 'order-item', onclick: event => entry.open(event?.currentTarget)}, content)
+      : el('div', {className: 'order-item'}, content);
+    const li = el('li', {className: ['list-entry', entry.className].filter(Boolean).join(' ')}, item, entry.mobileActions || null);
+    tbody.append(tr); list.append(li);
+    if (entry.key !== undefined) { trs.set(entry.key, tr); items.set(entry.key, item); }
+  }
+  const head = el('thead', {}, el('tr', {}, headers.map(h => {
+    const [title, className] = Array.isArray(h) ? h : [h, null];
+    return el('th', {scope: 'col', className}, title);
+  }), el('th', {scope: 'col'}, el('span', {className: 'visually-hidden'}, 'Actions'))));
+  const node = el('div', {className: 'list-view table-wrap'}, list, el('table', {className: 'orders-table', 'aria-label': label}, head, tbody));
+  return {node, rows: trs, items};
+}
+// Phone numbers for display only: Turkish numbers as "+90 532 418 77 30"; anything else unchanged.
+export function phoneLabel(value) {
+  const raw = String(value ?? '').trim();
+  let digits = raw.replace(/\D/g, '');
+  if (digits.length === 10 && digits[0] === '5') digits = `90${digits}`;
+  else if (digits.length === 11 && digits[0] === '0') digits = `9${digits}`;
+  if (digits.length !== 12 || !digits.startsWith('90')) return raw;
+  return `+90 ${digits.slice(2, 5)} ${digits.slice(5, 8)} ${digits.slice(8, 10)} ${digits.slice(10)}`;
+}
+export function phoneHref(value) {
+  const raw = String(value ?? '').trim();
+  return `tel:${raw.startsWith('+') ? '+' : ''}${raw.replace(/\D/g, '')}`;
 }

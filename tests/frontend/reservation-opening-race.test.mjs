@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {el,button,all,addDays,timeLabel,request} from '../../backend/app/static/js/core.js';
+import {el,button,all,addDays,timeLabel,request,icon,dayMonth,dayShort,weekdayShort} from '../../backend/app/static/js/core.js';
 
 const source=fs.readFileSync(new URL('../../backend/app/static/js/dashboard.js',import.meta.url),'utf8');
 const helpers=source.slice(source.indexOf('const name='),source.indexOf('async function mutate('));
 const customerSpecs=source.slice(source.indexOf('const customerSpecs='),source.indexOf('function newCustomer('));
-const renderers=source.slice(source.indexOf('function reservationDateFilter('),source.indexOf('async function createOrder('));
+const renderers=source.slice(source.indexOf('function reservationDayLabel('),source.indexOf('async function createOrder('));
 const renderSource=source.slice(source.indexOf('async function render()'),source.indexOf('const mobile='));
 const keyboard=source.slice(source.indexOf("document.addEventListener('keydown'"),source.indexOf("document.getElementById('dialog-close').addEventListener"));
 const closeHooks=source.slice(source.indexOf("document.getElementById('dialog-close').addEventListener"),source.indexOf("document.getElementById('logout').addEventListener"));
@@ -35,7 +35,7 @@ const response=data=>({status:200,ok:true,json:async()=>({data})});
 async function fixture(run,{admin=false}={}){
   const saved={fetch:globalThis.fetch,document:globalThis.document,Node:globalThis.Node};
   const roots=Object.fromEntries(['editor-dialog','dialog-body','dialog-title','dialog-close','page-actions','page-body','page-title','breadcrumb-page','sidebar','mobile-toggle','content'].map(id=>[id,new NodeDouble('div')]));
-  const document={events:{},createElement:t=>new NodeDouble(t),createTextNode:s=>new NodeDouble('#text',s),
+  const document={events:{},createElement:t=>new NodeDouble(t),createElementNS:(_,t)=>new NodeDouble(t),createTextNode:s=>new NodeDouble('#text',s),
     getElementById:id=>roots[id]||null,querySelector:()=>null,querySelectorAll:()=>[],addEventListener(k,v){this.events[k]=v;}};
   globalThis.document=document;globalThis.Node=NodeDouble;
   const queues={'/api/customers':[],'/api/tables':[]},calls=[],forms=[],toasts=[];
@@ -53,8 +53,8 @@ async function fixture(run,{admin=false}={}){
   };
   const state={reservationDate:'2026-10-20',generation:0,reservationOpening:false,reservationRequest:null};
   const window={events:{},addEventListener(k,v){this.events[k]=v;}};
-  const context={state,admin,document,window,el,button,all,addDays,timeLabel,request,Intl,Date,Promise,Map,URL,encodeURIComponent,
-    location:{pathname:'/tables',origin:'http://offline.invalid'},titles:{tables:'Masalar',orders:'Siparişler',reservations:'Rezervasyonlar',customers:'Müşteriler'},
+  const context={icon,dayMonth,dayShort,weekdayShort,state,admin,document,window,el,button,all,addDays,timeLabel,request,Intl,Date,Promise,Map,URL,encodeURIComponent,
+    location:{pathname:'/tables',origin:'http://offline.invalid'},titles:{tables:'Tables',orders:'Orders',reservations:'Reservations',customers:'Customers'},
     today:()=> '2026-10-20',dialogIsBusy:()=>false,closeNav:()=>{},toast:(...args)=>toasts.push(args),
     closeDialog:()=>roots['editor-dialog'].close(),errors:e=>el('p',{},e.message),
     formDialog(title,specs,initial,onSave){
@@ -68,7 +68,7 @@ async function fixture(run,{admin=false}={}){
   vm.createContext(context);vm.runInContext(helpers+customerSpecs+renderers+renderSource+keyboard+closeHooks+navigation,context);
   const emptyView=async()=>({actions:[],body:el('p',{},'Synthetic page')});
   context.floor=emptyView;context.ordersPage=emptyView;context.bookings=emptyView;
-  const trigger=()=>button('Rezervasyon Oluştur',()=>{});
+  const trigger=()=>button('New reservation',()=>{});
   const open=(id=1,node=trigger())=>({promise:context.reserveTable(id,node),trigger:node});
   try{await run({context,state,roots,document,window,batch,open,forms,calls,toasts,trigger,tables,customers});}
   finally{Object.assign(globalThis,saved);}
@@ -79,7 +79,7 @@ test('normal opening captures table and date for ADMIN and STAFF without writes'
     const batch=f.batch(),op=f.open();assert.equal(op.trigger.disabled,true);
     batch.finish();await op.promise;await turn();
     assert.equal(f.forms.length,1);assert.equal(f.forms[0].initial.table_id,1);assert.equal(f.forms[0].initial.day,'2026-10-20');
-    assert.equal(f.state.reservationOpening,false);assert.equal(op.trigger.disabled,false);assert.equal(op.trigger.textContent,'Rezervasyon Oluştur');
+    assert.equal(f.state.reservationOpening,false);assert.equal(op.trigger.disabled,false);assert.equal(op.trigger.textContent,'New reservation');
     assert.equal(f.roots['page-actions'].children.length,0);
   },{admin});
 });
@@ -103,18 +103,18 @@ test('actual link navigation and popstate invalidate the request',async()=>{
 
 test('changing date away and back invalidates the original request',async()=>{
   await fixture(async f=>{
-    const batch=f.batch(),op=f.open();const controls=f.context.reservationDateFilter(f.state.reservationDate);
+    const batch=f.batch(),op=f.open();const controls=f.context.reservationDayControl(f.state.reservationDate);
     const input=descendants(controls).find(n=>n.tag==='input');input.value='2026-10-21';input.events.change();await turn();
     assert.equal(op.trigger.disabled,false);input.value='2026-10-20';input.events.change();await turn();
     batch.finish();await op.promise;assert.equal(f.forms.length,0);
   });
 });
 
-test('clearing the date invalidates opening and restores controls immediately',async()=>{
+test('moving to another day invalidates opening and restores controls immediately',async()=>{
   await fixture(async f=>{
-    const batch=f.batch(),op=f.open(),controls=f.context.reservationDateFilter(f.state.reservationDate);
-    descendants(controls).find(n=>n.tag==='button').events.click();await turn();
-    assert.equal(f.state.reservationDate,'');assert.equal(op.trigger.disabled,false);
+    const batch=f.batch(),op=f.open(),controls=f.context.reservationDayControl(f.state.reservationDate);
+    descendants(controls).find(n=>n.tag==='button'&&n.attrs['aria-label']==='Previous day').events.click();await turn();
+    assert.equal(f.state.reservationDate,'2026-10-19');assert.equal(op.trigger.disabled,false);
     batch.finish();await op.promise;assert.equal(f.forms.length,0);
   });
 });
@@ -146,7 +146,7 @@ test('late old error cannot toast or release newer controls',async()=>{
 
 test('pending cancel action prevents opening and permits a new request before the old response',async()=>{
   await fixture(async f=>{
-    const a=f.batch(),first=f.open();const cancel=f.roots['page-actions'].children.find(n=>n.textContent==='Form Açılışını İptal Et');
+    const a=f.batch(),first=f.open();const cancel=f.roots['page-actions'].children.find(n=>n.textContent==='Cancel opening');
     assert.ok(cancel);cancel.events.click();assert.equal(first.trigger.disabled,false);assert.equal(f.state.reservationOpening,false);
     const b=f.batch(),second=f.open();a.finish();await first.promise;assert.equal(f.forms.length,0);assert.equal(second.trigger.disabled,true);
     b.finish();await second.promise;assert.equal(f.forms.length,1);
@@ -181,13 +181,13 @@ test('opening edit form invalidates older card opening and retains original edit
   await fixture(async f=>{
     const batch=f.batch(),op=f.open();f.context.editReservation({reservation_id:77,table_id:2,customer_id:1,starts_at:'2026-10-22T17:00:00',ends_at:'2026-10-22T19:00:00',party_size:3},f.customers,f.tables);
     await turn();batch.finish();await op.promise;
-    assert.equal(f.forms.length,1);assert.equal(f.forms[0].title,'Rezervasyonu Düzenle');assert.equal(f.forms[0].initial.table_id,2);assert.equal(f.forms[0].initial.day,'2026-10-22');
+    assert.equal(f.forms.length,1);assert.equal(f.forms[0].title,'Edit reservation');assert.equal(f.forms[0].initial.table_id,2);assert.equal(f.forms[0].initial.day,'2026-10-22');
   });
 });
 
 test('ADMIN table creation is not replaced by an older reservation opening',async()=>{
   await fixture(async f=>{
     const batch=f.batch(),op=f.open();f.context.createTable();batch.finish();await op.promise;
-    assert.equal(f.forms.length,1);assert.equal(f.forms[0].title,'Yeni Masa Ekle');
+    assert.equal(f.forms.length,1);assert.equal(f.forms[0].title,'Add table');
   },{admin:true});
 });

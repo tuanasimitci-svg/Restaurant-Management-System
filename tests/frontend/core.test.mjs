@@ -4,15 +4,15 @@ import {test} from 'node:test';
 import {cents,money,addDays,timeLabel,request,all,values} from '../../backend/app/static/js/core.js';
 
 test('exact money formatting preserves maximum DECIMAL precision',()=>{
-  assert.equal(money('9999999999999999.99'),'₺9.999.999.999.999.999,99');
-  assert.equal(money('-490.00'),'−₺490,00');
-  assert.equal(money('0'),'₺0,00');
+  assert.equal(money('9999999999999999.99'),'₺9,999,999,999,999,999.99');
+  assert.equal(money('-490.00'),'−₺490.00');
+  assert.equal(money('0'),'₺0.00');
 });
 test('payment comparison uses exact cents',()=>{
   assert.equal(cents('12.5'),1250n);
   assert.ok(cents('490.01')>cents('490.00'));
   assert.equal(cents('0.01'),1n);
-  assert.equal(cents('12,50'),1250n);
+  assert.equal(cents('12.50'),1250n);
 });
 
 test('mutation requests carry the rendered CSRF token',async()=>{
@@ -28,7 +28,7 @@ test('invalid monetary input is rejected',()=>{
 test('date range includes the through-date using next-day boundary',()=>{
   assert.equal(addDays('2026-12-31',1),'2027-01-01');
   assert.equal(addDays('2028-02-28',1),'2028-02-29');
-  assert.equal(timeLabel('2026-10-10T18:30:00'),'2026-10-10 18:30');
+  assert.equal(timeLabel('2026-10-10T18:30:00'),'10 Oct, 18:30');
 });
 test('form conversion keeps price strings and types API IDs/flags correctly',()=>{
   const result=values([
@@ -65,8 +65,8 @@ test('API business rejection retains server message',async()=>{
 test('connection failure does not silently retry mutations',async()=>{
   const original=globalThis.fetch;let calls=0;
   try{globalThis.fetch=async()=>{calls++;throw new TypeError('Network failed');};
-    await assert.rejects(request('/payments',{method:'POST',body:{}}),/tamamlanmış olabilir/);assert.equal(calls,1);
-    await assert.rejects(request('/customers'),/Sunucuya erişilemiyor/);
+    await assert.rejects(request('/payments',{method:'POST',body:{}}),/may have completed/);assert.equal(calls,1);
+    await assert.rejects(request('/customers'),/Cannot reach the server/);
   }finally{globalThis.fetch=original;}
 });
 test('list loading reads every API page instead of treating one page as all data',async()=>{
@@ -92,5 +92,24 @@ test('segmented control reveals the selected option when it overflows sideways',
     group.children.forEach((b,i)=>Object.assign(b,{offsetLeft:i*150,offsetWidth:100}));
     group.reveal();assert.equal(group.scrollLeft,250);
     Object.assign(group,{scrollWidth:200,scrollLeft:0});group.reveal();assert.equal(group.scrollLeft,0,'no scrolling when everything fits');
+  }finally{Object.assign(globalThis,saved);}
+});
+
+test('sheet focus: small screens make the page inert, trap Tab and return focus to the opener',async()=>{
+  const {sheetFocus}=await import('../../backend/app/static/js/core.js');
+  const saved={document:globalThis.document,matchMedia:globalThis.matchMedia};
+  const node=(name,extra={})=>({name,inert:false,offsetParent:{},isConnected:true,focused:0,focus(){this.focused++;globalThis.document.activeElement=this;},...extra});
+  const sidebar=node('sidebar'),content=node('content'),opener=node('opener'),first=node('first'),last=node('last');
+  const listeners={};const panel={addEventListener:(k,f)=>{listeners[k]=f;},querySelectorAll:()=>[first,last]};
+  globalThis.document={querySelector:s=>s==='.sidebar'?sidebar:null,getElementById:id=>id==='content'?content:null,activeElement:null};
+  try{
+    let small=true;globalThis.matchMedia=()=>({matches:small});
+    const sheet=sheetFocus(panel);sheet.open(opener);
+    assert.equal(sidebar.inert,true);assert.equal(content.inert,true);
+    globalThis.document.activeElement=last;let prevented=false;listeners.keydown({key:'Tab',shiftKey:false,preventDefault(){prevented=true;}});
+    assert.equal(prevented,true);assert.equal(globalThis.document.activeElement,first);
+    assert.equal(sheet.close(),true);assert.equal(opener.focused,1);assert.equal(sidebar.inert,false);assert.equal(content.inert,false);
+    small=false;sheet.open(opener);assert.equal(content.inert,false,'desktop side panel is not modal');
+    opener.offsetParent=null;assert.equal(sheet.close(),false,'hidden opener is not focused');
   }finally{Object.assign(globalThis,saved);}
 });

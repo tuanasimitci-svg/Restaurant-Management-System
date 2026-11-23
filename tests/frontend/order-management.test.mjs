@@ -14,10 +14,10 @@ test('edit preview preserves captured price and payload cannot alter line identi
 });
 
 test('actual database categories map to main dishes then drinks then other sections',()=>{
- assert.deepEqual(orderCategories(['DESERT','Drink','Main','Starter','Dessert'].map(category=>({category}))),['Tatlılar','Ana Yemekler','Başlangıçlar','İçecekler']);
- assert.equal(orderCategory('ana yemekler'),'Ana Yemekler');
- assert.equal(orderCategory('İçecekler'),'İçecekler');
- assert.equal(orderCategory(''),'Diğer');
+ assert.deepEqual(orderCategories(['DESERT','Drink','Main','Starter','Dessert'].map(category=>({category}))),['Starter','Main','Dessert','DESERT','Drink']);
+ assert.equal(orderCategory('  Main   course '),'Main course');
+ assert.equal(orderCategory('Drinks'),'Drinks');
+ assert.equal(orderCategory(''),'Other');
 });
 
 const menu=[{menu_item_id:1,item_name:'Çorba',current_price:'0.10',is_available:1},{menu_item_id:2,item_name:'Izgara',current_price:'125.25',is_available:1},{menu_item_id:3,current_price:'10',is_available:0}];
@@ -66,9 +66,15 @@ test('refreshed menu price changes preview without changing payload shape',()=>{
  assert.deepEqual(basketItems(fresh,new Map([[1,2]])),[{menu_item_id:1,quantity:2}]);
 });
 
-test('menu categories follow the shared order; unknown ones come before İçecekler alphabetically',()=>{
- const names=['İçecekler','Tatlılar','Kahvaltılık','Izgaralar','Çorbalar','Ara Sıcaklar','Dürümler','Pideler','Salatalar'];
- const expected=['Çorbalar','Ara Sıcaklar','Salatalar','Izgaralar','Pideler','Tatlılar','Dürümler','Kahvaltılık','İçecekler'];
+test('menu categories follow the shared order; unknown ones come before Drinks alphabetically',()=>{
+ const names=['Drinks','Desserts','Breakfast','Grills','Soups','Starters','Wraps','Pide','Salads'];
+ const expected=['Soups','Starters','Salads','Grills','Pide','Desserts','Breakfast','Wraps','Drinks'];
  assert.deepEqual(orderCategories(names.map(category=>({category}))),expected);
  assert.deepEqual(menuCategories(names.map(category=>({category}))),expected);
+});
+
+test('older shared-database category names sort in the place of their current names',()=>{
+ const legacy=['Drink','Dessert','Main','Starter','Soups','Specials'];
+ assert.deepEqual(orderCategories(legacy.map(category=>({category}))),['Soups','Starter','Main','Dessert','Specials','Drink']);
+ assert.deepEqual(menuCategories(legacy.map(category=>({category}))),['Soups','Starter','Main','Dessert','Specials','Drink']);
 });
