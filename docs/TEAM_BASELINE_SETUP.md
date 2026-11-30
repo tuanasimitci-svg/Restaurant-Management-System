@@ -26,7 +26,7 @@ alone does not yet contain these uncommitted candidate files.
 
 ## Windows — fresh MariaDB 10.4
 
-Use a healthy local MariaDB 10.4 installation; validation used 10.4.32. The DB
+Use a healthy local MariaDB 10.4–10.11 installation; validation used 10.4.32, and a fresh install was also verified on 10.11.20 (macOS steps: DATABASE_SETUP.md). The DB
 server is separate from Flask and must already be running. No Apache is required.
 
 ```powershell

@@ -30,7 +30,9 @@ class BaselineInstallerTests(unittest.TestCase):
             with self.assertRaises(InstallRefused):settings(p)
     def test_version_gate(self):
         check_version('10.4.32-MariaDB','mariadb');check_version('8.4.3','mysql8')
-        for v,e in [('8.0.15','mysql8'),('10.4.32-MariaDB','mysql8'),('8.4.3','mariadb'),('9.0.0','mysql8')]:
+        for v in ('10.5.29-MariaDB','10.6.28-MariaDB','10.11.20-MariaDB','10.11.20-MariaDB-log'):check_version(v,'mariadb')
+        for v,e in [('8.0.15','mysql8'),('10.4.32-MariaDB','mysql8'),('8.4.3','mariadb'),('9.0.0','mysql8'),
+                    ('10.3.39-MariaDB','mariadb'),('11.4.5-MariaDB','mariadb'),('10.11.20','mariadb'),('10.11.20-MariaDB','mysql8')]:
             with self.assertRaises(InstallRefused):check_version(v,e)
     def test_existing_database_refused_without_mutations(self):
         c=Connection(1)

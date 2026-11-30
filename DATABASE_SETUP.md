@@ -13,8 +13,10 @@ Never drop, reset, import over, or change another database. If the target alread
 3. Open phpMyAdmin or the bundled SQL client. Use your own local credentials. Never put a password in a command, repository, screenshot or report. The following client command prompts for a password; it does not specify one:
 
 ```powershell
-& 'C:\xampp3\mysql\bin\mysql.exe' -h 127.0.0.1 -P 3306 -u root -p
+& 'C:\xampp3\mysql\bin\mysql.exe' -h 127.0.0.1 -P 3306 -u root -p --default-character-set=utf8mb4
 ```
+
+Always pass `--default-character-set=utf8mb4` when a SQL file is loaded with the command-line client. The SQL files do not set the connection character set themselves. Without it, some clients send the file as latin1, and Turkish letters are stored double-encoded (for example "GÃ¼lÅŸen" instead of "Gülşen"). Check after loading: `SELECT HEX(first_name) FROM Customers WHERE customer_id=1001;` must return `47C3BC6CC59F656E`. `tools/install_baseline.py` always connects with utf8mb4.
 
 4. Run these read-only statements first:
 
@@ -47,6 +49,38 @@ SELECT * FROM v_order_total_audit;
 ```
 
 Expected object counts: 9 / 11 / 3 / 7. Inspect the audit view's computed and stored totals; object counts alone do not validate behavior. SQL exercises are in `database/queries`; UPDATE/DELETE examples must use their isolated test fixtures, never existing restaurant records.
+
+## Mac: MariaDB 10.11 with Homebrew (fresh install)
+
+Homebrew no longer provides MariaDB 10.4, and `mariadb@10.5` is disabled. The guarded installer, `tools/install_baseline.py`, accepts MariaDB **10.4 to 10.11**; 11.x is refused because it has not been checked. On 10.11.20 a fresh `--apply` passed the installer's own verification (11 tables, 59 rows, 3 views, 7 triggers, 14 foreign keys, 39 CHECK constraints, 0 accounts), and a second run was refused. The integration test suite has not been run on 10.11.
+
+The steps below keep the project's database in its own data directory and port, outside the repository. They do not touch a MariaDB/MySQL server you may already run. They also do not use `brew services`, so nothing starts automatically at login.
+
+```sh
+brew install mariadb@10.11
+mkdir -p ~/turquoise-local && chmod 700 ~/turquoise-local
+/opt/homebrew/opt/mariadb@10.11/bin/mariadb-install-db --no-defaults --datadir="$HOME/turquoise-local/data" --auth-root-authentication-method=socket
+/opt/homebrew/opt/mariadb@10.11/bin/mysqld_safe --no-defaults --datadir="$HOME/turquoise-local/data" --port=13417 --bind-address=127.0.0.1 --socket="$HOME/turquoise-local/mysql.sock" --pid-file="$HOME/turquoise-local/mysqld.pid" --log-error="$HOME/turquoise-local/mariadb.log" > /dev/null 2>&1 &
+```
+
+The installer connects over TCP with a password, so create a private schema-administrator account for it. Then write its PRIVATE client file outside Git, readable only by you:
+
+```sh
+ADMIN_PW=$(openssl rand -hex 24)
+/opt/homebrew/opt/mariadb@10.11/bin/mariadb --no-defaults --socket="$HOME/turquoise-local/mysql.sock" -u "$USER" -e "CREATE USER 'rms_installer'@'127.0.0.1' IDENTIFIED BY '$ADMIN_PW'; GRANT ALL ON *.* TO 'rms_installer'@'127.0.0.1';"
+(umask 077; printf '[client]\nhost=127.0.0.1\nport=13417\nuser=rms_installer\npassword=%s\n' "$ADMIN_PW" > ~/turquoise-local/admin-client.ini); unset ADMIN_PW
+.venv/bin/python tools/install_baseline.py --engine mariadb --client-config ~/turquoise-local/admin-client.ini
+# Only after CHECK_ONLY confirms the target is absent:
+.venv/bin/python tools/install_baseline.py --engine mariadb --client-config ~/turquoise-local/admin-client.ini --apply --confirm-fresh restaurant_management_db
+```
+
+Next, provision the runtime user with only SELECT/INSERT/UPDATE/DELETE on `restaurant_management_db.*`, as described in docs/TEAM_BASELINE_SETUP.md. Keep its settings in a private file outside the repository, for example `~/turquoise-local/app.env` (chmod 600), with `DB_HOST=127.0.0.1`, `DB_PORT=13417`, `DB_NAME=restaurant_management_db`, the runtime `DB_USER`/`DB_PASSWORD`, a random `SECRET_KEY` of at least 32 characters, `LOCAL_DB_DATA_DIR=$HOME/turquoise-local/data` (written out as an absolute path) and `FLASK_PORT=5002`. On macOS, port 5000 is used by AirPlay Receiver. Start the app with the guarded local launcher, which first checks the port and data directory:
+
+```sh
+.venv/bin/python tools/run_local.py --env-file ~/turquoise-local/app.env
+```
+
+Stop the database with `/opt/homebrew/opt/mariadb@10.11/bin/mariadb-admin --no-defaults --socket="$HOME/turquoise-local/mysql.sock" -u "$USER" shutdown`.
 
 ## Mac: MySQL 8 preparation (not runtime-certified)
 

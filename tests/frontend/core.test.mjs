@@ -113,3 +113,14 @@ test('sheet focus: small screens make the page inert, trap Tab and return focus 
     opener.offsetParent=null;assert.equal(sheet.close(),false,'hidden opener is not focused');
   }finally{Object.assign(globalThis,saved);}
 });
+
+test('durations read as minutes, hours and minutes, or days and hours',async()=>{
+  const {durationLabel,elapsedLabel}=await import('../../backend/app/static/js/core.js');
+  assert.equal(durationLabel(0),'0 min');assert.equal(durationLabel(42),'42 min');assert.equal(durationLabel(59),'59 min');
+  assert.equal(durationLabel(60),'1 h');assert.equal(durationLabel(82),'1 h 22 min');assert.equal(durationLabel(1439),'23 h 59 min');
+  assert.equal(durationLabel(1440),'1 d');assert.equal(durationLabel(2*1440+5*60+40),'2 d 5 h');assert.equal(durationLabel(1223*60+34),'50 d 23 h');
+  assert.equal(durationLabel(-1),null);assert.equal(durationLabel(null),null);
+  assert.equal(elapsedLabel('2026-11-19T10:00:00','2026-11-19T11:22:00'),'1 h 22 min');
+  assert.equal(elapsedLabel('2026-09-30T10:00:00','2026-11-19T11:22:00'),'50 d 1 h');
+  assert.equal(elapsedLabel('2026-11-19T12:00:00','2026-11-19T11:00:00'),null);
+});

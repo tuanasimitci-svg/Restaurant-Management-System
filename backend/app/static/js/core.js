@@ -88,11 +88,16 @@ export function elapsedMinutes(from, now = nowStamp()) {
   const minutes = Math.floor((asUtc(now) - asUtc(from)) / 60000);
   return Number.isFinite(minutes) && minutes >= 0 ? minutes : null;
 }
+// Durations: "42 min" under an hour, "1 h 22 min" under a day, "2 d 5 h" from one day on.
+export function durationLabel(minutes) {
+  if (!Number.isFinite(minutes) || minutes < 0) return null;
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 1440) { const h = Math.floor(minutes / 60), m = minutes % 60; return `${h} h${m ? ` ${m} min` : ''}`; }
+  const d = Math.floor(minutes / 1440), h = Math.floor((minutes % 1440) / 60);
+  return `${d} d${h ? ` ${h} h` : ''}`;
+}
 export function elapsedLabel(from, now = nowStamp()) {
-  const minutes = elapsedMinutes(from, now);
-  if (minutes === null) return null;
-  const hours = Math.floor(minutes / 60), rest = minutes % 60;
-  return hours ? `${hours} h${rest ? ` ${rest} min` : ''}` : `${rest} min`;
+  return durationLabel(elapsedMinutes(from, now));
 }
 const dayFormat = options => day => new Intl.DateTimeFormat('en-GB', {timeZone: 'UTC', ...options}).format(new Date(`${String(day).slice(0, 10)}T12:00:00Z`));
 export const dayMonth = dayFormat({day: 'numeric', month: 'long'});
