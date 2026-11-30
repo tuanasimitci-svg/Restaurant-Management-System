@@ -31,7 +31,10 @@ def settings(path):
 
 def check_version(version, engine):
     if engine == 'mariadb':
-        valid = version.startswith('10.4.') and 'MariaDB' in version
+        # 10.4 is the recorded team version; 10.11 LTS (what Homebrew installs today) passes the same
+        # fresh install and verify(). 11.x changes defaults and has not been checked, so it is refused.
+        m = re.match(r'(\d+)\.(\d+)\.(\d+)', version)
+        valid = bool(m and 'MariaDB' in version and int(m[1]) == 10 and 4 <= int(m[2]) <= 11)
     else:
         m = re.match(r'(\d+)\.(\d+)\.(\d+)', version)
         valid = bool(m and 'MariaDB' not in version and int(m[1]) == 8 and tuple(map(int, m.groups())) >= (8, 0, 16))
