@@ -46,6 +46,7 @@ test('initials use the first and last name',()=>{
 test('phone numbers are displayed in groups without changing other formats',()=>{
  assert.equal(phoneLabel('+905324187730'),'+90 532 418 77 30');assert.equal(phoneLabel('05324187730'),'+90 532 418 77 30');
  assert.equal(phoneLabel('5324187730'),'+90 532 418 77 30');assert.equal(phoneLabel('+44 20 7946 0958'),'+44 20 7946 0958');
+ assert.equal(phoneLabel('+12125550147'),'(212) 555-0147');assert.equal(phoneLabel('+19175550123'),'(917) 555-0123');
 });
 test('staff table shows avatar, role, username, status dot and password state; header counts active staff',()=>fixture(async f=>{
  const view=await f.staffPage();

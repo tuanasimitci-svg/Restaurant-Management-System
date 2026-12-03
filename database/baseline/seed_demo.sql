@@ -2,7 +2,7 @@
 -- Derived from tracked seed.sql, not a live database export. No User_Accounts.
 -- Use INSTEAD OF database/seed.sql, never in addition; stop on first error.
 -- MariaDB 10.4.32 project dataset. First run only; no reset or upsert.
--- Synthetic restaurant data, TRY, local Europe/Istanbul DATETIME.
+-- Synthetic restaurant data, USD (New York restaurant), local Europe/Istanbul DATETIME.
 -- Run in one connection and stop on any error: disconnect/ROLLBACK on failure.
 USE restaurant_management_db;
 SET SESSION sql_mode = 'STRICT_TRANS_TABLES,ONLY_FULL_GROUP_BY,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION';
@@ -10,14 +10,14 @@ START TRANSACTION;
 
 -- I01: customers who order, reserve, or have no purchase history.
 INSERT INTO Customers(customer_id,first_name,last_name,phone,email) VALUES
-(1001,'Gülşen','Aksoy','+905324187730','gulsen.aksoy@example.test'),
-(1002,'Hakan','Öztürk','+905427305518','hakan.ozturk@example.test'),
-(1003,'Melike','Karataş','+905069912264','melike.karatas@example.test');
+(1001,'Gülşen','Aksoy','+12125550101','gulsen.aksoy@example.test'),
+(1002,'Emily','Carter','+19175550102','emily.carter@example.test'),
+(1003,'Melike','Karataş','+17185550103','melike.karatas@example.test');
 -- I02: additional customers; NULL email is intentionally allowed.
 INSERT INTO Customers(customer_id,first_name,last_name,phone,email) VALUES
-(1004,'Oğuzhan','Yıldırım','+905383046691','oguzhan.yildirim@example.test'),
-(1005,'Nurcan','Bozkurt','+905551732049',NULL),
-(1006,'İsmail','Çakır','+905468820137',NULL);
+(1004,'Michael','Brooks','+12125550104','michael.brooks@example.test'),
+(1005,'Sarah','Kim','+19175550105',NULL),
+(1006,'İsmail','Çakır','+17185550106',NULL);
 -- I03: active dining tables.
 INSERT INTO Restaurant_Tables(table_id,table_number,capacity) VALUES
 (1001,1,4),(1002,2,4),(1003,3,2),(1004,4,6);
@@ -33,22 +33,22 @@ INSERT INTO Employees(employee_id,employee_code,first_name,last_name,role,email,
 (1006,'EMP-K02','Cemal','Ateş','CHEF',NULL,'2023-08-01',FALSE);
 -- I06: food menu with exact two-decimal prices.
 INSERT INTO Menu_Items(menu_item_id,item_code,item_name,category,current_price,image_path) VALUES
-(1001,'SOUP-01','Lentil Soup','Soups',145.00,'uploads/menu/8d07aab2f1924ddb92d25b2c57bae9c3.png'),
-(1002,'SALAD-01','Shepherd''s Salad','Salads',165.00,'uploads/menu/d2454187308041cfb44ccb4f7fe405f8.png'),
-(1003,'MAIN-01','Adana Kebab','Grills',420.00,'uploads/menu/46d01cceca59422384f3a6e02f9cbb9b.png'),
-(1004,'MAIN-02','Chicken Shish','Grills',345.00,'uploads/menu/634b22e0fc54472fa5fbc54dce9ba2d7.png'),
-(1005,'MAIN-03','Lahmacun','Pide',185.00,NULL),
-(1006,'DESSERT-01','Rice Pudding','Desserts',135.00,'uploads/menu/9d258a5909d84d538ec307e6b233de55.png');
+(1001,'SOUP-01','Lentil Soup','Soups',9.50,'uploads/menu/8d07aab2f1924ddb92d25b2c57bae9c3.png'),
+(1002,'SALAD-01','Shepherd''s Salad','Salads',13.00,'uploads/menu/d2454187308041cfb44ccb4f7fe405f8.png'),
+(1003,'MAIN-01','Adana Kebab','Grills',27.00,'uploads/menu/46d01cceca59422384f3a6e02f9cbb9b.png'),
+(1004,'MAIN-02','Chicken Shish','Grills',24.00,'uploads/menu/634b22e0fc54472fa5fbc54dce9ba2d7.png'),
+(1005,'MAIN-03','Lahmacun','Pide',15.00,NULL),
+(1006,'DESSERT-01','Rice Pudding','Desserts',9.00,'uploads/menu/9d258a5909d84d538ec307e6b233de55.png');
 -- I07: drinks and an unavailable item that has never been ordered.
 INSERT INTO Menu_Items(menu_item_id,item_code,item_name,category,current_price,is_available,image_path) VALUES
-(1007,'DRINK-01','Turkish Tea','Drinks',27.50,TRUE,'uploads/menu/5c640ee80c27452ca8d1efc1608ea23f.png'),
-(1008,'DRINK-02','Ayran','Drinks',47.50,TRUE,'uploads/menu/2f29af513fc442c7a3052d5d3676b082.png'),
-(1009,'DRINK-03','Turkish Coffee','Drinks',95.00,TRUE,'uploads/menu/1f6ee4ea540f48d4ada854ffe665e237.png'),
-(1010,'SPECIAL-01','Cigar Börek','Starters',155.00,FALSE,NULL);
+(1007,'DRINK-01','Turkish Tea','Drinks',4.00,TRUE,'uploads/menu/5c640ee80c27452ca8d1efc1608ea23f.png'),
+(1008,'DRINK-02','Ayran','Drinks',5.00,TRUE,'uploads/menu/2f29af513fc442c7a3052d5d3676b082.png'),
+(1009,'DRINK-03','Turkish Coffee','Drinks',6.00,TRUE,'uploads/menu/1f6ee4ea540f48d4ada854ffe665e237.png'),
+(1010,'SPECIAL-01','Cigar Börek','Starters',12.00,FALSE,NULL);
 
 -- Additional synthetic placeholder-only catalog example; no real account data.
 INSERT INTO Menu_Items(menu_item_id,item_code,item_name,category,current_price,image_path)
-VALUES(1011,'0125','Pistachio Baklava','Desserts',265.00,NULL);
+VALUES(1011,'0125','Pistachio Baklava','Desserts',12.50,NULL);
 
 -- I08: completed, seated, future, cancelled and no-show bookings.
 -- Intervals are half-open: bookings 1003 and 1005 are back-to-back.
@@ -79,11 +79,11 @@ UPDATE Orders SET status='BILLED' WHERE order_id IN (1001,1002,1003,1005);
 UPDATE Orders SET status='CANCELLED' WHERE order_id=1006;
 -- I11: split payment, full payments and one partial payment.
 INSERT INTO Payments(payment_id,order_id,employee_id,amount,method,payment_reference,paid_at) VALUES
-(1001,1001,1004,500.00,'CASH','DEMO-20261009-001A','2026-10-09 19:25:00'),
-(1002,1001,1004,570.00,'CARD','DEMO-20261009-001B','2026-10-09 19:30:00'),
-(1003,1002,1004,375.00,'CARD','DEMO-20261010-002','2026-10-10 12:20:00'),
-(1004,1003,1004,300.00,'CASH','DEMO-20261010-003','2026-10-10 18:40:00'),
-(1005,1005,1004,467.50,'BANK_TRANSFER','DEMO-20261010-005','2026-10-10 13:15:00');
+(1001,1001,1004,40.00,'CASH','DEMO-20261009-001A','2026-10-09 19:25:00'),
+(1002,1001,1004,33.00,'CARD','DEMO-20261009-001B','2026-10-09 19:30:00'),
+(1003,1002,1004,27.00,'CARD','DEMO-20261010-002','2026-10-10 12:20:00'),
+(1004,1003,1004,20.00,'CASH','DEMO-20261010-003','2026-10-10 18:40:00'),
+(1005,1005,1004,32.00,'BANK_TRANSFER','DEMO-20261010-005','2026-10-10 13:15:00');
 UPDATE Orders SET status='CLOSED',closed_at='2026-10-09 19:30:00' WHERE order_id=1001;
 UPDATE Orders SET status='CLOSED',closed_at='2026-10-10 12:20:00' WHERE order_id=1002;
 UPDATE Orders SET status='CLOSED',closed_at='2026-10-10 13:15:00' WHERE order_id=1005;
@@ -91,7 +91,7 @@ UPDATE Orders SET status='CLOSED',closed_at='2026-10-10 13:15:00' WHERE order_id
 INSERT INTO Reservation_Orders(reservation_id,order_id) VALUES (1001,1001),(1002,1003);
 COMMIT;
 
--- Expected totals: 1070.00, 375.00, 1075.00, 220.00, 467.50, 0; unpaid billed order 1003: 775.00.
+-- Expected totals (USD): 73.00, 27.00, 77.00, 21.00, 32.00, 0; unpaid billed order 1003: 57.00.
 SELECT * FROM v_order_total_audit ORDER BY order_id;
 SELECT * FROM v_order_balances ORDER BY order_id;
 SELECT * FROM v_daily_sales ORDER BY sales_date;

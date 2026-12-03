@@ -4,9 +4,9 @@ import {test} from 'node:test';
 import {cents,money,addDays,timeLabel,request,all,values} from '../../backend/app/static/js/core.js';
 
 test('exact money formatting preserves maximum DECIMAL precision',()=>{
-  assert.equal(money('9999999999999999.99'),'₺9,999,999,999,999,999.99');
-  assert.equal(money('-490.00'),'−₺490.00');
-  assert.equal(money('0'),'₺0.00');
+  assert.equal(money('9999999999999999.99'),'$9,999,999,999,999,999.99');
+  assert.equal(money('-490.00'),'−$490.00');
+  assert.equal(money('0'),'$0.00');
 });
 test('payment comparison uses exact cents',()=>{
   assert.equal(cents('12.5'),1250n);
@@ -123,4 +123,22 @@ test('durations read as minutes, hours and minutes, or days and hours',async()=>
   assert.equal(elapsedLabel('2026-11-19T10:00:00','2026-11-19T11:22:00'),'1 h 22 min');
   assert.equal(elapsedLabel('2026-09-30T10:00:00','2026-11-19T11:22:00'),'50 d 1 h');
   assert.equal(elapsedLabel('2026-11-19T12:00:00','2026-11-19T11:00:00'),null);
+});
+
+test('money is shown in US dollars with en-US grouping',async()=>{
+  const {money}=await import('../../backend/app/static/js/core.js');
+  assert.equal(money('26'),'$26.00');assert.equal(money('1787.5'),'$1,787.50');assert.equal(money('0.05'),'$0.05');
+  assert.equal(money('-430.00'),'−$430.00');
+});
+
+test('phone display: +1 numbers as (212) 555-0147, Turkish and other numbers as before',async()=>{
+  const {phoneLabel}=await import('../../backend/app/static/js/core.js');
+  assert.equal(phoneLabel('+12125550147'),'(212) 555-0147');
+  assert.equal(phoneLabel('+1 917 555 0123'),'(917) 555-0123');
+  assert.equal(phoneLabel('+1 (718) 555-0199'),'(718) 555-0199');
+  assert.equal(phoneLabel('+905324187730'),'+90 532 418 77 30');
+  assert.equal(phoneLabel('+44 20 7946 0958'),'+44 20 7946 0958');
+  assert.equal(phoneLabel('2125550147'),'2125550147');
+  assert.equal(phoneLabel('+1212555014'),'+1212555014');
+  assert.equal(phoneLabel(null),'');
 });

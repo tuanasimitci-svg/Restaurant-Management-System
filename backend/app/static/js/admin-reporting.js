@@ -34,7 +34,7 @@ export function quantityLabel(value) {
   const n = Number(value);
   return Number.isFinite(n) ? Math.round(n).toLocaleString('en-US') : String(value);
 }
-export const wholeMoney = value => `₺${Math.round(Number(value) || 0).toLocaleString('en-US')}`;
+export const wholeMoney = value => `$${Math.round(Number(value) || 0).toLocaleString('en-US')}`;
 export function bestDay(rows) {
   return rows.filter(r => cents(r.sales_amount) > 0n).reduce((best, r) => !best || cents(r.sales_amount) > cents(best.sales_amount) ? r : best, null);
 }
