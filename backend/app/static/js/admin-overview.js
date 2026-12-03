@@ -1,5 +1,5 @@
 import {el,svg,money,cents,today,addDays,request,all,empty,field,values,segmented,nowStamp,clock,dayMonth,percentLabel,sumAmounts,timeLabel} from './core.js';
-import {dateRange} from './admin-reporting.js';
+import {dateRange,quantityLabel} from './admin-reporting.js';
 
 // One money format across the app (₺1.787,50); kept as an alias for existing callers.
 export const dashboardMoney=money;
@@ -49,7 +49,7 @@ export function categoryBars(rows) {
 }
 function topSellers(rows){
   if(!rows.length)return empty('No sales','No completed sales in this period');
-  return el('ol',{className:'rank-list'},rows.slice(0,5).map((r,i)=>el('li',{},el('span',{className:'num rank-no'},i+1),el('span',{},r.item_name),el('span',{className:'num muted ra'},`${r.quantity_sold} sold`),el('span',{className:'num ra'},money(r.item_revenue)))));
+  return el('ol',{className:'rank-list'},rows.slice(0,5).map((r,i)=>el('li',{},el('span',{className:'num rank-no'},i+1),el('span',{},r.item_name),el('span',{className:'num muted ra'},`${quantityLabel(r.quantity_sold)} sold`),el('span',{className:'num ra'},money(r.item_revenue)))));
 }
 function dailyChart(rows,range) {
   const map=new Map(rows.map(r=>[r.sales_date,r]));

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {topItemCategories,dateRange,salesPeriod,periodDays,rangeLabel,wholeMoney,bestDay,dailyColumns,createReportsPage} from '../../backend/app/static/js/admin-reporting.js';
+import {quantityLabel,topItemCategories,dateRange,salesPeriod,periodDays,rangeLabel,wholeMoney,bestDay,dailyColumns,createReportsPage} from '../../backend/app/static/js/admin-reporting.js';
 import {today} from '../../backend/app/static/js/core.js';
 
 class NodeDouble {
@@ -114,4 +114,12 @@ test('Top items without a menu item id still show the category; with no match th
  assert.ok(heads(view).textContent.includes('Category'));assert.ok(heads(view).textContent.includes('Grills'));
  f.data.menu=[];view=await createReportsPage(f.state,f.render);
  assert.equal(heads(view).textContent.includes('Category'),false);assert.equal(heads(view).textContent.includes('—'),false);
+}));
+
+test('item quantities from SQL DECIMAL strings are shown as whole numbers',()=>fixture(async f=>{
+ assert.equal(quantityLabel('46.00'),'46');assert.equal(quantityLabel(18),'18');assert.equal(quantityLabel('1234.00'),'1,234');assert.equal(quantityLabel(null),'—');
+ f.data.top=[{menu_item_id:5,item_name:'Lahmacun',quantity_sold:'46.00',item_revenue:'8510.00'}];
+ f.data.menu=[{menu_item_id:5,item_name:'Lahmacun',category:'Pide'}];
+ const view=await createReportsPage(f.state,f.render),top=find(view.body,'table').find(t=>t.attrs['aria-label']==='Top items');
+ assert.ok(top.textContent.includes('46'));assert.equal(top.textContent.includes('46.00'),false);
 }));
