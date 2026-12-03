@@ -145,7 +145,13 @@ function reservationDayLabel(day,current=today()){
  const prefix=day===current?'Today':day===addDays(current,1)?'Tomorrow':day===addDays(current,-1)?'Yesterday':weekdayShort(day);
  return `${prefix}, ${dayShort(day)}`;
 }
-function reservationDayControl(selectedDate){
+// Upcoming list day headings: "Today · 3 Dec", "Tomorrow · 4 Dec", then "Saturday · 5 Dec".
+function upcomingDayLabel(day,current=today()){
+ const prefix=day===current?'Today':day===addDays(current,1)?'Tomorrow':weekday(day);
+ return `${prefix} · ${dayShort(day)}`;
+}
+// disabled: shown but inactive (the Upcoming tab lists every future day, not the selected one).
+function reservationDayControl(selectedDate,disabled=false){
  const current=today(),day=selectedDate||current;
  const setDay=value=>{cancelReservationOpening();state.reservationDate=value===current?'':value;state.reservation=null;render();};
  const dateInput=el('input',{id:'reservation-date-filter',className:'date-input',type:'date',min:'1000-01-01',max:'9999-12-30',value:day,'aria-label':'Reservation date',onchange:()=>{if(!dateInput.value||!dateInput.reportValidity())return;setDay(dateInput.value);}});
@@ -153,7 +159,8 @@ function reservationDayControl(selectedDate){
  const prev=el('button',{type:'button',className:'icon-button day-step','aria-label':'Previous day',onclick:()=>setDay(addDays(day,-1))},icon('chevron-left'));
  const next=el('button',{type:'button',className:'icon-button day-step','aria-label':'Next day',onclick:()=>setDay(addDays(day,1))},icon('chevron'));
  const picker=button(reservationDayLabel(day,current),openPicker,'secondary','calendar');picker.setAttribute('aria-haspopup','dialog');picker.className+=' day-picker';
- return el('div',{className:'day-control'},prev,picker,next,dateInput);
+ for(const control of [prev,picker,next,dateInput])control.disabled=disabled;
+ return el('div',{className:`day-control${disabled?' is-disabled':''}`},prev,picker,next,dateInput);
 }
 // Masalar day control: "Today" opens the date picker; with a chosen day a second
 // "Today" button (first in the group) returns to today.
@@ -309,7 +316,8 @@ async function floor(){const TABLE_FILTERS=[['all','All'],['occupied','Occupied'
 function reservationStatus(value){const [text,tone]={CONFIRMED:['Confirmed','confirmed'],SEATED:['Seated','seated'],COMPLETED:['Completed',''],NO_SHOW:['No-show','noshow'],CANCELLED:['Cancelled','']}[value]||[value,''];return dotStatus(text,tone);}
 async function bookings(){
  const selectedDate=state.reservationDate,current=today(),day=selectedDate||current,now=nowStamp();
- const [rows,customers,tables]=await Promise.all([all(`/reservations?date=${encodeURIComponent(day)}`),all('/customers'),all('/tables')]);
+ // The selected day drives every tab except Upcoming, which lists all confirmed reservations from now on.
+ const [rows,everything,customers,tables]=await Promise.all([all(`/reservations?date=${encodeURIComponent(day)}`),all('/reservations'),all('/customers'),all('/tables')]);
  const customerById=new Map(customers.map(c=>[c.customer_id,c]));const tableNames=new Map(tables.map(t=>[t.table_id,t.table_number]));
  const guest=r=>{const c=customerById.get(r.customer_id);return c?name(c):'Guest';};
  const tableLabel=r=>`Table ${tableNames.get(r.table_id)??r.table_id}`;
@@ -317,9 +325,12 @@ async function bookings(){
  const sorted=[...rows].sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at))||a.reservation_id-b.reservation_id);
  const TABS=[['all','All'],['CONFIRMED','Upcoming'],['SEATED','Seated'],['COMPLETED','Completed'],['NO_SHOW','No-show'],['CANCELLED','Cancelled']];
  const filter=TABS.some(([key])=>key===state.reservationStatus)?state.reservationStatus:'all';
- const counts=Object.fromEntries(TABS.map(([key])=>[key,key==='all'?sorted.length:sorted.filter(r=>r.status===key).length]));
+ const upcoming=everything.filter(r=>r.status==='CONFIRMED'&&String(r.starts_at).replace(' ','T')>=now)
+  .sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at))||a.reservation_id-b.reservation_id);
+ const upcomingMode=filter==='CONFIRMED';
+ const counts=Object.fromEntries(TABS.map(([key])=>[key,key==='all'?sorted.length:key==='CONFIRMED'?upcoming.length:sorted.filter(r=>r.status===key).length]));
  const tabs=segmented('Filter by status',TABS.map(([value,label])=>({value,label,count:counts[value]})),filter,value=>{state.reservationStatus=value;render();});
- const visible=sorted.filter(r=>filter==='all'||r.status===filter);
+ const visible=upcomingMode?upcoming:sorted.filter(r=>filter==='all'||r.status===filter);
  const edit=row=>editReservation(row,customers,tables,{day});
  const panel=detailPanel('Selected reservation');
  let list=null;
@@ -339,9 +350,11 @@ async function bookings(){
    el('div',{className:'panel-facts'},panelRow('Status',reservationStatus(r.status)),panelRow('Time',el('span',{className:'num'},timeRange(r))),
     startsIn?panelRow('Starts',el('span',{className:'num'},`in ${startsIn}`)):null),guestRows,actions],{opener,focus});
  }
- const entries=[];let nowShown=day!==current;
+ // Upcoming: grouped by day, no Now line (the list already starts now). Other tabs: one day with the Now line.
+ const entries=[];let nowShown=upcomingMode||day!==current,group=null;
  const nowEntry={group:`Now · ${clock(now)}`,className:'now-row'};
  for(const r of visible){
+  if(upcomingMode){const d=String(r.starts_at).slice(0,10);if(d!==group){group=d;entries.push({group:upcomingDayLabel(d,current)});}}
   if(!nowShown&&r.starts_at>now){entries.push(nowEntry);nowShown=true;}
   const cancelled=r.status==='CANCELLED';
   entries.push({key:r.reservation_id,className:cancelled?'is-muted':null,link:`${guest(r)}, ${timeRange(r)}`,open:opener=>openReservation(r,{opener}),
@@ -349,10 +362,10 @@ async function bookings(){
    mobile:{title:el('span',{className:cancelled?'is-cancelled':null},guest(r)),aside:el('span',{className:'num'},timeRange(r)),meta:`${tableLabel(r)} · ${r.party_size} ${r.party_size===1?'guest':'guests'}`,status:reservationStatus(r.status)}});
  }
  if(!nowShown&&visible.length)entries.push(nowEntry);
- list=listView('Reservations',['Time','Guest','Table',['Party','num'],'Status'],entries,empty(rows.length?'No reservations with this status':'No reservations on this day'));
+ list=listView('Reservations',['Time','Guest','Table',['Party','num'],'Status'],entries,empty(upcomingMode?'No upcoming reservations':rows.length?'No reservations with this status':'No reservations on this day'));
  const preselected=visible.find(r=>r.reservation_id===state.reservation);if(preselected)openReservation(preselected,{focus:false});else state.reservation=null;
  return {actions:[button('New reservation',()=>edit(null),'primary','plus')],
-  body:el('div',{className:'reservations'},el('div',{className:'orders-toolbar'},reservationDayControl(selectedDate),el('div',{className:'order-tabs'},tabs)),list.node),aside:panel.aside};
+  body:el('div',{className:'reservations'},el('div',{className:'orders-toolbar'},reservationDayControl(selectedDate,upcomingMode),el('div',{className:'order-tabs'},tabs)),list.node),aside:panel.aside};
 }
 async function createOrder(tableId=null){
  const [tables,employees,reservations,menu]=await Promise.all([all('/tables'),request('/employee-options'),all('/reservations'),all('/menu-items')]);
