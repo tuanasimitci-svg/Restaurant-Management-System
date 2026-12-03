@@ -28,6 +28,12 @@ export function rangeLabel(start, end) {
   if (sy === ey) return `${dayMonth(start)} – ${dayMonth(end)}`;
   return `${dayMonth(start)} ${sy} – ${dayMonth(end)} ${ey}`;
 }
+// Quantities may arrive as SQL DECIMAL strings ("46.00"); show them as whole numbers ("46").
+export function quantityLabel(value) {
+  if (value === null || value === undefined || value === '') return '—';
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round(n).toLocaleString('en-US') : String(value);
+}
 export const wholeMoney = value => `₺${Math.round(Number(value) || 0).toLocaleString('en-US')}`;
 export function bestDay(rows) {
   return rows.filter(r => cents(r.sales_amount) > 0n).reduce((best, r) => !best || cents(r.sales_amount) > cents(best.sales_amount) ? r : best, null);
@@ -100,8 +106,8 @@ export async function createReportsPage(state, render) {
     if (multiDay) body.append(el('section', {className: 'report-section'}, sectionHead('Daily revenue'), dailyColumns(sales, range, currentDay)));
     const categoryOf = topItemCategories(top, menu), withCategory = top.some((_, i) => categoryOf[i]);
     const topList = listView('Top items', [['#', 'num'], 'Item', ...(withCategory ? ['Category'] : []), ['Sold', 'num ra'], ['Revenue', 'ra']], top.map((r, i) => ({
-      cells: [[String(i + 1), 'num muted'], [r.item_name], ...(withCategory ? [[categoryOf[i] || '—', 'muted']] : []), [String(r.quantity_sold), 'num ra'], [money(r.item_revenue), 'num ra']],
-      mobile: {title: `${i + 1}. ${r.item_name}`, aside: el('span', {className: 'num'}, money(r.item_revenue)), meta: [categoryOf[i], `${r.quantity_sold} sold`].filter(Boolean).join(' · ')}})),
+      cells: [[String(i + 1), 'num muted'], [r.item_name], ...(withCategory ? [[categoryOf[i] || '—', 'muted']] : []), [quantityLabel(r.quantity_sold), 'num ra'], [money(r.item_revenue), 'num ra']],
+      mobile: {title: `${i + 1}. ${r.item_name}`, aside: el('span', {className: 'num'}, money(r.item_revenue)), meta: [categoryOf[i], `${quantityLabel(r.quantity_sold)} sold`].filter(Boolean).join(' · ')}})),
       empty('No sales in this period'));
     body.append(el('div', {className: 'overview-columns'},
       el('section', {}, sectionHead('Revenue by category'), categoryBars(categories)),
