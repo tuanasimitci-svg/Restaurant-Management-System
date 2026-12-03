@@ -1,7 +1,7 @@
 import {el,svg,money,cents,today,addDays,request,all,empty,field,values,segmented,nowStamp,clock,dayMonth,percentLabel,sumAmounts,timeLabel} from './core.js';
 import {dateRange,quantityLabel} from './admin-reporting.js';
 
-// One money format across the app (₺1.787,50); kept as an alias for existing callers.
+// One money format across the app ($1,787.50); kept as an alias for existing callers.
 export const dashboardMoney=money;
 export const dateLabel=value=>String(value).slice(0,10).split('-').reverse().join('.');
 const decimal=value=>`${value/100n}.${String(value%100n).padStart(2,'0')}`;

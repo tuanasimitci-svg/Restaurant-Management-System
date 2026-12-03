@@ -44,7 +44,7 @@ async function fixture(run){
  try{await run({context,state,menuState,rows,requests,confirms,mutations,notices,get renders(){return renders;},load:()=>vm.runInContext('menuEntities',context)(structuredClone(rows))});}
  finally{Object.assign(globalThis,saved);}
 }
-const groups=view=>find(view.body,'tbody')[0].children.map(tr=>String(tr.className).includes('group-row')?`[${tr.textContent}]`:tr.textContent.split('₺')[0]);
+const groups=view=>find(view.body,'tbody')[0].children.map(tr=>String(tr.className).includes('group-row')?`[${tr.textContent}]`:tr.textContent.split('$')[0]);
 test('category tabs count items and the table is grouped in menu order without photos',()=>fixture(async f=>{
  const view=f.load();
  assert.equal(view.meta,'4 items · 1 hidden');

@@ -47,7 +47,7 @@ test('range labels, whole-lira values and best day',()=>{
  assert.equal(rangeLabel('2026-10-28','2026-11-03'),'28 October – 3 November');
  assert.equal(rangeLabel('2026-11-19','2026-11-19'),'19 November');
  assert.equal(rangeLabel('2025-12-30','2026-01-02'),'30 December 2025 – 2 January 2026');
- assert.equal(wholeMoney('6120.40'),'₺6,120');
+ assert.equal(wholeMoney('6120.40'),'$6,120');
  assert.equal(bestDay([{sales_date:'2026-11-16',sales_amount:'10.00'},{sales_date:'2026-11-18',sales_amount:'30.00'}]).sales_date,'2026-11-18');
  assert.equal(bestDay([{sales_date:'2026-11-16',sales_amount:'0.00'}]),null);
 });
@@ -55,12 +55,12 @@ test('daily columns: value above, day below, today marked, later days dashed and
  const chart=dailyColumns([{sales_date:'2026-11-16',sales_amount:'6120.00'},{sales_date:'2026-11-18',sales_amount:'6725.00'}],{start:'2026-11-16',end:'2026-11-22'},'2026-11-19');
  const cols=byClass(chart,'dcol');assert.equal(cols.length,7);
  assert.deepEqual(cols.map(c=>byClass(c,'dl')[0].textContent),['Mon 16','Tue 17','Wed 18','Thu 19 · today','Fri 20','Sat 21','Sun 22']);
- assert.deepEqual(cols.map(c=>byClass(c,'dv')[0].textContent),['₺6,120','₺0','₺6,725','₺0','','','']);
+ assert.deepEqual(cols.map(c=>byClass(c,'dv')[0].textContent),['$6,120','$0','$6,725','$0','','','']);
  assert.deepEqual(cols.map(c=>String(c.className).includes('is-future')),[false,false,false,false,true,true,true]);
  assert.ok(String(cols[3].className).includes('is-today'));
  assert.equal(byClass(cols[2],'dfill')[0].attrs.style,'height:100%');
  const img=byClass(chart,'day-chart')[0];assert.equal(img.attrs.role,'img');
- assert.ok(img.attrs['aria-label'].includes('Mon 16: ₺6,120.00'));assert.ok(img.attrs['aria-label'].includes('Wed 18: ₺6,725.00'));assert.equal(img.attrs['aria-label'].includes('Fri 20'),false);
+ assert.ok(img.attrs['aria-label'].includes('Mon 16: $6,120.00'));assert.ok(img.attrs['aria-label'].includes('Wed 18: $6,725.00'));assert.equal(img.attrs['aria-label'].includes('Fri 20'),false);
 }));
 test('report shows KPIs without boxes, cancelled count, best day, daily chart, single-colour bars and top items',()=>fixture(async f=>{
  const day=today(),week=salesPeriod('week',day);
@@ -72,7 +72,7 @@ test('report shows KPIs without boxes, cancelled count, best day, daily chart, s
  f.data.orders=[{order_id:1,status:'CANCELLED',ordered_at:`${day}T12:00:00`},{order_id:2,status:'CANCELLED',ordered_at:'1999-01-01T12:00:00'},{order_id:3,status:'CLOSED',ordered_at:`${day}T12:00:00`}];
  const view=await createReportsPage(f.state,f.render),text=view.body.textContent;
  assert.equal(view.meta.startsWith('This week · '),true);
- for(const part of ['Revenue','₺23,480.00','Completed orders','22','1 cancelled','Average bill','₺1,067.27','Best day','₺6,120.00','Daily revenue','Revenue by category','Top items','Chicken Shish','Grills','18','₺6,210.00'])assert.ok(text.includes(part),part);
+ for(const part of ['Revenue','$23,480.00','Completed orders','22','1 cancelled','Average bill','$1,067.27','Best day','$6,120.00','Daily revenue','Revenue by category','Top items','Chicken Shish','Grills','18','$6,210.00'])assert.ok(text.includes(part),part);
  assert.equal(find(view.body,'path').length,0);assert.equal(byClass(view.body,'bar-fill').length,2);
  assert.equal(byClass(view.body,'dcol').length,7);
  assert.equal(find(view.body,'form').length,0);

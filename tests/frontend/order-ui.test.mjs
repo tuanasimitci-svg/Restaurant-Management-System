@@ -233,7 +233,7 @@ test('small-screen list repeats each order as one tappable three-line row with d
  const view=await f.load(),list=find(view.body,'ul').find(n=>n.className==='order-list');
  const groups=find(list,'li').filter(n=>n.className==='order-list-group');assert.equal(groups.length,1);
  const item=find(list,'button').find(n=>n.className==='order-item');
- assert.ok(item.textContent.startsWith('#50 · Table 42'));assert.ok(item.textContent.includes('₺70.00'));
+ assert.ok(item.textContent.startsWith('#50 · Table 42'));assert.ok(item.textContent.includes('$70.00'));
  assert.ok(item.textContent.includes('Adana Kebap ×2'));assert.ok(item.textContent.includes('12:00'));assert.ok(item.textContent.includes('Selin Arıkan'));
  assert.ok(item.textContent.endsWith('Open'));
  await item.events.click();assert.equal(view.aside.hidden,false);assert.equal(f.state.order,50);

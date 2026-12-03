@@ -30,7 +30,7 @@ async function fixture(run){
 test('period presets use inclusive Istanbul calendar days and the shared Turkish money format',()=>{
  assert.deepEqual(presetRange('week','2026-03-01'),{preset:'week',start:'2026-02-23',end:'2026-03-01'});
  assert.equal(presetRange('month','2026-10-22').start,'2026-10-01');assert.equal(presetRange('today','2026-10-22').end,'2026-10-22');
- assert.equal(dashboardMoney('1234.56'),'₺1,234.56');
+ assert.equal(dashboardMoney('1234.56'),'$1,234.56');
 });
 test('small categories become Other without losing a cent or exceeding six slices',()=>{
  const rows=Array.from({length:12},(_,i)=>({category:`Category ${i}`,revenue:i?'0.01':'100.00'}));
@@ -41,7 +41,7 @@ test('small categories become Other without losing a cent or exceeding six slice
 test('overview first shows section loading, then the now strip, summary, category bars, top items and payments',()=>fixture(async f=>{
  const view=await createDashboard(f.state,f.render);assert.ok(view.body.textContent.includes('Loading'));
  f.release();await view.settled;const text=view.body.textContent;
- for(const expected of ['Revenue by category','₺150.00','₺190.00','₺75.00','66.7%','Table 42','Card','12:30','Partial','Historical meal','Occupied tables','1 / 1'])assert.ok(text.includes(expected),expected);
+ for(const expected of ['Revenue by category','$150.00','$190.00','$75.00','66.7%','Table 42','Card','12:30','Partial','Historical meal','Occupied tables','1 / 1'])assert.ok(text.includes(expected),expected);
  assert.equal(find(view.body,'span').filter(n=>n.className==='bar-fill').length,2);assert.equal(find(view.body,'path').length,0);
  assert.equal(find(view.body,'svg').length,0,'single-day period has no daily chart');
  assert.equal(find(view.body,'a').find(n=>n.textContent==='All payments').attrs.href,'/payments');
@@ -61,12 +61,12 @@ test('empty dataset keeps chart area/message and generates no fake pie slice',()
 }));
 test('query failures keep every period section in error and do not show zero as success',()=>fixture(async f=>{
  f.fail=true;const view=await createDashboard(f.state,f.render);f.release();await view.settled;
- assert.ok(view.body.textContent.includes('Could not load data'));assert.ok(!find(view.body,'div').find(n=>n.className==='kpis').textContent.includes('₺0.00'));assert.ok(view.body.textContent.includes('Occupied tables'));
+ assert.ok(view.body.textContent.includes('Could not load data'));assert.ok(!find(view.body,'div').find(n=>n.className==='kpis').textContent.includes('$0.00'));assert.ok(view.body.textContent.includes('Occupied tables'));
  assert.ok(find(view.body,'button').some(n=>n.textContent==='Try again'));
 }));
 test('live-query error does not erase successful financial snapshot',()=>fixture(async f=>{
  f.liveFail=true;const view=await createDashboard(f.state,f.render);f.release();await view.settled;
- assert.ok(view.body.textContent.includes('₺150.00'));assert.ok(view.body.textContent.includes('Could not load data'));
+ assert.ok(view.body.textContent.includes('$150.00'));assert.ok(view.body.textContent.includes('Could not load data'));
 }));
 test('snapshot mismatch shows an error instead of inconsistent category bars',()=>fixture(async f=>{
  const data=snapshot();data.categories[0].revenue='99.00';f.data=data;const view=await createDashboard(f.state,f.render);f.release();await view.settled;
@@ -86,7 +86,7 @@ test('SPA overview dispatches the new component',()=>{
 });
 test('missing monetary fields are errors rather than fabricated zero cards',()=>fixture(async f=>{
  const data=snapshot();delete data.summary.collected_amount;f.data=data;const view=await createDashboard(f.state,f.render);f.release();await view.settled;
- assert.ok(view.body.textContent.includes('Could not load data'));assert.ok(!find(view.body,'div').find(n=>n.className==='kpis').textContent.includes('₺0.00'));
+ assert.ok(view.body.textContent.includes('Could not load data'));assert.ok(!find(view.body,'div').find(n=>n.className==='kpis').textContent.includes('$0.00'));
 }));
 test('valid custom dates update the one shared snapshot request for all period panels',()=>fixture(async f=>{
  let view=await createDashboard(f.state,f.render);f.release();await view.settled;
@@ -109,7 +109,7 @@ test('now strip shows occupancy, open total, billed accounts and the next reserv
   customers:[{customer_id:5,first_name:'Oğuzhan',last_name:'Yıldırım'}]};
  const view=await createDashboard(f.state,f.render);f.release();await view.settled;
  const strip=find(view.body,'div').find(n=>n.className==='now-strip').textContent;
- for(const expected of ['2 / 3','₺172.50 in the kitchen / at tables','₺480.00','2 bills · Table 3, takeaway','23:59','Table 8 · Yıldırım, 4 guests'])assert.ok(strip.includes(expected),expected);
+ for(const expected of ['2 / 3','$172.50 in the kitchen / at tables','$480.00','2 bills · Table 3, takeaway','23:59','Table 8 · Yıldırım, 4 guests'])assert.ok(strip.includes(expected),expected);
  assert.ok(find(view.body,'div').find(n=>n.className==='kpis').textContent.includes('1 cancelled'));
 }));
 test('multi-day periods add a daily chart and payments show date with time; package bills are named',()=>fixture(async f=>{

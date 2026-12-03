@@ -51,9 +51,9 @@ test('bills awaiting payment are listed as buttons and the first one opens with 
  const view=await f.load();
  assert.ok(view.body.textContent.includes('Bills awaiting payment · 1'));
  const [bill]=bills(view);assert.equal(bill.attrs['aria-pressed'],'true');
- assert.ok(bill.textContent.includes('Table 42'));assert.ok(bill.textContent.includes('₺70.00'));assert.ok(bill.textContent.includes('₺30.00 paid of ₺100.00'));
+ assert.ok(bill.textContent.includes('Table 42'));assert.ok(bill.textContent.includes('$70.00'));assert.ok(bill.textContent.includes('$30.00 paid of $100.00'));
  assert.equal(f.state.paymentOrder,50);assert.ok(view.body.textContent.includes('Synthetic meal'));
- assert.ok(view.body.textContent.includes('Paid · Card, 12:30, Synthetic Cashier'));assert.ok(view.body.textContent.includes('−₺30.00'));
+ assert.ok(view.body.textContent.includes('Paid · Card, 12:30, Synthetic Cashier'));assert.ok(view.body.textContent.includes('−$30.00'));
  assert.equal(find(view.body,'select').some(n=>n.attrs.name==='employee_id'),false);
  assert.ok(view.body.textContent.includes('Synthetic Staff · Waiter'));
 }));
@@ -67,7 +67,7 @@ test('every payable bill is its own button; choosing one selects it and takeaway
 test('payment posts correct order and method without employee override, prevents double submit and refreshes',async()=>fixture(async f=>{
  const view=await f.load(),form=find(view.body,'form').find(n=>n.attrs['aria-label']==='Record payment');
  const amount=find(form,'input').find(n=>n.attrs.name==='amount');amount.value='20.00';amount.events.input();
- assert.equal(find(form,'button').find(b=>b.attrs.type==='submit').textContent,'Record ₺20.00 payment');
+ assert.equal(find(form,'button').find(b=>b.attrs.type==='submit').textContent,'Record $20.00 payment');
  methodButton(form,'Card').click();
  const fresh=find(form,'form').length?form:find(view.body,'form').find(n=>n.attrs['aria-label']==='Record payment');
  let release;f.context.request=async(path,options)=>{f.calls.push({path,options});return new Promise(r=>{release=r;});};
@@ -131,8 +131,8 @@ test('OPEN-only table stays selected with an explanation and no payment form',as
 test('submit label follows the amount and falls back for invalid input',async()=>fixture(async f=>{
  const view=await f.load(),form=find(view.body,'form').find(n=>n.attrs['aria-label']==='Record payment');
  const amount=find(form,'input').find(n=>n.attrs.name==='amount'),submit=find(form,'button').find(b=>b.attrs.type==='submit');
- assert.equal(submit.textContent,'Record ₺70.00 payment');
- amount.value='1234,5';amount.events.input();assert.equal(submit.textContent,'Record ₺1,234.50 payment');
+ assert.equal(submit.textContent,'Record $70.00 payment');
+ amount.value='1234,5';amount.events.input();assert.equal(submit.textContent,'Record $1,234.50 payment');
  amount.value='abc';amount.events.input();assert.equal(submit.textContent,'Record payment');
 }));
 test('history search narrows rows and pages 20 at a time with a range label',async()=>fixture(async f=>{
@@ -158,9 +158,16 @@ test('STAFF history is built from the paid orders without the manager report',as
  assert.equal(f.calls.some(c=>c.path.startsWith('/reports/')),false);
  assert.ok(f.calls.some(c=>c.path==='/payments?order_id=50'));
  const history=find(view.body,'section').find(n=>n.attrs['aria-label']==='Payment history');
- for(const part of ['Table 42 · #50','PAY-50-01','Card','Synthetic Cashier','₺30.00','Awaiting payment'])assert.ok(history.textContent.includes(part),part);
+ for(const part of ['Table 42 · #50','PAY-50-01','Card','Synthetic Cashier','$30.00','Awaiting payment'])assert.ok(history.textContent.includes(part),part);
 }));
 test('no payable bills shows a plain empty state',async()=>fixture(async f=>{
  f.orders[0].status='CLOSED';f.orders[0].balance_due='0';
  const view=await f.load();assert.ok(view.body.textContent.includes('No bills awaiting payment'));assert.equal(bills(view).length,0);
+}));
+
+test('the payment form uses a $ prefix and a dollar amount on the submit button',async()=>fixture(async f=>{
+ const view=await f.load(),form=find(view.body,'form').find(n=>n.attrs['aria-label']==='Record payment');
+ assert.ok(find(form,'span').find(n=>n.attrs['aria-hidden']==='true'&&n.textContent==='$'));
+ assert.equal(find(form,'span').some(n=>n.textContent==='₺'),false);
+ assert.equal(find(form,'button').find(b=>b.attrs.type==='submit').textContent,'Record $70.00 payment');
 }));

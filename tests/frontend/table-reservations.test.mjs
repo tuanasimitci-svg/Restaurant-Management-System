@@ -259,9 +259,9 @@ test('occupied tile derives elapsed time, waiter, bill amount and the Hesap mark
    {order_id:102,table_id:2,status:'OPEN',ordered_at:opened,total_amount:'172.50',paid_amount:'0',balance_due:'172.50'}];
   await fixture(async f=>{
     const tiles=tilesOf(await f.load());
-    assert.ok(tiles[0].textContent.includes('42 min · Yusuf'));assert.ok(tiles[0].textContent.includes('₺530.00'));
+    assert.ok(tiles[0].textContent.includes('42 min · Yusuf'));assert.ok(tiles[0].textContent.includes('$530.00'));
     assert.ok(find(tiles[0],'span').some(n=>n.className==='tile-bill'&&n.textContent==='Bill'));
-    assert.ok(tiles[1].textContent.includes('₺172.50'));assert.ok(!find(tiles[1],'span').some(n=>n.className==='tile-bill'));
+    assert.ok(tiles[1].textContent.includes('$172.50'));assert.ok(!find(tiles[1],'span').some(n=>n.className==='tile-bill'));
     assert.ok(!tiles[1].textContent.includes('·'),'no waiter name without order_employee_name (STAFF)');
   },{tables:[tableRow(1,{is_occupied:1}),tableRow(2,{is_occupied:1})],orders});
 });

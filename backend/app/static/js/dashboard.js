@@ -70,7 +70,7 @@ function menuEntities(rows){
   const nameField=field(text('item_name','Name',120),row?.item_name);
   const codeField=field(text('item_code','Code',30),row?.item_code);
   const priceField=field({...text('current_price','Price',20),inputmode:'decimal'},row?.current_price);
-  const priceWrap=el('div',{className:'field'},el('label',{for:'field-current_price'},'Price'),el('div',{className:'money-input'},el('span',{'aria-hidden':'true'},'₺'),priceField.input));
+  const priceWrap=el('div',{className:'field'},el('label',{for:'field-current_price'},'Price'),el('div',{className:'money-input'},el('span',{'aria-hidden':'true'},'$'),priceField.input));
   const categoryField=field({name:'category',label:'Category',options:[...categories.map(value=>[value,value]),[NEW_CATEGORY,'New category…']]},row?categorySelection(categories,row.category):(menuState.category||categories[0]||NEW_CATEGORY));
   const newCategoryField=field({...text('new_category','New category name',60,false),max:60},'');
   const syncCategory=()=>{const custom=categoryField.input.value===NEW_CATEGORY;newCategoryField.wrapper.hidden=!custom;newCategoryField.input.required=custom;newCategoryField.input.disabled=!custom;};
@@ -453,7 +453,7 @@ async function ordersPage(){
  const range=state.orderFilters||{};
  const dateLabel=range.start||range.end?[range.start?dayMonth(range.start):'…',range.end?dayMonth(range.end):'…'].join(' – '):'All dates';
  const datePopover=orderFilterPopover('order-date-filter',[{name:'start',label:'Start',type:'date'},{name:'end',label:'End',type:'date'}]);
- const morePopover=admin?orderFilterPopover('order-more-filter',[{name:'table',label:'Table number',type:'number',min:1,step:'1'},{name:'minimum',label:'Minimum amount (₺)',inputmode:'decimal'},{name:'maximum',label:'Maximum amount (₺)',inputmode:'decimal'}]):null;
+ const morePopover=admin?orderFilterPopover('order-more-filter',[{name:'table',label:'Table number',type:'number',min:1,step:'1'},{name:'minimum',label:'Minimum amount ($)',inputmode:'decimal'},{name:'maximum',label:'Maximum amount ($)',inputmode:'decimal'}]):null;
  const toggleFor=(label,symbol,popover)=>{const control=button(label,()=>{const opening=popover.hidden;for(const p of [datePopover,morePopover].filter(Boolean))p.hidden=true;for(const b of toggles)b.setAttribute('aria-expanded','false');popover.hidden=!opening;control.setAttribute('aria-expanded',String(opening));},'secondary',symbol);control.setAttribute('aria-expanded','false');control.setAttribute('aria-controls',popover.attrs?.id??popover.id);return control;};
  const toggles=[toggleFor(dateLabel,'calendar',datePopover),...(morePopover?[toggleFor('Filter','filter',morePopover)]:[])];
  const tabs=el('div',{className:'order-tabs'});
@@ -661,7 +661,7 @@ async function paymentsPage(){
   if(acceptsPayment(row)){
    const employees=await request('/employee-options').catch(()=>[]);
    const amountField=field({...text('amount','Amount',24),inputmode:'decimal'},row.balance_due);
-   const amountWrap=el('div',{className:'field'},el('label',{for:'field-amount'},'Amount'),el('div',{className:'money-input'},el('span',{'aria-hidden':'true'},'₺'),amountField.input));
+   const amountWrap=el('div',{className:'field'},el('label',{for:'field-amount'},'Amount'),el('div',{className:'money-input'},el('span',{'aria-hidden':'true'},'$'),amountField.input));
    let method='CASH';
    const methodGroup=el('div',{});
    const drawMethod=()=>methodGroup.replaceChildren(segmented('Method',[{value:'CASH',label:'Cash'},{value:'CARD',label:'Card'}],method,value=>{method=value;drawMethod();}));drawMethod();

@@ -62,7 +62,7 @@ export function money(value) {
   const raw = String(value ?? '0');
   const negative = raw.startsWith('-');
   const amount = cents(negative ? raw.slice(1) : raw);
-  return `${negative ? '−' : ''}₺${(amount / 100n).toLocaleString('en-US')}.${String(amount % 100n).padStart(2, '0')}`;
+  return `${negative ? '−' : ''}$${(amount / 100n).toLocaleString('en-US')}.${String(amount % 100n).padStart(2, '0')}`;
 }
 export function today() {
   const parts = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(new Date());
@@ -429,10 +429,14 @@ export function listView(label, headers, entries, emptyNode) {
   const node = el('div', {className: 'list-view table-wrap'}, list, el('table', {className: 'orders-table', 'aria-label': label}, head, tbody));
   return {node, rows: trs, items};
 }
-// Phone numbers for display only: Turkish numbers as "+90 532 418 77 30"; anything else unchanged.
+// Phone numbers for display only (stored values are unchanged): US/Canada (+1) numbers as
+// "(212) 555-0147", Turkish numbers as "+90 532 418 77 30", anything else as entered.
 export function phoneLabel(value) {
   const raw = String(value ?? '').trim();
   let digits = raw.replace(/\D/g, '');
+  if (raw.startsWith('+1') && digits.length === 11 && digits[0] === '1') {
+    return `(${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`;
+  }
   if (digits.length === 10 && digits[0] === '5') digits = `90${digits}`;
   else if (digits.length === 11 && digits[0] === '0') digits = `9${digits}`;
   if (digits.length !== 12 || !digits.startsWith('90')) return raw;
