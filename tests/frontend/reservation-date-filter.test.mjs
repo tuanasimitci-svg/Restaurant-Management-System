@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {el,button,buttonClass,all,icon,addDays,dayShort,weekdayShort,clock,elapsedLabel,segmented,toggleClass,dotStatus,detailPanel,panelRow,listView,phoneLabel,phoneHref,empty} from '../../backend/app/static/js/core.js';
+import {el,button,buttonClass,all,icon,addDays,dayShort,weekday,weekdayShort,clock,elapsedLabel,segmented,toggleClass,dotStatus,detailPanel,panelRow,listView,phoneLabel,phoneHref,empty} from '../../backend/app/static/js/core.js';
 
 const source=fs.readFileSync(new URL('../../backend/app/static/js/dashboard.js',import.meta.url),'utf8');
 const dayControlSource=source.slice(source.indexOf('function reservationDayLabel('),source.indexOf('// Masalar day control'));
@@ -23,7 +23,7 @@ const find=(node,tag)=>[...(node.tag===tag?[node]:[]),...node.children.flatMap(n
 const byText=(node,tag,text)=>find(node,tag).find(n=>n.textContent===text);
 const byLabel=(node,label)=>find(node,'button').find(n=>n.attrs['aria-label']===label);
 const reservation=(id,starts,ends,status='CONFIRMED',extra={})=>({reservation_id:id,customer_id:1,table_id:1,starts_at:`${TODAY}T${starts}:00`,ends_at:`${TODAY}T${ends}:00`,party_size:2,status,...extra});
-async function fixture(run,{admin=false,date='',rows=null,pageSize=0}={}){
+async function fixture(run,{admin=false,date='',rows=null,allRows=null,pageSize=0}={}){
   const saved={fetch:globalThis.fetch,document:globalThis.document,Node:globalThis.Node};
   const calls=[],edits=[],confirms=[],state={reservationDate:date};let renders=0;
   globalThis.Node=NodeDouble;
@@ -34,13 +34,13 @@ async function fixture(run,{admin=false,date='',rows=null,pageSize=0}={}){
     if(u.pathname==='/api/reservations'){
       const offset=Number(u.searchParams.get('offset'));
       if(pageSize)data=offset===0?Array.from({length:500},(_,i)=>reservation(i,'12:00','14:00','COMPLETED')):offset===500?[reservation(500,'12:00','14:00','COMPLETED')]:[];
-      else if(offset===0)data=rows??[];
+      else if(offset===0)data=(u.searchParams.has('date')?rows:(allRows??rows))??[];
     }else if(u.pathname==='/api/customers')data=[{customer_id:1,first_name:'Synthetic',last_name:'Customer',phone:'+905324187730',email:null}];
     else if(u.pathname==='/api/tables')data=[{table_id:1,table_number:11,is_active:1,capacity:4}];
     else assert.fail('Unexpected API endpoint');
     return {status:200,ok:true,json:async()=>({data})};
   };
-  const context={state,admin,el,button,buttonClass,all,icon,addDays,dayShort,weekdayShort,clock,elapsedLabel,segmented,toggleClass,dotStatus,detailPanel,panelRow,listView,phoneLabel,phoneHref,empty,
+  const context={state,admin,el,button,buttonClass,all,icon,addDays,dayShort,weekday,weekdayShort,clock,elapsedLabel,segmented,toggleClass,dotStatus,detailPanel,panelRow,listView,phoneLabel,phoneHref,empty,
     encodeURIComponent,Map,Promise,today:()=>TODAY,nowStamp:()=>NOW,cancelReservationOpening:()=>{},
     name:r=>`${r.first_name} ${r.last_name}`,render:()=>{renders++;},
     editReservation:(row,customers,tables,initial)=>edits.push({row,initial}),
@@ -81,10 +81,10 @@ test('selecting a date rerenders and sends backend date filtering',async()=>{
   });
 });
 
-test('an empty shared date always loads today, never the unfiltered list',async()=>{
+test('an empty shared date always loads today for the day tabs',async()=>{
   await fixture(async f=>{
     await f.load();
-    assert.deepEqual(f.calls.filter(u=>u.startsWith('/api/reservations')),[`/api/reservations?date=${TODAY}&limit=500&offset=0`]);
+    assert.deepEqual(f.calls.filter(u=>u.startsWith('/api/reservations?date')),[`/api/reservations?date=${TODAY}&limit=500&offset=0`]);
   });
 });
 
@@ -106,7 +106,7 @@ test('empty days keep the day control usable',async()=>{
 test('every list page is requested for the selected day and all rows render',async()=>{
   await fixture(async f=>{
     const view=await f.load();assert.equal(dataRows(view).length,501);
-    assert.deepEqual(f.calls.filter(u=>u.startsWith('/api/reservations')),['/api/reservations?date=2026-10-20&limit=500&offset=0','/api/reservations?date=2026-10-20&limit=500&offset=500']);
+    assert.deepEqual(f.calls.filter(u=>u.startsWith('/api/reservations?date')),['/api/reservations?date=2026-10-20&limit=500&offset=0','/api/reservations?date=2026-10-20&limit=500&offset=500']);
   },{date:'2026-10-20',pageSize:501});
 });
 
@@ -156,4 +156,46 @@ test('new reservation starts on the selected day',async()=>{
     const view=await f.load();view.actions[0].events.click();
     assert.equal(f.edits[0].row,null);assert.equal(f.edits[0].initial.day,'2026-10-23');
   },{date:'2026-10-23'});
+});
+
+// Upcoming: every confirmed reservation from now on, across days, grouped by day.
+const at=(id,dayValue,starts,ends,status='CONFIRMED')=>({...reservation(id,starts,ends,status),starts_at:`${dayValue}T${starts}:00`,ends_at:`${dayValue}T${ends}:00`});
+const ACROSS=[at(1,'2026-10-19','19:00','21:00'),at(2,TODAY,'12:00','14:00'),at(3,TODAY,'18:00','20:00'),at(4,TODAY,'19:00','21:00','CANCELLED'),
+  at(5,'2026-10-21','13:00','15:00'),at(6,'2026-10-24','20:00','22:00'),at(7,'2026-10-21','12:30','14:00','CANCELLED'),at(8,TODAY,'13:00','15:30','SEATED')];
+const upcomingView=async f=>{f.state.reservationStatus='CONFIRMED';return f.load();};
+test('Upcoming lists confirmed reservations from now on, across days, without past or cancelled ones',async()=>{
+  await fixture(async f=>{
+    const view=await upcomingView(f);
+    assert.deepEqual(dataRows(view).map(tr=>tr.textContent.slice(0,13)),['18:00 – 20:00','13:00 – 15:00','20:00 – 22:00']);
+    assert.equal(view.body.textContent.includes('Now ·'),false);
+  },{rows:ACROSS.filter(r=>r.starts_at.startsWith(TODAY)),allRows:ACROSS});
+});
+test('Upcoming groups by day: Today, Tomorrow, then the weekday name',async()=>{
+  await fixture(async f=>{
+    const view=await upcomingView(f),body=find(view.body,'tbody')[0].children;
+    assert.deepEqual(body.filter(tr=>String(tr.className).includes('group-row')).map(tr=>tr.textContent),['Today · 20 Oct','Tomorrow · 21 Oct','Saturday · 24 Oct']);
+    const list=find(view.body,'ul')[0];
+    assert.deepEqual(list.children.filter(li=>String(li.className).includes('order-list-group')).map(li=>li.textContent),['Today · 20 Oct','Tomorrow · 21 Oct','Saturday · 24 Oct']);
+  },{rows:ACROSS.filter(r=>r.starts_at.startsWith(TODAY)),allRows:ACROSS});
+});
+test('Upcoming keeps the day control visible but disabled, and counts all future reservations',async()=>{
+  await fixture(async f=>{
+    const view=await upcomingView(f);
+    assert.equal(byLabel(view.body,'Previous day').disabled,true);assert.equal(byLabel(view.body,'Next day').disabled,true);
+    assert.equal(find(view.body,'input')[0].disabled,true);
+    const tabs=find(view.body,'div').find(n=>n.attrs['aria-label']==='Filter by status');
+    assert.equal(tabs.children[1].textContent,'Upcoming3');
+    byText(tabs,'button','All4').events.click();assert.equal(f.state.reservationStatus,'all');
+    const day=await f.load();
+    assert.equal(byLabel(day.body,'Previous day').disabled,false);assert.equal(find(day.body,'input')[0].disabled,false);
+  },{rows:ACROSS.filter(r=>r.starts_at.startsWith(TODAY)),allRows:ACROSS});
+});
+test('the other tabs still show only the selected day, with that day\'s counts',async()=>{
+  await fixture(async f=>{
+    const view=await f.load(),tabs=find(view.body,'div').find(n=>n.attrs['aria-label']==='Filter by status');
+    assert.deepEqual(tabs.children.map(b=>b.textContent),['All4','Upcoming3','Seated1','Completed0','No-show0','Cancelled1']);
+    assert.deepEqual(dataRows(view).map(tr=>tr.textContent.slice(0,13)),['12:00 – 14:00','13:00 – 15:30','18:00 – 20:00','19:00 – 21:00']);
+    f.state.reservationStatus='CANCELLED';
+    const cancelled=await f.load();assert.deepEqual(dataRows(cancelled).map(tr=>tr.textContent.slice(0,13)),['19:00 – 21:00']);
+  },{rows:ACROSS.filter(r=>r.starts_at.startsWith(TODAY)),allRows:ACROSS});
 });

@@ -2264,6 +2264,10 @@ dialog::backdrop {
   align-items: center;
   gap: var(--space-1);
 }
+.day-control.is-disabled button {
+  cursor: not-allowed;
+  opacity: .45;
+}
 .day-step {
   width: var(--control-height);
   height: var(--control-height);
