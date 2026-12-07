@@ -33,22 +33,44 @@ INSERT INTO Employees(employee_id,employee_code,first_name,last_name,role,email,
 (1006,'EMP-K02','Cemal','Ateş','CHEF',NULL,'2023-08-01',FALSE);
 -- I06: food menu with exact two-decimal prices.
 INSERT INTO Menu_Items(menu_item_id,item_code,item_name,category,current_price,image_path) VALUES
-(1001,'SOUP-01','Lentil Soup','Soups',9.50,'uploads/menu/8d07aab2f1924ddb92d25b2c57bae9c3.png'),
-(1002,'SALAD-01','Shepherd''s Salad','Salads',13.00,'uploads/menu/d2454187308041cfb44ccb4f7fe405f8.png'),
-(1003,'MAIN-01','Adana Kebab','Grills',27.00,'uploads/menu/46d01cceca59422384f3a6e02f9cbb9b.png'),
-(1004,'MAIN-02','Chicken Shish','Grills',24.00,'uploads/menu/634b22e0fc54472fa5fbc54dce9ba2d7.png'),
-(1005,'MAIN-03','Lahmacun','Pide',15.00,NULL),
-(1006,'DESSERT-01','Rice Pudding','Desserts',9.00,'uploads/menu/9d258a5909d84d538ec307e6b233de55.png');
+(1001,'SOUP-01','Lentil Soup','Soups',9.50,'uploads/menu/gaziantep-basic/mercimek.jpg'),
+(1002,'SALAD-01','Shepherd''s Salad','Salads',13.00,'uploads/menu/gaziantep-basic/coban.jpg'),
+(1003,'MAIN-01','Adana Kebab','Grills',27.00,NULL),
+(1004,'MAIN-02','Chicken Shish','Grills',24.00,'uploads/menu/gaziantep-basic/tavuk.jpg'),
+(1005,'MAIN-03','Lahmacun','Pide',15.00,'uploads/menu/gaziantep/lahmacun.jpg'),
+(1006,'DESSERT-01','Rice Pudding','Desserts',9.00,'uploads/menu/gaziantep-basic/sutlac.jpg');
 -- I07: drinks and an unavailable item that has never been ordered.
 INSERT INTO Menu_Items(menu_item_id,item_code,item_name,category,current_price,is_available,image_path) VALUES
-(1007,'DRINK-01','Turkish Tea','Drinks',4.00,TRUE,'uploads/menu/5c640ee80c27452ca8d1efc1608ea23f.png'),
-(1008,'DRINK-02','Ayran','Drinks',5.00,TRUE,'uploads/menu/2f29af513fc442c7a3052d5d3676b082.png'),
-(1009,'DRINK-03','Turkish Coffee','Drinks',6.00,TRUE,'uploads/menu/1f6ee4ea540f48d4ada854ffe665e237.png'),
+(1007,'DRINK-01','Turkish Tea','Drinks',4.00,TRUE,'uploads/menu/gaziantep-basic/tea.jpg'),
+(1008,'DRINK-02','Ayran','Drinks',5.00,TRUE,'uploads/menu/gaziantep/ayran.jpg'),
+(1009,'DRINK-03','Turkish Coffee','Drinks',6.00,TRUE,'uploads/menu/gaziantep-basic/coffee.jpg'),
 (1010,'SPECIAL-01','Cigar Börek','Starters',12.00,FALSE,NULL);
 
--- Additional synthetic placeholder-only catalog example; no real account data.
+-- Additional synthetic catalog example; no real account data.
 INSERT INTO Menu_Items(menu_item_id,item_code,item_name,category,current_price,image_path)
-VALUES(1011,'0125','Pistachio Baklava','Desserts',12.50,NULL);
+VALUES(1011,'0125','Pistachio Baklava','Desserts',12.50,'uploads/menu/gaziantep/baklava.jpg');
+
+-- I07b: Gaziantep dishes and drinks. Photos are real, attributed Wikimedia Commons images
+-- (docs/GAZIANTEP_IMAGE_CREDITS.md); NULL keeps the placeholder.
+INSERT INTO Menu_Items(menu_item_id,item_code,item_name,category,current_price,image_path) VALUES
+(1012,'SOUP-02','Beyran Soup','Soups',14.00,'uploads/menu/gaziantep/beyran.jpg'),
+(1013,'SOUP-03','Ezogelin Soup','Soups',10.00,'uploads/menu/gaziantep-basic/ezogelin.jpg'),
+(1014,'SOUP-04','Yuvalama (Antep Yogurt Stew)','Soups',19.00,'uploads/menu/gaziantep/yuvalama.jpg'),
+(1015,'SPECIAL-04','İçli Köfte (Stuffed Bulgur Croquettes)','Starters',13.00,'uploads/menu/gaziantep/icli-kofte.jpg'),
+(1016,'SPECIAL-05','Stuffed Dried Vegetables (Kuru Dolma)','Starters',15.00,NULL),
+(1017,'SPECIAL-06','Hummus','Starters',10.00,'uploads/menu/gaziantep-basic/hummus.jpg'),
+(1018,'SPECIAL-07','Spicy Ezme','Starters',8.00,'uploads/menu/gaziantep-basic/ezme.jpg'),
+(1019,'MAIN-07','Ali Nazik Kebab','Grills',28.00,'uploads/menu/gaziantep/alinazik.jpg'),
+(1020,'MAIN-08','Eggplant Kebab','Grills',26.00,'uploads/menu/gaziantep-basic/patlican.jpg'),
+(1021,'DESSERT-04','Katmer (Pistachio & Clotted Cream Pastry)','Desserts',14.00,'uploads/menu/gaziantep/katmer.jpg'),
+(1022,'DESSERT-05','Baked Rice Pudding','Desserts',9.00,NULL),
+(1023,'DRINK-04','Menengiç Coffee (Terebinth)','Drinks',6.50,'uploads/menu/gaziantep/menengic.jpg'),
+(1024,'DRINK-05','Bottled Water','Drinks',2.50,'uploads/menu/gaziantep-basic/water.jpg'),
+(1025,'DRINK-06','Cola','Drinks',3.50,NULL),
+(1026,'DRINK-07','Turkish Soda (Gazoz)','Drinks',3.50,NULL),
+(1027,'DRINK-08','Sparkling Mineral Water','Drinks',3.50,NULL),
+(1028,'DRINK-09','Homemade Lemonade','Drinks',5.50,'uploads/menu/gaziantep-basic/lemonade.jpg'),
+(1029,'DRINK-10','Şalgam (Fermented Turnip Juice)','Drinks',4.50,NULL);
 
 -- I08: completed, seated, future, cancelled and no-show bookings.
 -- Intervals are half-open: bookings 1003 and 1005 are back-to-back.

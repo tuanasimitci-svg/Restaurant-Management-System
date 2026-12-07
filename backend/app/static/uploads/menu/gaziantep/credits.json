@@ -10,7 +10,8 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
     "description": "\"Beyran\" is a soup from Gaziantep, Turkey.",
     "modifications": "Resized to fit 1200x1000; JPEG conversion; metadata removed; no AI generation.",
-    "sha256": "6e563edceb01aaf0714d0357e4a6c5945155641c2a2aa7e56197f638a5f1f6a7"
+    "sha256": "6e563edceb01aaf0714d0357e4a6c5945155641c2a2aa7e56197f638a5f1f6a7",
+    "in_use": true
   },
   {
     "slug": "yuvalama",
@@ -23,7 +24,8 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
     "description": "\"Yuvalama\" soup from Gaziantep, Turkey.",
     "modifications": "Resized to fit 1200x1000; JPEG conversion; metadata removed; no AI generation.",
-    "sha256": "169eb235d1dd69de9fbe2e6328c47a5950a290258f10e8c3f06d4ad8d83659db"
+    "sha256": "169eb235d1dd69de9fbe2e6328c47a5950a290258f10e8c3f06d4ad8d83659db",
+    "in_use": true
   },
   {
     "slug": "icli-kofte",
@@ -36,7 +38,8 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
     "description": "Gaziantep İçli Köfte",
     "modifications": "Resized to fit 1200x1000; JPEG conversion; metadata removed; no AI generation.",
-    "sha256": "92038e9fde820c2d1e57291bcfc230821a090c2ac749d2735e4b1212dec92c5d"
+    "sha256": "92038e9fde820c2d1e57291bcfc230821a090c2ac749d2735e4b1212dec92c5d",
+    "in_use": true
   },
   {
     "slug": "alinazik",
@@ -49,7 +52,8 @@
     "license_url": "",
     "description": "Turkish Ali Nazik Kebab",
     "modifications": "Resized to fit 1200x1000; JPEG conversion; metadata removed; no AI generation.",
-    "sha256": "45f63ab13e4c65cfcfd0cc2ac691ff2a97b92419c666fa786a06102911ee91cc"
+    "sha256": "45f63ab13e4c65cfcfd0cc2ac691ff2a97b92419c666fa786a06102911ee91cc",
+    "in_use": true
   },
   {
     "slug": "lahmacun",
@@ -62,7 +66,8 @@
     "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
     "description": "Lahmacun, a Turkish bread similar to pizza\n\n(this picture also used at Lahmacun pdf)",
     "modifications": "Resized to fit 1200x1000; JPEG conversion; metadata removed; no AI generation.",
-    "sha256": "3b4df61d256245ec535f50b3424c77c5e752467f3107c4db45c802a704a15646"
+    "sha256": "3b4df61d256245ec535f50b3424c77c5e752467f3107c4db45c802a704a15646",
+    "in_use": true
   },
   {
     "slug": "katmer",
@@ -75,7 +80,8 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
     "description": "Sweet \"katmer\" (a kind of flatbread) with kaymak, pistacho nuts, butter and sugar (or honey) is a Turkish dessert, especially famous at the cuisine of Gaziantep.",
     "modifications": "Resized to fit 1200x1000; JPEG conversion; metadata removed; no AI generation.",
-    "sha256": "077e2046f33902df99e2d84bf2c521f2cdad5fc6c284824c033bc45333ee884c"
+    "sha256": "077e2046f33902df99e2d84bf2c521f2cdad5fc6c284824c033bc45333ee884c",
+    "in_use": true
   },
   {
     "slug": "menengic",
@@ -88,7 +94,8 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
     "description": "A cup of terebinth coffee made from roated seeds of Pistacia terebinthus. Saimbeyli - Adana, Turkey.",
     "modifications": "Resized to fit 1200x1000; JPEG conversion; metadata removed; no AI generation.",
-    "sha256": "e67b989341041f6f260c99bd2fc47da24393ae249ff4760c530078ff809ae704"
+    "sha256": "e67b989341041f6f260c99bd2fc47da24393ae249ff4760c530078ff809ae704",
+    "in_use": true
   },
   {
     "slug": "ayran",
@@ -101,7 +108,8 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
     "description": "Ayran in a beer glass, Ankara.",
     "modifications": "Resized to fit 1200x1000; JPEG conversion; metadata removed; no AI generation.",
-    "sha256": "a45ea0852ca405ae170d5f54c33b0d64b6e06bef7bb1de436c68566182a07cce"
+    "sha256": "a45ea0852ca405ae170d5f54c33b0d64b6e06bef7bb1de436c68566182a07cce",
+    "in_use": true
   },
   {
     "slug": "baklava",
@@ -114,7 +122,8 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
     "description": "Bu gaziantep fıstıkları ile tereyağın harika lezzetinin ve ustalığın birleşerek meydana gelen milli tatlımız BAKLAVA",
     "modifications": "Resized to fit 1200x1000; JPEG conversion; no AI generation.",
-    "sha256": "d7624ffcb87d3dce6156bc6610c419f118ce05a52b2666ccc780863e7ac3c437"
+    "sha256": "d7624ffcb87d3dce6156bc6610c419f118ce05a52b2666ccc780863e7ac3c437",
+    "in_use": true
   },
   {
     "slug": "mercimek",
@@ -127,7 +136,8 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
     "description": "Mercimek çorbası (lentil soup) at a restaurant in Ankara.",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "4a0c185e35c009aadbac0f019a4c68e2ab795a0b77f79c019884753fcce0f1be"
+    "sha256": "4a0c185e35c009aadbac0f019a4c68e2ab795a0b77f79c019884753fcce0f1be",
+    "in_use": true
   },
   {
     "slug": "ezogelin",
@@ -140,7 +150,8 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
     "description": "Ezogelin soup from Turkey.",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "1c05ffe6245e890efc1f2b0263ec66e2565b76ed63a897feb17e5fc110ffe2f0"
+    "sha256": "1c05ffe6245e890efc1f2b0263ec66e2565b76ed63a897feb17e5fc110ffe2f0",
+    "in_use": true
   },
   {
     "slug": "dolma",
@@ -153,7 +164,9 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
     "description": "Kuru dolma",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "51e1779805a36da117e00f5da0469ef4b09fd38a35014039749d22806c2dbd23"
+    "sha256": "51e1779805a36da117e00f5da0469ef4b09fd38a35014039749d22806c2dbd23",
+    "in_use": false,
+    "not_used_reason": "Shows uncooked dried vegetables, not the served dish."
   },
   {
     "slug": "fries",
@@ -166,7 +179,9 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
     "description": "A plate of chips at the Chalet Cafe on the A281 Henfield Road in the Cowfold civil parish of West Sussex, England.Camera: Canon EOS 6D with Canon EF 24-105mm F4L IS USM lens.Software: RAW file lens-corrected, optimized and converted with DxO OpticsPro 11 Elite, and further optimized with Adobe Photoshop CS2.",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "6089e9e1c1fb3fad76b1c26df9b1f25d0dd4506ab3210347f5f9d557ab422d07"
+    "sha256": "6089e9e1c1fb3fad76b1c26df9b1f25d0dd4506ab3210347f5f9d557ab422d07",
+    "in_use": false,
+    "not_used_reason": "Café plate with unrelated food; not representative."
   },
   {
     "slug": "coban",
@@ -179,7 +194,8 @@
     "license_url": "https://creativecommons.org/licenses/by/2.0",
     "description": "Shepherd's salad, Beyoglu",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "5318704c23019cb8054712fb3967126f6061b4b187adec7f14db8156e306d17d"
+    "sha256": "5318704c23019cb8054712fb3967126f6061b4b187adec7f14db8156e306d17d",
+    "in_use": true
   },
   {
     "slug": "patlican",
@@ -192,7 +208,8 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
     "description": "\"Patlıcan\" or eggplant kebab in Ankara. This plate is the reason of one of the ownership claims between the cuisines of Urfa and Antep in Turkey.",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "c8ca5bac979f2954db0b8e33ddc6d7a71565ad0489fbd6428dc49147ec79a64a"
+    "sha256": "c8ca5bac979f2954db0b8e33ddc6d7a71565ad0489fbd6428dc49147ec79a64a",
+    "in_use": true
   },
   {
     "slug": "tavuk",
@@ -205,7 +222,8 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
     "description": "Chicken shish kebab",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "788800b0c23dcba50124de4fec785067b75d2a8cfa9bf94cf24da96be72de792"
+    "sha256": "788800b0c23dcba50124de4fec785067b75d2a8cfa9bf94cf24da96be72de792",
+    "in_use": true
   },
   {
     "slug": "pide",
@@ -218,7 +236,8 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
     "description": "Pide, which can be made with minced meat (together with onion, chopped tomatoes, parsley and spices), kashar cheese, spinach, white cheese, pieces of meat, braised meat (kavurma), sucuk, pastırma or/and eggs put on rolled-out dough, is one of the most common traditional stone-baked Turkish specialities.",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "b98c1b5e7b56b172272edf12283cb4995dfafc00ee41fc93f565258e6e892341"
+    "sha256": "b98c1b5e7b56b172272edf12283cb4995dfafc00ee41fc93f565258e6e892341",
+    "in_use": true
   },
   {
     "slug": "kunefe",
@@ -231,7 +250,8 @@
     "license_url": "https://creativecommons.org/licenses/by/2.0",
     "description": "Hatay'da çekilmiş bir künefe fotoğrafı",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "f7bb67a2ad7cc18f72cafda4ad91f993cbcde92b6d513c57a33b027f247e7fd0"
+    "sha256": "f7bb67a2ad7cc18f72cafda4ad91f993cbcde92b6d513c57a33b027f247e7fd0",
+    "in_use": true
   },
   {
     "slug": "sutlac",
@@ -244,7 +264,8 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
     "description": "Baked Turkish rice pudding (firinda sütlaç).",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "b21f3c26dadf6af4598eb535d2697da1de891a792e82b0a006faadf7c11e741b"
+    "sha256": "b21f3c26dadf6af4598eb535d2697da1de891a792e82b0a006faadf7c11e741b",
+    "in_use": true
   },
   {
     "slug": "water",
@@ -257,7 +278,8 @@
     "license_url": "",
     "description": "A glass of water, demonstrating the eternal conundrum of whether the glass is half full or half empty.",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "51e401aa38076736ef2c32683e85ab981f2bde8c2bac5e7acc133dc523212027"
+    "sha256": "51e401aa38076736ef2c32683e85ab981f2bde8c2bac5e7acc133dc523212027",
+    "in_use": true
   },
   {
     "slug": "cola",
@@ -270,7 +292,9 @@
     "license_url": "",
     "description": "Typische gekühlte Glasflasche Coca-Cola, 0,2 Liter, Kondenswasser, mit 21-Zacken-Kronenkork am Standard-Mundstück, 2 aufgeklebte Papieretiketten, am vorderen: Nährwertangabe \"360 kJ (in) 200 ml (...) 4%*\", Volumsangabe \"0,2L\". Kleinste Flaschengröße, üblich in Automaten und Gastronomie. Logo auch am maschingeblasenen Glas, geschwungene Kontur, ausgebaucht bei etwa 2/3 der Höhe, hier und darüber gürtelförmiger Einzug für das Etikett, mehrere vertikale eingezogene Rippen, Stehwarzen an der breiten Standfläche, leicht eingewölbter Boden",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "509a008d9e21b9849721acb11f7482afdafd83a8af1ca94a7e76e735eaaf02e7"
+    "sha256": "509a008d9e21b9849721acb11f7482afdafd83a8af1ca94a7e76e735eaaf02e7",
+    "in_use": false,
+    "not_used_reason": "Branded bottle (trademark); not representative."
   },
   {
     "slug": "gazoz",
@@ -283,7 +307,9 @@
     "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
     "description": "Two bottles of Uludağ Gazoz, sold in the United Kingdom. Fruit flavored on the left and orange on the right.",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "e6ffd8530bb232b540cb1ec04721f8bbbabfd66e6602026d0d7af88fc9803bdf"
+    "sha256": "e6ffd8530bb232b540cb1ec04721f8bbbabfd66e6602026d0d7af88fc9803bdf",
+    "in_use": false,
+    "not_used_reason": "Branded bottle (trademark); not representative."
   },
   {
     "slug": "mineral",
@@ -296,7 +322,9 @@
     "license_url": "",
     "description": "Bottle of french mineral water BADOIT.",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "967767880869bd6ffecb9736cc7eb96c1b71f6f1750b100cc632cfacb3d8565f"
+    "sha256": "967767880869bd6ffecb9736cc7eb96c1b71f6f1750b100cc632cfacb3d8565f",
+    "in_use": false,
+    "not_used_reason": "Branded bottle (trademark); not representative."
   },
   {
     "slug": "tea",
@@ -309,7 +337,8 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
     "description": "Turkish tea",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "0d9d03fd331df628a0b5e637797a24d9f668ec3c757621453642e49ef098c6e4"
+    "sha256": "0d9d03fd331df628a0b5e637797a24d9f668ec3c757621453642e49ef098c6e4",
+    "in_use": true
   },
   {
     "slug": "coffee",
@@ -322,7 +351,8 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
     "description": "Traditional service of Turkish coffee with Turkish delight and a glass of water (a coffehouse at Bosphorus, Istanbul May 2010)",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "f94d41c910eb86377053c1f6d52911ae0b29859d144e0d8999751b80c0a31b15"
+    "sha256": "f94d41c910eb86377053c1f6d52911ae0b29859d144e0d8999751b80c0a31b15",
+    "in_use": true
   },
   {
     "slug": "lemonade",
@@ -335,7 +365,8 @@
     "license_url": "https://creativecommons.org/licenses/by/4.0",
     "description": "Lemonade ",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "4265202825268fd584dc9b6f1f6ca3af3bfa537f6a38166ca1060b824ea713a3"
+    "sha256": "4265202825268fd584dc9b6f1f6ca3af3bfa537f6a38166ca1060b824ea713a3",
+    "in_use": true
   },
   {
     "slug": "salgam",
@@ -348,7 +379,9 @@
     "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
     "description": "",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "c3dde0ba5b85d524e3b46f0fbc95cfcb8062ce469d7b89a5bb21873e1720a2c1"
+    "sha256": "c3dde0ba5b85d524e3b46f0fbc95cfcb8062ce469d7b89a5bb21873e1720a2c1",
+    "in_use": false,
+    "not_used_reason": "Shows a shop shelf, not a served drink."
   },
   {
     "slug": "hummus",
@@ -361,7 +394,8 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
     "description": "Homemade hummus and pita",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "1e91bae501040a6cfca4e0062d1e09451793f4025255df5715d02c57e71605b4"
+    "sha256": "1e91bae501040a6cfca4e0062d1e09451793f4025255df5715d02c57e71605b4",
+    "in_use": true
   },
   {
     "slug": "ezme",
@@ -374,6 +408,7 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
     "description": "Acılı ezme – hot spicy freshly mashed tomato with onion and green herbs. Also known as Antep Ezme.",
     "modifications": "Resized to fit 900x800; JPEG conversion; no AI generation.",
-    "sha256": "e90e9a1c106ebd1bc14d79c5fbadab21611be83bf66d0b83ba7d78d9feae71d5"
+    "sha256": "e90e9a1c106ebd1bc14d79c5fbadab21611be83bf66d0b83ba7d78d9feae71d5",
+    "in_use": true
   }
 ]
