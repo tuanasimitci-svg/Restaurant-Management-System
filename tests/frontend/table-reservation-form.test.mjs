@@ -1,3 +1,5 @@
+import {categoryLabel,menuMedia} from '../../backend/app/static/js/menu-management.js';
+import {t as trText,language,locale} from '../../backend/app/static/js/i18n.js';
 // Real formDialog/request helpers; synthetic DOM and intercepted fetch, no live services.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
@@ -84,7 +86,7 @@ async function fixture(run,{admin=false,selectedDate=date,capacity=4}={}){
     assert.fail('Unexpected request '+url);
   };
   const state={reservationDate:selectedDate,reservationOpening:false,generation:0};
-  const context={empty,dotStatus,detailPanel,panelRow,listView,phoneLabel,phoneHref,dayShort,weekdayShort,buttonClass,sheetFocus,toggleClass,sumAmounts,lineAmount,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,editOrder:async()=>{},state,admin,el,button,all,addDays,timeLabel,request,formDialog,dialogIsBusy,document,Intl,Date:FixedDate,Promise,Map,encodeURIComponent,
+  const context={categoryLabel,menuMedia,trText,language,locale,empty,dotStatus,detailPanel,panelRow,listView,phoneLabel,phoneHref,dayShort,weekdayShort,buttonClass,sheetFocus,toggleClass,sumAmounts,lineAmount,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,editOrder:async()=>{},state,admin,el,button,all,addDays,timeLabel,request,formDialog,dialogIsBusy,document,Intl,Date:FixedDate,Promise,Map,encodeURIComponent,
     today:()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'}).format(new FixedDate()),
     titles:{customers:'Customers',reservations:'Reservations'},toast:(...a)=>toasts.push(a),
     table:(headers,rows)=>el('div',{},rows.flat()),status:v=>v,

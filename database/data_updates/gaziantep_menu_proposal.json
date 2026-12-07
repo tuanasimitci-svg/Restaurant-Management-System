@@ -1,0 +1,108 @@
+{
+  "status": "APPLIED_2026_12_06",
+  "target": {
+    "host": "100.100.66.119",
+    "port": 13316,
+    "database": "turquoise_shared_db"
+  },
+  "requires_owner_approval": false,
+  "prices": "Proposed sample amounts, not researched market prices. UI displays the same amount as TRY or USD without exchange conversion.",
+  "preservation": "Existing IDs, names, prices, categories, order items and payments remain unchanged. Existing menu items are only hidden from new sales after explicit approval.",
+  "new_items": [
+    {
+      "item_code": "GZ-SOUP-01",
+      "item_name": "Beyran Çorbası",
+      "category": "Soups",
+      "current_price": "280.00",
+      "image_path": "uploads/menu/gaziantep/beyran.jpg",
+      "description": "Sarımsaklı et suyu, kuzu eti ve pirinçle hazırlanan Gaziantep beyranı.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-LOCAL-01",
+      "item_name": "Antep Yuvalaması",
+      "category": "Local Dishes",
+      "current_price": "320.00",
+      "image_path": "uploads/menu/gaziantep/yuvalama.jpg",
+      "description": "Yoğurt, et, nohut ve küçük pirinç köfteleriyle hazırlanan yöresel yemek.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-START-01",
+      "item_name": "Antep İçli Köfte",
+      "category": "Starters",
+      "current_price": "160.00",
+      "image_path": "uploads/menu/gaziantep/icli-kofte.jpg",
+      "description": "İnce bulgurlu dış harç içinde kıyma ve cevizle hazırlanan içli köfte.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-GRILL-01",
+      "item_name": "Alinazik Kebabı",
+      "category": "Grills",
+      "current_price": "520.00",
+      "image_path": "uploads/menu/gaziantep/alinazik.jpg",
+      "description": "Közlenmiş patlıcan ve sarımsaklı yoğurt üzerinde kuzu eti.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-PIDE-01",
+      "item_name": "Antep Lahmacunu",
+      "category": "Pide",
+      "current_price": "190.00",
+      "image_path": "uploads/menu/gaziantep/lahmacun.jpg",
+      "description": "İnce hamur üzerinde sarımsaklı kıymalı harçla taş fırında pişirilir.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-DESSERT-01",
+      "item_name": "Antep Fıstıklı Baklava",
+      "category": "Desserts",
+      "current_price": "220.00",
+      "image_path": "uploads/menu/gaziantep/baklava.jpg",
+      "description": "Antep fıstığı ve sade yağla hazırlanan kat kat baklava.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-DESSERT-02",
+      "item_name": "Antep Katmeri",
+      "category": "Desserts",
+      "current_price": "260.00",
+      "image_path": "uploads/menu/gaziantep/katmer.jpg",
+      "description": "İnce hamur, kaymak ve Antep fıstığıyla hazırlanan sıcak tatlı.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-DRINK-01",
+      "item_name": "Menengiç Kahvesi",
+      "category": "Drinks",
+      "current_price": "90.00",
+      "image_path": "uploads/menu/gaziantep/menengic.jpg",
+      "description": "Kavrulmuş menengiçten hazırlanan geleneksel sıcak içecek.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-DRINK-02",
+      "item_name": "Ayran",
+      "category": "Drinks",
+      "current_price": "50.00",
+      "image_path": "uploads/menu/gaziantep/ayran.jpg",
+      "description": "Yoğurt, su ve tuzla hazırlanan soğuk içecek.",
+      "is_available": true
+    }
+  ],
+  "hide_existing_codes": [
+    "SOUP-01",
+    "SALAD-01",
+    "MAIN-01",
+    "MAIN-02",
+    "MAIN-03",
+    "DESSERT-01",
+    "DRINK-01",
+    "DRINK-02",
+    "DRINK-03",
+    "0125"
+  ],
+  "owner_approval": "Received explicitly before execution",
+  "do_not_reapply": true
+}

@@ -1,0 +1,15 @@
+{
+  "status": "APPLIED",
+  "owner_approval": "Explicit approval received 2026-12-07",
+  "applied_at": "2026-12-07T13:23:42",
+  "database": "turquoise_shared_db",
+  "new_items": 20,
+  "active_menu_items": 29,
+  "menu_rows": 39,
+  "records_before": 113,
+  "records_after": 133,
+  "existing_menu_rows_preserved": true,
+  "orders_payments_accounts_and_other_tables_unchanged": true,
+  "transaction": "Single commit after all validation; rollback on any error",
+  "schema_migration": false
+}

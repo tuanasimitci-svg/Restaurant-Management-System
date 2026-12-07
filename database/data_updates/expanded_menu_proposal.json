@@ -1,0 +1,196 @@
+{
+  "status": "APPLIED_2026_12_07",
+  "target": {
+    "host": "100.100.66.119",
+    "port": 13316,
+    "database": "turquoise_shared_db"
+  },
+  "requires_owner_approval": false,
+  "new_items": [
+    {
+      "item_code": "GZ-SOUP-02",
+      "item_name": "Mercimek Çorbası",
+      "category": "Soups",
+      "current_price": "140.00",
+      "image_path": "uploads/menu/gaziantep-basic/mercimek.jpg",
+      "description": "Geleneksel kırmızı mercimek çorbası.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-SOUP-03",
+      "item_name": "Ezogelin Çorbası",
+      "category": "Soups",
+      "current_price": "150.00",
+      "image_path": "uploads/menu/gaziantep-basic/ezogelin.jpg",
+      "description": "Mercimek, bulgur ve baharatlarla hazırlanan ezogelin.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-START-02",
+      "item_name": "Antep Usulü Kuru Dolma",
+      "category": "Starters",
+      "current_price": "220.00",
+      "image_path": "uploads/menu/gaziantep-basic/dolma.jpg",
+      "description": "Kurutulmuş sebzelerle hazırlanan yöresel dolma.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-START-03",
+      "item_name": "Patates Kızartması",
+      "category": "Starters",
+      "current_price": "120.00",
+      "image_path": "uploads/menu/gaziantep-basic/fries.jpg",
+      "description": "Çıtır patates kızartması.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-START-04",
+      "item_name": "Humus",
+      "category": "Starters",
+      "current_price": "150.00",
+      "image_path": "uploads/menu/gaziantep-basic/hummus.jpg",
+      "description": "Nohut, tahin ve limonla hazırlanan humus.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-START-05",
+      "item_name": "Acılı Ezme",
+      "category": "Starters",
+      "current_price": "90.00",
+      "image_path": "uploads/menu/gaziantep-basic/ezme.jpg",
+      "description": "Domates, biber ve baharatlarla hazırlanan acılı ezme.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-SALAD-01",
+      "item_name": "Çoban Salata",
+      "category": "Salads",
+      "current_price": "150.00",
+      "image_path": "uploads/menu/gaziantep-basic/coban.jpg",
+      "description": "Domates, salatalık, biber ve yeşilliklerle taze salata.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-GRILL-02",
+      "item_name": "Patlıcan Kebabı",
+      "category": "Grills",
+      "current_price": "450.00",
+      "image_path": "uploads/menu/gaziantep-basic/patlican.jpg",
+      "description": "Patlıcan ve kıymayla hazırlanan yöresel kebap.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-GRILL-03",
+      "item_name": "Tavuk Şiş",
+      "category": "Grills",
+      "current_price": "320.00",
+      "image_path": "uploads/menu/gaziantep-basic/tavuk.jpg",
+      "description": "Izgarada pişirilmiş marine tavuk şiş.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-PIDE-02",
+      "item_name": "Peynirli Pide",
+      "category": "Pide",
+      "current_price": "240.00",
+      "image_path": "uploads/menu/gaziantep-basic/pide.jpg",
+      "description": "Taş fırında pişirilen peynirli pide.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-DESSERT-03",
+      "item_name": "Künefe",
+      "category": "Desserts",
+      "current_price": "240.00",
+      "image_path": "uploads/menu/gaziantep-basic/kunefe.jpg",
+      "description": "Peynirli kadayıf ve şerbetle hazırlanan sıcak tatlı.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-DESSERT-04",
+      "item_name": "Fırın Sütlaç",
+      "category": "Desserts",
+      "current_price": "150.00",
+      "image_path": "uploads/menu/gaziantep-basic/sutlac.jpg",
+      "description": "Fırında üzeri kızartılan geleneksel sütlaç.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-DRINK-03",
+      "item_name": "Su",
+      "category": "Cold Drinks",
+      "current_price": "25.00",
+      "image_path": "uploads/menu/gaziantep-basic/water.jpg",
+      "description": "İçme suyu.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-DRINK-04",
+      "item_name": "Kola",
+      "category": "Soft Drinks",
+      "current_price": "60.00",
+      "image_path": "uploads/menu/gaziantep-basic/cola.jpg",
+      "description": "Soğuk kola.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-DRINK-05",
+      "item_name": "Gazoz",
+      "category": "Soft Drinks",
+      "current_price": "50.00",
+      "image_path": "uploads/menu/gaziantep-basic/gazoz.jpg",
+      "description": "Soğuk sade gazoz.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-DRINK-06",
+      "item_name": "Sade Maden Suyu",
+      "category": "Soft Drinks",
+      "current_price": "40.00",
+      "image_path": "uploads/menu/gaziantep-basic/mineral.jpg",
+      "description": "Doğal mineralli su.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-DRINK-07",
+      "item_name": "Çay",
+      "category": "Hot Drinks",
+      "current_price": "30.00",
+      "image_path": "uploads/menu/gaziantep-basic/tea.jpg",
+      "description": "İnce belli bardakta demlenmiş çay.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-DRINK-08",
+      "item_name": "Türk Kahvesi",
+      "category": "Hot Drinks",
+      "current_price": "80.00",
+      "image_path": "uploads/menu/gaziantep-basic/coffee.jpg",
+      "description": "Geleneksel usulle pişirilmiş Türk kahvesi.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-DRINK-09",
+      "item_name": "Limonata",
+      "category": "Cold Drinks",
+      "current_price": "70.00",
+      "image_path": "uploads/menu/gaziantep-basic/lemonade.jpg",
+      "description": "Limonla hazırlanan soğuk içecek.",
+      "is_available": true
+    },
+    {
+      "item_code": "GZ-DRINK-10",
+      "item_name": "Şalgam",
+      "category": "Cold Drinks",
+      "current_price": "60.00",
+      "image_path": "uploads/menu/gaziantep-basic/salgam.jpg",
+      "description": "Geleneksel fermente şalgam içeceği.",
+      "is_available": true
+    }
+  ],
+  "existing_records": "No changes, deletes, repricing or availability updates to existing items; only 20 INSERTs after approval",
+  "prices": "Proposed sample numeric amounts; display currency only, no exchange conversion",
+  "expected_active_after": 29,
+  "owner_approval": "Explicit approval received 2026-12-07",
+  "do_not_reapply": true
+}

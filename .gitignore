@@ -85,3 +85,42 @@ env.tailnet
 
 # Local UI audit screenshots (not part of the repository).
 screenshots/
+
+# Reviewed, attributed Gaziantep menu assets; other runtime uploads stay ignored.
+!/backend/app/static/uploads/menu/gaziantep/
+!/backend/app/static/uploads/menu/gaziantep-basic/
+!/backend/app/static/uploads/menu/gaziantep/beyran.jpg
+!/backend/app/static/uploads/menu/gaziantep/yuvalama.jpg
+!/backend/app/static/uploads/menu/gaziantep/icli-kofte.jpg
+!/backend/app/static/uploads/menu/gaziantep/alinazik.jpg
+!/backend/app/static/uploads/menu/gaziantep/lahmacun.jpg
+!/backend/app/static/uploads/menu/gaziantep/katmer.jpg
+!/backend/app/static/uploads/menu/gaziantep/menengic.jpg
+!/backend/app/static/uploads/menu/gaziantep/ayran.jpg
+!/backend/app/static/uploads/menu/gaziantep/baklava.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/mercimek.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/ezogelin.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/dolma.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/fries.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/coban.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/patlican.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/tavuk.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/pide.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/kunefe.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/sutlac.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/water.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/cola.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/gazoz.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/mineral.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/tea.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/coffee.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/lemonade.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/salgam.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/hummus.jpg
+!/backend/app/static/uploads/menu/gaziantep-basic/ezme.jpg
+!/backend/app/static/uploads/menu/gaziantep/credits.json
+!/backend/app/static/uploads/menu/gaziantep/credits.html
+
+# Private encrypted backups and encryption keys
+*.tqenc
+*.key.json

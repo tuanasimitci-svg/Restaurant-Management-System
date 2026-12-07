@@ -1,3 +1,5 @@
+import {categoryLabel,menuMedia} from '../../backend/app/static/js/menu-management.js';
+import {t as trText,language,locale} from '../../backend/app/static/js/i18n.js';
 // Production renderer, offline DOM/API doubles: no browser or real database writes.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,7 +34,7 @@ async function fixture(run,admin=false){
  const rows=[{order_id:50,table_id:9,table_number:42,status:'OPEN',ordered_at:'2026-10-18T12:00:00',total_amount:'70.00'}];
  const menu=[{menu_item_id:1,item_name:'Çorba',category:'Drink',current_price:'10.00',image_path:'uploads/menu/synthetic.png',is_available:1},{menu_item_id:2,item_name:'Pilav',category:'Main',current_price:'25.00',is_available:1}];
  const data={'/tables':[{table_id:9,table_number:42,is_active:1}],'/reservations':[],'/menu-items':menu,'/orders':rows};
- const context={sheetFocus,toggleClass,sumAmounts,icon,segmented,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,buttonClass,today,addDays,lineAmount,admin,state,employeeId:7,el,button,empty,panel,table,field,values,money,cents,timeLabel,filterOrders,previewTotal,orderPayload,orderCategory,orderCategories,productCard,editPayload,editPreview,Event,
+ const context={categoryLabel,menuMedia,trText,language,locale,sheetFocus,toggleClass,sumAmounts,icon,segmented,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,buttonClass,today,addDays,lineAmount,admin,state,employeeId:7,el,button,empty,panel,table,field,values,money,cents,timeLabel,filterOrders,previewTotal,orderPayload,orderCategory,orderCategories,productCard,editPayload,editPreview,Event,
   Map,Set,Number,String,Promise,label:(text,value)=>el('div',{},text,value),job:{WAITER:'Waiter'},name:()=> 'Synthetic Staff',status:v=>v,
   options:(rows,key,label)=>[['','Select'],...rows.map(r=>[r[key],label(r)])],
   select:(name,label,rows,key,display,nullable)=>({name,label,options:[['','Select'],...rows.map(r=>[r[key],display(r)])],numeric:true,nullable}),
@@ -41,7 +43,7 @@ async function fixture(run,admin=false){
    if(path==='/orders')return {order_id:50,total_amount:'75.00'};
    if(path==='/orders/50')return {...rows[0],paid_amount:'0.00',balance_due:'70.00',items:[{line_number:1,menu_item_id:1,item_name:'Çorba',quantity:2,unit_price:'10.00'},{line_number:2,menu_item_id:2,item_name:'Pilav',quantity:2,unit_price:'25.00'}]};
    throw Error('Unexpected request '+path);
-  },formDialog:(title,specs,initial,onSave,validate,description,content)=>{dialog={title,specs,initial,onSave,content};},
+  },formDialog:(title,specs,initial,onSave,validate,description,content,saveLabel,options={})=>{dialog={title,specs,initial,onSave,content:el('div',{},content,options.summary),saveLabel,options};},
   dialogIsBusy:()=>false,history:{pushState:()=>{}},toast:message=>notices.push(message),render:async()=>{},
   stepper:(quantity,onChange)=>{const node=el('input',{type:'number',value:quantity});node.addEventListener('change',e=>onChange(Number(e.target.value)));return node;},
   mutate:async(...args)=>requests.push({mutation:args}),confirmDialog:()=>{},go:()=>el('a',{},'Payment')};
@@ -51,7 +53,7 @@ async function fixture(run,admin=false){
 test('STAFF table carries through composer, basket POST and authoritative response',async()=>fixture(async f=>{
  await f.create();assert.equal(f.dialog.initial.table_id,9);
  assert.ok(!f.dialog.specs.some(s=>['customer_id','order_type','employee_id'].includes(s.name)));
- assert.equal(find(f.dialog.content,'img').length,0);
+ assert.equal(find(f.dialog.content,'img').length,1);
  const inputs=find(f.dialog.content,'input');
  for(const input of inputs){input.value='2';input.events.input({target:input});}
  assert.ok(f.dialog.content.textContent.includes('70.00'));
@@ -111,9 +113,9 @@ test('ADMIN missing or blank order-creator names show Belirtilmemiş',async()=>{
  },true);
 });
 
-test('ADMIN and STAFF composer list items without photos',async()=>{
+test('ADMIN and STAFF composer show real image paths and missing-image placeholders',async()=>{
  for(const admin of [true,false])await fixture(async f=>{
-  await f.create();assert.equal(find(f.dialog.content,'img').length,0);assert.equal(f.dialog.content.textContent.includes('No photo'),false);
+  await f.create();assert.equal(find(f.dialog.content,'img').length,1);assert.equal(f.dialog.content.textContent.includes('No photo'),true);
   assert.ok(find(f.dialog.content,'article').length>0);
  },admin);
 });
@@ -245,3 +247,6 @@ test('filter popover close button hides it and resets the toggle state',async()=
  find(form,'button').find(n=>n.attrs['aria-label']==='Close filter').events.click();
  assert.equal(form.hidden,true);assert.equal(toggle.attrs['aria-expanded'],'false');
 },true));
+
+test('new orders keep the create button and total in a separate fixed footer',async()=>fixture(async f=>{await f.create();assert.equal(f.dialog.saveLabel,'Create order');assert.equal(f.dialog.options.layout,'order');assert.ok(f.dialog.options.summary);assert.match(f.dialog.options.summary.textContent,/Estimated total/);}));
+test('editing an order uses the same persistent footer without creating a new order',async()=>fixture(async f=>{await vm.runInContext('editOrder(50)',f.context);assert.equal(f.dialog.options.layout,'order');assert.equal(f.dialog.saveLabel,'Save changes');assert.ok(f.dialog.options.summary);}));

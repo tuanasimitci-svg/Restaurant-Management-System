@@ -1,13 +1,14 @@
+import {t as trText,language,locale} from './i18n.js';
 import {el,money,cents,today,addDays,request,all,button,empty,field,values,segmented,listView,dayMonth,dayShort,weekdayShort} from './core.js';
 import {categoryBars} from './admin-overview.js';
 
 export function dateRange(start, end) {
   const valid = value => !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && value >= '1000-01-01' && value <= '9999-12-30' && new Date(`${value}T12:00:00Z`).toISOString().slice(0,10) === value);
-  if (!valid(start) || !valid(end) || (start && end && start > end)) throw new Error('Choose a valid date range. The start cannot be after the end.');
+  if (!valid(start) || !valid(end) || (start && end && start > end)) throw new Error(trText('Choose a valid date range. The start cannot be after the end.'));
   return {start, end};
 }
 
-const PERIODS = [['today','Today'],['week','This week'],['month','This month'],['custom','Custom range']];
+const PERIODS = [['today',trText('Today')],['week',trText('This week')],['month',trText('This month')],['custom',trText('Custom range')]];
 const PERIOD_NAMES = Object.fromEntries(PERIODS);
 // Whole calendar periods: a week runs Monday–Sunday, a month from the 1st to its last day.
 export function salesPeriod(preset, day = today(), custom = {}) {
@@ -32,9 +33,9 @@ export function rangeLabel(start, end) {
 export function quantityLabel(value) {
   if (value === null || value === undefined || value === '') return '—';
   const n = Number(value);
-  return Number.isFinite(n) ? Math.round(n).toLocaleString('en-US') : String(value);
+  return Number.isFinite(n) ? Math.round(n).toLocaleString(locale()) : String(value);
 }
-export const wholeMoney = value => `$${Math.round(Number(value) || 0).toLocaleString('en-US')}`;
+export const wholeMoney = value => `${language()==='tr'?'₺':'$'}${Math.round(Number(value) || 0).toLocaleString(locale())}`;
 export function bestDay(rows) {
   return rows.filter(r => cents(r.sales_amount) > 0n).reduce((best, r) => !best || cents(r.sales_amount) > cents(best.sales_amount) ? r : best, null);
 }
@@ -46,14 +47,14 @@ export function dailyColumns(rows, range, currentDay = today()) {
   const max = series.reduce((m, d) => { const c = cents(map.get(d)?.sales_amount ?? '0'); return c > m ? c : m; }, 1n);
   const label = d => `${weekdayShort(d)} ${Number(d.slice(8))}`;
   const spoken = series.filter(d => d <= currentDay).map(d => `${label(d)}: ${money(map.get(d)?.sales_amount ?? '0')}`).join(', ');
-  const chart = el('div', {className: 'day-chart', role: 'img', 'aria-label': `Daily revenue. ${spoken || 'No days yet'}.`, style: `--days:${series.length}`},
+  const chart = el('div', {className: 'day-chart', role: 'img', 'aria-label': trText("Daily revenue. {0}.", [spoken || trText('No days yet')]), style: `--days:${series.length}`},
     series.map(d => {
       const future = d > currentDay, amount = map.get(d)?.sales_amount ?? '0';
       const height = future ? 0 : Number(cents(amount) * 10000n / max) / 100;
       return el('div', {className: `dcol${future ? ' is-future' : ''}${d === currentDay ? ' is-today' : ''}`, 'aria-hidden': 'true'},
         el('span', {className: 'dv num'}, future ? '' : wholeMoney(amount)),
         el('span', {className: 'dtrack'}, future ? null : el('span', {className: 'dfill', style: `height:${height}%`})),
-        el('span', {className: 'dl'}, label(d), d === currentDay ? ' · today' : ''));
+        el('span', {className: 'dl'}, label(d), d === currentDay ? trText(' · today') : ''));
     }));
   return el('div', {className: 'day-chart-wrap'}, chart);
 }
@@ -66,21 +67,21 @@ export function topItemCategories(top, menu) {
   for (const m of menu) { const k = key(m.item_name), c = String(m.category ?? '').trim(); if (!k || !c) continue; byName.set(k, byName.has(k) && byName.get(k) !== c ? null : c); }
   return top.map(r => (r.menu_item_id != null && byId.has(r.menu_item_id) ? byId.get(r.menu_item_id) : byName.get(key(r.item_name))) || null);
 }
-const failure = (error, retry) => el('div', {role: 'alert', className: 'error-state'}, el('p', {}, error.message), button('Try again', retry));
+const failure = (error, retry) => el('div', {role: 'alert', className: 'error-state'}, el('p', {}, error.message), button(trText('Try again'), retry));
 const sectionHead = title => el('div', {className: 'section-head'}, el('h2', {}, title));
 
 export async function createReportsPage(state, render) {
   const currentDay = today();
   const preset = PERIOD_NAMES[state.salesPeriod] ? state.salesPeriod : 'week';
   const range = salesPeriod(preset, currentDay, state.salesCustom || {});
-  const periodSeg = segmented('Period', PERIODS.map(([value, label]) => ({value, label})), preset, value => {
+  const periodSeg = segmented(trText('Period'), PERIODS.map(([value, label]) => ({value, label})), preset, value => {
     if (value === 'custom' && !state.salesCustom) state.salesCustom = {start: range.start, end: range.end};
     state.salesPeriod = value; render();
   });
   // "Custom range" shows the existing start/end fields; a change applies as soon as both are valid.
   let custom = null;
   if (preset === 'custom') {
-    const dates = [field({name: 'start_date', label: 'Start', type: 'date', required: true}, range.start), field({name: 'end_date', label: 'End', type: 'date', required: true}, range.end)];
+    const dates = [field({name: 'start_date', label: trText('Start'), type: 'date', required: true}, range.start), field({name: 'end_date', label: trText('End'), type: 'date', required: true}, range.end)];
     const error = el('p', {role: 'alert', className: 'form-error'});
     const apply = () => { try { const d = values(dates); if (!d.start_date || !d.end_date) return; dateRange(d.start_date, d.end_date); error.textContent = ''; state.salesCustom = {start: d.start_date, end: d.end_date}; render(); } catch (e) { error.textContent = e.message; } };
     dates.forEach(f => f.input.addEventListener('change', apply));
@@ -99,19 +100,19 @@ export async function createReportsPage(state, render) {
     const best = multiDay ? bestDay(sales) : null;
     const kpi = (label, value, sub) => el('div', {}, el('p', {className: 'kpi-label'}, label), el('div', {className: 'kpi-value num'}, value), sub ? el('div', {className: 'kpi-sub'}, sub) : null);
     body.append(el('div', {className: 'kpis'},
-      kpi('Revenue', money(summary.total_revenue), 'closed orders'),
-      kpi('Completed orders', String(summary.order_count), cancelled === null ? null : `${cancelled} cancelled`),
-      kpi('Average bill', money(summary.average_order_amount)),
-      multiDay ? kpi('Best day', best ? weekdayShort(best.sales_date) : '—', best ? money(best.sales_amount) : null) : null));
-    if (multiDay) body.append(el('section', {className: 'report-section'}, sectionHead('Daily revenue'), dailyColumns(sales, range, currentDay)));
+      kpi(trText('Revenue'), money(summary.total_revenue), trText('closed orders')),
+      kpi(trText('Completed orders'), String(summary.order_count), cancelled === null ? null : trText("{0} cancelled", [cancelled])),
+      kpi(trText('Average bill'), money(summary.average_order_amount)),
+      multiDay ? kpi(trText('Best day'), best ? weekdayShort(best.sales_date) : '—', best ? money(best.sales_amount) : null) : null));
+    if (multiDay) body.append(el('section', {className: 'report-section'}, sectionHead(trText('Daily revenue')), dailyColumns(sales, range, currentDay)));
     const categoryOf = topItemCategories(top, menu), withCategory = top.some((_, i) => categoryOf[i]);
-    const topList = listView('Top items', [['#', 'num'], 'Item', ...(withCategory ? ['Category'] : []), ['Sold', 'num ra'], ['Revenue', 'ra']], top.map((r, i) => ({
+    const topList = listView(trText('Top items'), [['#', 'num'], trText('Item'), ...(withCategory ? [trText('Category')] : []), [trText('Sold'), 'num ra'], [trText('Revenue'), 'ra']], top.map((r, i) => ({
       cells: [[String(i + 1), 'num muted'], [r.item_name], ...(withCategory ? [[categoryOf[i] || '—', 'muted']] : []), [quantityLabel(r.quantity_sold), 'num ra'], [money(r.item_revenue), 'num ra']],
-      mobile: {title: `${i + 1}. ${r.item_name}`, aside: el('span', {className: 'num'}, money(r.item_revenue)), meta: [categoryOf[i], `${quantityLabel(r.quantity_sold)} sold`].filter(Boolean).join(' · ')}})),
-      empty('No sales in this period'));
+      mobile: {title: `${i + 1}. ${r.item_name}`, aside: el('span', {className: 'num'}, money(r.item_revenue)), meta: [categoryOf[i], trText("{0} sold", [quantityLabel(r.quantity_sold)])].filter(Boolean).join(' · ')}})),
+      empty(trText('No sales in this period')));
     body.append(el('div', {className: 'overview-columns'},
-      el('section', {}, sectionHead('Revenue by category'), categoryBars(categories)),
-      el('section', {}, sectionHead('Top items'), topList.node)));
+      el('section', {}, sectionHead(trText('Revenue by category')), categoryBars(categories)),
+      el('section', {}, sectionHead(trText('Top items')), topList.node)));
   } catch (e) { body.append(failure(e, render)); }
   return {meta, actions: [], body};
 }

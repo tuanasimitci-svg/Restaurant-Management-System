@@ -1,11 +1,13 @@
+import {categoryLabel,menuMedia} from '../../backend/app/static/js/menu-management.js';
+import {t as trText,language,locale} from '../../backend/app/static/js/i18n.js';
 // Sign-in page: template structure and login.js behaviour with DOM/API doubles.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const template=fs.readFileSync(new URL('../../backend/app/templates/login.html',import.meta.url),'utf8');
-const script=fs.readFileSync(new URL('../../backend/app/static/js/login.js',import.meta.url),'utf8').replace(/^import .*$/m,'');
+const template=fs.readFileSync(new URL('../../backend/app/templates/login.html',import.meta.url),'utf8').replace(/\{\{\s*tr\((["'])(.*?)\1\)\s*\}\}/g,(_,q,text)=>text);
+const script=fs.readFileSync(new URL('../../backend/app/static/js/login.js',import.meta.url),'utf8').replace(/^import .*$/gm,'');
 
 test('account type is a two-button segmented control that replaces the radios and keeps the role values',()=>{
  assert.equal(template.includes('type="radio"'),false);
@@ -26,7 +28,7 @@ function page(){
   querySelectorAll:s=>s==='.auth-seg button'?[manager,staff]:[],querySelector:s=>s==='.password-toggle'?toggle:s==='button[type=submit]'?submit:null});
  const error=mk({textContent:''});
  const requests=[],assigned=[];
- const context={document:{getElementById:id=>id==='login-form'?form:id==='login-error'?error:null},URLSearchParams,String,
+ const context={categoryLabel,menuMedia,trText,language,locale,document:{getElementById:id=>id==='login-form'?form:id==='login-error'?error:null},URLSearchParams,String,
   location:{search:'',assign:url=>assigned.push(url)},icon:name=>({icon:name}),
   request:async(path,options)=>{requests.push({path,options});return {role:'STAFF',must_change_password:false};}};
  vm.createContext(context);vm.runInContext(script,context);

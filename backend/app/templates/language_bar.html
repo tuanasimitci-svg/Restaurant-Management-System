@@ -1,0 +1,7 @@
+<header class="language-bar" aria-label="{{ tr('Language') }}">
+  <label for="language-select">{{ tr('Language') }}</label>
+  <select id="language-select" name="ui_language" aria-label="{{ tr('Language') }}">
+    <option value="en" {% if ui_language == 'en' %}selected{% endif %}>English · USD ($)</option>
+    <option value="tr" {% if ui_language == 'tr' %}selected{% endif %}>Türkçe · TL (₺)</option>
+  </select>
+</header>

@@ -1,0 +1,9 @@
+import {test,afterEach} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import {categoryLabel,menuCategories} from '../../backend/app/static/js/menu-management.js';
+import {setLanguage} from '../../backend/app/static/js/i18n.js';
+afterEach(()=>setLanguage('en'));
+test('hot, cold and soft drink categories are translated while stored filter values remain English',()=>{setLanguage('tr');assert.equal(categoryLabel('Hot Drinks'),'Sıcak İçecekler');assert.equal(categoryLabel('Cold Drinks'),'Soğuk İçecekler');assert.equal(categoryLabel('Soft Drinks'),'Gazlı İçecekler');assert.deepEqual(menuCategories([{category:'Hot Drinks'},{category:'Cold Drinks'},{category:'Soft Drinks'}]),['Hot Drinks','Cold Drinks','Soft Drinks']);});
+test('20 proposed items use unique new codes and genuine attributed local image files',()=>{const plan=JSON.parse(fs.readFileSync(new URL('../../database/data_updates/expanded_menu_proposal.json',import.meta.url)));const original=JSON.parse(fs.readFileSync(new URL('../../database/data_updates/gaziantep_menu_proposal.json',import.meta.url)));const credits=JSON.parse(fs.readFileSync(new URL('../../backend/app/static/uploads/menu/gaziantep/credits.json',import.meta.url)));assert.equal(plan.new_items.length,20);assert.equal(new Set(plan.new_items.map(x=>x.item_code)).size,20);const old=new Set(original.new_items.map(x=>x.item_code));for(const item of plan.new_items){assert.ok(!old.has(item.item_code));assert.ok(Number(item.current_price)>0);const c=credits.find(x=>x.file===item.image_path);assert.ok(c);assert.match(c.source_page,/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);const bytes=fs.readFileSync(new URL('../../backend/app/static/'+item.image_path,import.meta.url));assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),c.sha256);}});
