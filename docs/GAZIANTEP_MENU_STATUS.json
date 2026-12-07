@@ -1,0 +1,14 @@
+{
+  "status": "APPLIED",
+  "applied_at": "2026-12-06T16:32:56",
+  "database": "turquoise_shared_db",
+  "tables": 11,
+  "records_before": 104,
+  "records_after": 113,
+  "new_menu_items": 9,
+  "old_items_hidden": 10,
+  "old_names_prices_categories_and_ids_preserved": true,
+  "non_menu_records_unchanged": true,
+  "transaction": "One transaction: all inserts and availability updates committed only after assertions; rollback on exceptions",
+  "no_migration": true
+}

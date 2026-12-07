@@ -1,3 +1,6 @@
+import {translatedMap,translatedLabels} from '../../backend/app/static/js/i18n.js';
+import {categoryLabel,menuMedia} from '../../backend/app/static/js/menu-management.js';
+import {t as trText,language,locale} from '../../backend/app/static/js/i18n.js';
 // No server or database: exercise shared renderers with the real paginated list helper.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
@@ -59,7 +62,7 @@ async function fixture(run,{admin=false,date=day,tables=[tableRow()],reservation
     else assert.fail('Unexpected endpoint '+u.pathname);
     return {status:200,ok:true,json:async()=>({data:rows.slice(offset,offset+limit)})};
   };
-  const context={dotStatus,detailPanel,panelRow,listView,phoneLabel,phoneHref,dayShort,weekdayShort,buttonClass,sheetFocus,toggleClass,sumAmounts,lineAmount,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,editOrder:async()=>{},admin,state,el,button,all,request,panel,empty,money,cents,infoDialog,closeDialog,dialogIsBusy,label:(text,value)=>el('div',{},text,value),addDays,Intl,Date:FixedDate,Promise,Map,encodeURIComponent,
+  const context={translatedMap,translatedLabels,categoryLabel,menuMedia,trText,language,locale,dotStatus,detailPanel,panelRow,listView,phoneLabel,phoneHref,dayShort,weekdayShort,buttonClass,sheetFocus,toggleClass,sumAmounts,lineAmount,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,editOrder:async()=>{},admin,state,el,button,all,request,panel,empty,money,cents,infoDialog,closeDialog,dialogIsBusy,label:(text,value)=>el('div',{},text,value),addDays,Intl,Date:FixedDate,Promise,Map,encodeURIComponent,
     today:()=>day,timeLabel:v=>v,name:r=>`${r.first_name} ${r.last_name}`,status:v=>v,
     table,go:p=>el('a',{href:`/${p}`},p),
     render:()=>{renders++;},createOrder:async id=>effects.push(['createOrder',id]),

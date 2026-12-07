@@ -1,3 +1,6 @@
+import {translatedMap,translatedLabels} from '../../backend/app/static/js/i18n.js';
+import {categoryLabel,menuMedia} from '../../backend/app/static/js/menu-management.js';
+import {t as trText,language,locale,setLanguage} from '../../backend/app/static/js/i18n.js';
 // Production renderer with offline DOM/API doubles; no real payment writes.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,7 +33,7 @@ async function fixture(run){
  const payments={50:[{payment_id:5,order_id:50,amount:'30.00',method:'CARD',paid_at:'2026-10-18T12:30:00',payment_reference:'PAY-50-01'}]};
  const report=[];
  const state={},calls=[],notices=[];let renders=0,posts=0;
- const context={admin:false,state,employeeId:7,el,button,buttonClass,field,values,empty,money,cents,timeLabel,clock,icon,dayShort,segmented,dotStatus,panelRow,listView,toggleClass,lineAmount,
+ const context={translatedMap,translatedLabels,categoryLabel,menuMedia,trText,language,locale,admin:false,state,employeeId:7,el,button,buttonClass,field,values,empty,money,cents,timeLabel,clock,icon,dayShort,segmented,dotStatus,panelRow,listView,toggleClass,lineAmount,
   paymentGroups,selectedPayment,paymentGroupKey,paymentGroupLabel,acceptsPayment,paymentTableHint,URLSearchParams,
   Map,Number,String,Promise,crypto:{randomUUID:()=>`synthetic-${++posts}`},
   text:(name,label,max)=>({name,label,max,required:true}),toast:(...args)=>notices.push(args),render:async()=>{renders++;},
@@ -144,6 +147,15 @@ test('history search narrows rows and pages 20 at a time with a range label',asy
  const search=find(history,'input').find(n=>n.attrs.type==='search');search.events.input({target:{value:'PAY-2007'}});
  assert.equal(f.state.paymentSearch,'PAY-2007');assert.ok(history.textContent.includes('1 payment'));assert.ok(history.textContent.includes('Table 7 · #2007'));
  search.events.input({target:{value:'Takeaway'}});assert.ok(history.textContent.includes('9 payments'));
+}));
+test('in Turkish the history rows and page range are Turkish too',async()=>fixture(async f=>{
+ f.context.admin=true;setLanguage('tr');
+ try{
+  for(let i=0;i<25;i++)f.report.push({payment_id:300+i,order_id:3000+i,table_number:i%5?i:null,amount:'10.00',method:'CASH',paid_at:`2026-10-18T12:${String(i).padStart(2,'0')}:00`,payment_reference:`PAY-${3000+i}-01`,order_status:'CLOSED',first_name:'Ada',last_name:'Kaya'});
+  const view=await f.load(),text=view.body.textContent;
+  assert.ok(text.includes('1–20 / 25'));assert.ok(text.includes('Masa 7 · #3007'));assert.ok(text.includes('Paket sipariş · #3000'));
+  assert.equal(/\bTable \d|Takeaway| of \d/.test(text),false);
+ }finally{setLanguage('en');}
 }));
 test('history date range is sent to the report and invalid ranges are refused',async()=>fixture(async f=>{
  f.context.admin=true;f.state.paymentFilters={start_date:'2026-10-01',end_date:'2026-10-18'};

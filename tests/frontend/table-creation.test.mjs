@@ -1,3 +1,6 @@
+import {translatedMap,translatedLabels} from '../../backend/app/static/js/i18n.js';
+import {categoryLabel,menuMedia} from '../../backend/app/static/js/menu-management.js';
+import {t as trText,language,locale} from '../../backend/app/static/js/i18n.js';
 // Offline ADMIN table creation UI checks using the existing form and API helpers.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
@@ -60,7 +63,7 @@ async function fixture(run,{admin=true}={}){
     return {status:200,ok:true,json:async()=>({data:path==='/api/tables'?rows:[]})};
   };
   const state={reservationDate:'',generation:0};
-  const context={sheetFocus,toggleClass,sumAmounts,lineAmount,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,editOrder:async()=>{},admin,state,el,button,all,addDays,timeLabel,request,formDialog,dialogIsBusy,document:doc,Intl,Date,Promise,Map,encodeURIComponent,
+  const context={translatedMap,translatedLabels,categoryLabel,menuMedia,trText,language,locale,sheetFocus,toggleClass,sumAmounts,lineAmount,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,editOrder:async()=>{},admin,state,el,button,all,addDays,timeLabel,request,formDialog,dialogIsBusy,document:doc,Intl,Date,Promise,Map,encodeURIComponent,
     today:()=> '2026-10-20',titles:{reservations:'Reservations'},toast:(...a)=>toasts.push(a)};
   vm.createContext(context);vm.runInContext(helpers+renderers,context);
   context.render=async()=>{renders++;lastView=await vm.runInContext('floor()',context);};

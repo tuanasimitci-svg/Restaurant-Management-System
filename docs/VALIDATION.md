@@ -466,3 +466,13 @@ records remain. Real password hashes were not read/exported. Evidence:
 account_management_test_results/restart_cleanup.json and updated suite outputs.
 MySQL 8 live and browser acceptance remain untested. The publication follow-up
 contains redacted cleanup/test evidence only; PR/merge remains a manual web step.
+
+## 2026-12-07 — Bilingual UI and expanded Gaziantep menu
+
+- Fresh release-branch validation: 132 Python unit tests and 217 JavaScript tests passed. The translation catalog consistency check and `git diff --check` passed.
+- English/Turkish UI selection includes localized categories and currency formatting. Currency selection changes formatting only; it does not convert exchange rates.
+- The order composer uses compact image cards and a separate action footer. Twenty-nine attributed menu photographs are included.
+- Earlier validation of this feature recorded 88 real-database read-only checks and 29 successful HTTP image/hash checks. Those checks were not repeated as part of the Git push. The shared database then contained 11 tables, 133 rows, 3 views and 14 foreign keys.
+- The previously approved menu updates added 9 and then 20 products in transactions; 29 products are active and 10 historical menu rows remain unavailable. Published SQL files are blocked reference records, not deployment scripts. Publishing code does not apply database updates.
+- No live data was written during release preparation. Migration 004 and unfinished itemized-payment work are excluded.
+- Visual browser acceptance and real-password login were not certified by these automated checks. Live MySQL 8/macOS compatibility remains unverified.

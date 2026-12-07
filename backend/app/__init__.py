@@ -61,4 +61,6 @@ def create_app(config=None):
     app.register_blueprint(api, url_prefix="/api")
     from .ui import ui
     app.register_blueprint(ui)
+    from .localization import register_localization
+    register_localization(app)
     return app

@@ -1,19 +1,21 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ ui_language }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>TURQUOISE · Access denied</title>
+  <title data-i18n="TURQUOISE · Access denied">{{ tr("TURQUOISE · Access denied") }}</title>
   <link rel="icon" type="image/png" href="{{ url_for('static',filename='img/turquoise-favicon.png') }}">
-  <link rel="stylesheet" href="{{ url_for('static',filename='css/dashboard.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/dashboard.css',v='gaziantep-20261206') }}">
+  <script type="module" src="{{ url_for('static',filename='js/language-switcher.js') }}"></script>
 </head>
 <body class="auth-page">
-  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="auth-lang">{% include "language_bar.html" %}</div>
+  <a class="skip-link" href="#main" data-i18n="Skip to content">{{ tr("Skip to content") }}</a>
   <main id="main" tabindex="-1" class="auth">
     <img class="auth-logo" src="{{ url_for('static',filename='img/turquoise-full-wordmark.png') }}" alt="TURQUOISE Turkish Restaurant">
     <section class="auth-form" aria-labelledby="forbidden-title">
-      <h1 id="forbidden-title">You do not have access to this page.</h1>
-      <a class="button primary" href="/">Back to work</a>
+      <h1 id="forbidden-title" data-i18n="You do not have access to this page.">{{ tr("You do not have access to this page.") }}</h1>
+      <a class="button primary" href="/" data-i18n="Back to work">{{ tr("Back to work") }}</a>
     </section>
   </main>
 </body>

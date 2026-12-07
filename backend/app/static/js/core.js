@@ -1,3 +1,4 @@
+import {t as trText,language,locale} from './i18n.js';
 export function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(attributes)) {
@@ -55,14 +56,16 @@ export function icon(name) {
 }
 export function cents(value) {
   const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(String(value));
-  if (!match) throw new Error('Enter a positive amount with at most two decimals.');
+  if (!match) throw new Error(trText('Enter a positive amount with at most two decimals.'));
   return BigInt(match[1]) * 100n + BigInt((match[2] || '').padEnd(2, '0'));
 }
 export function money(value) {
   const raw = String(value ?? '0');
   const negative = raw.startsWith('-');
   const amount = cents(negative ? raw.slice(1) : raw);
-  return `${negative ? '−' : ''}$${(amount / 100n).toLocaleString('en-US')}.${String(amount % 100n).padStart(2, '0')}`;
+  // The restaurant is in New York: always US dollars. Turkish only changes the separators ($1.787,50).
+  const tr=language()==='tr';
+  return `${negative ? '−' : ''}$${(amount / 100n).toLocaleString(locale())}${tr?',':'.'}${String(amount % 100n).padStart(2, '0')}`;
 }
 export function today() {
   const parts = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(new Date());
@@ -91,7 +94,8 @@ export function elapsedMinutes(from, now = nowStamp()) {
 // Durations: "42 min" under an hour, "1 h 22 min" under a day, "2 d 5 h" from one day on.
 export function durationLabel(minutes) {
   if (!Number.isFinite(minutes) || minutes < 0) return null;
-  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 60) return language()==='tr'?`${minutes} dk`:`${minutes} min`;
+  if (language()==='tr') {const h=Math.floor(minutes/60), m=minutes%60;return minutes<1440?`${h} sa${m?` ${m} dk`:''}`:`${Math.floor(minutes/1440)} g${h%24?` ${h%24} sa`:''}`;}
   if (minutes < 1440) { const h = Math.floor(minutes / 60), m = minutes % 60; return `${h} h${m ? ` ${m} min` : ''}`; }
   const d = Math.floor(minutes / 1440), h = Math.floor((minutes % 1440) / 60);
   return `${d} d${h ? ` ${h} h` : ''}`;
@@ -99,7 +103,7 @@ export function durationLabel(minutes) {
 export function elapsedLabel(from, now = nowStamp()) {
   return durationLabel(elapsedMinutes(from, now));
 }
-const dayFormat = options => day => new Intl.DateTimeFormat('en-GB', {timeZone: 'UTC', ...options}).format(new Date(`${String(day).slice(0, 10)}T12:00:00Z`));
+const dayFormat = options => day => new Intl.DateTimeFormat(language()==='tr'?'tr-TR':'en-GB', {timeZone: 'UTC', ...options}).format(new Date(`${String(day).slice(0, 10)}T12:00:00Z`));
 export const dayMonth = dayFormat({day: 'numeric', month: 'long'});
 export const dayShort = dayFormat({day: 'numeric', month: 'short'});
 export const weekdayShort = dayFormat({weekday: 'short'});
@@ -109,7 +113,7 @@ export function headerStamp(now = nowStamp()) {
   return `${weekday(now)}, ${dayMonth(now)} · ${clock(now)}`;
 }
 export function percentLabel(fraction) {
-  return `${(Math.round(fraction * 1000) / 10).toFixed(1)}%`;
+  return `${(Math.round(fraction * 1000) / 10).toFixed(1).replace('.',language()==='tr'?',':'.')}%`;
 }
 // Segmented control: one real button per option, the current one marked with aria-pressed.
 // On narrow screens the group scrolls sideways; reveal() keeps the selected option in view.
@@ -179,7 +183,7 @@ export function timeLabel(value) {
 export function status(value) {
   const text = String(value);
   const allowed = ['OPEN','BILLED','CLOSED','CANCELLED','CONFIRMED','SEATED','COMPLETED','NO_SHOW','AVAILABLE','OCCUPIED','RESERVED','INACTIVE','UNAVAILABLE'];
-  const labels={OPEN:'Open',BILLED:'Awaiting payment',CLOSED:'Completed',CANCELLED:'Cancelled',CONFIRMED:'Confirmed',SEATED:'Seated',COMPLETED:'Completed',NO_SHOW:'No-show',AVAILABLE:'Free',OCCUPIED:'Occupied',RESERVED:'Reserved'};
+  const labels={OPEN:trText('Open'),BILLED:trText('Awaiting payment'),CLOSED:trText('Completed'),CANCELLED:trText('Cancelled'),CONFIRMED:trText('Confirmed'),SEATED:trText('Seated'),COMPLETED:trText('Completed'),NO_SHOW:trText('No-show'),AVAILABLE:trText('Free'),OCCUPIED:trText('Occupied'),RESERVED:trText('Reserved')};
   return el('span', {className: `badge ${allowed.includes(text) ? text.toLowerCase() : ''}`}, labels[text]||text);
 }
 export async function request(path, {method = 'GET', body} = {}) {
@@ -192,18 +196,18 @@ export async function request(path, {method = 'GET', body} = {}) {
       ...(body !== undefined ? {body: multipart ? body : JSON.stringify(body)} : {}), signal: controller.signal, cache: 'no-store', credentials: 'same-origin'});
     if (response.status === 204) return null;
     let payload;
-    try { payload = await response.json(); } catch { throw new Error('Unexpected response from the server.'); }
+    try { payload = await response.json(); } catch { throw new Error(trText('Unexpected response from the server.')); }
     if (!response.ok) {
       if(payload.error?.code==='password_change_required'&&globalThis.location)globalThis.location.assign('/change-password');
       if(response.status===401&&!path.startsWith('/auth/')&&globalThis.location)globalThis.location.assign('/login');
-      const error = new Error(payload.error?.message || `Request failed (${response.status}).`);
+      const error = new Error(trText(payload.error?.message) || trText("Request failed ({0}).", [response.status]));
       error.status = response.status;
       throw error;
     }
     return payload.data;
   } catch (error) {
     if (error.name === 'AbortError' || error instanceof TypeError) {
-      throw new Error(method === 'GET' ? 'Cannot reach the server. Check your connection.' : 'Connection lost. The action may have completed; refresh and check before trying again. Do not change the payment reference.');
+      throw new Error(method === 'GET' ? trText('Cannot reach the server. Check your connection.') : trText('Connection lost. The action may have completed; refresh and check before trying again. Do not change the payment reference.'));
     }
     throw error;
   } finally { clearTimeout(timeout); }
@@ -212,11 +216,11 @@ export async function all(path) {
   const result = [];
   for (let offset = 0; offset <= 1000000; offset += 500) {
     const rows = await request(`${path}${path.includes('?') ? '&' : '?'}limit=500&offset=${offset}`);
-    if (!Array.isArray(rows)) throw new Error('The server did not return a list.');
+    if (!Array.isArray(rows)) throw new Error(trText('The server did not return a list.'));
     result.push(...rows);
     if (rows.length < 500) return result;
   }
-  throw new Error('The list is larger than supported.');
+  throw new Error(trText('The list is larger than supported.'));
 }
 // Four button variants: primary (main action), secondary (outlined, default),
 // ghost (text only) and danger (delete/cancel). Unknown values fall back to secondary.
@@ -233,12 +237,12 @@ export function empty(title, description = null) {
 export function panel(title, description, content, action = null) {
   return el('section', {className:'panel'}, el('div', {className:'panel-header'}, el('div', {}, el('h3', {}, title), description ? el('p', {}, description) : null), action), el('div', {className:'panel-body'}, content));
 }
-export function table(headers, rows, label = 'Restaurant records') {
-  if (!rows.length) return empty('No records');
+export function table(headers, rows, label = trText('Restaurant records')) {
+  if (!rows.length) return empty(trText('No records'));
   return el('div', {className:'table-wrap'}, el('table', {className:'data-table', 'aria-label':label}, el('thead', {}, el('tr', {}, headers.map(h => el('th', {scope:'col'}, h)))), el('tbody', {}, rows.map(row => el('tr', {}, row.map(cell => el('td', {}, cell)))))));
 }
 export function toast(message, isError = false) {
-  const node = el('div', {className:`toast ${isError ? 'error' : ''}`, role:isError ? 'alert' : 'status'}, message, el('button', {'aria-label':'Dismiss notification', onclick:() => node.remove()}, icon('x')));
+  const node = el('div', {className:`toast ${isError ? 'error' : ''}`, role:isError ? 'alert' : 'status'}, message, el('button', {'aria-label':trText('Dismiss notification'), onclick:() => node.remove()}, icon('x')));
   document.getElementById('toasts').append(node);
   setTimeout(() => node.remove(), isError ? 12000 : 6000);
 }
@@ -275,14 +279,23 @@ export function values(fields) {
 }
 let dialogBusy = false;
 export function closeDialog() { if (!dialogBusy) document.getElementById('editor-dialog').close(); }
-export function formDialog(title, specs, initial, onSave, validate = null, description = null, content = null, saveLabel = 'Save') {
+export function formDialog(title, specs, initial, onSave, validate = null, description = null, content = null, saveLabel = trText('Save'), options = {}) {
   const dialog = document.getElementById('editor-dialog');
   document.getElementById('dialog-title').textContent = title;
+  dialog.setAttribute('data-layout', options.layout || 'default');
   const fields = specs.map(spec => field(spec, initial?.[spec.name]));
   const error = el('div', {className:'form-error', role:'alert'});
   const save = el('button', {type:'submit', className:'button primary'}, saveLabel);
-  const cancel = button('Cancel', closeDialog);
-  const form = el('form', {}, description ? el('p', {className:'dialog-description'}, description) : null, el('div', {className:'form-grid'}, fields.map(f => f.wrapper)), content, error, el('div', {className:'form-actions'}, cancel, save));
+  const cancel = button(trText('Cancel'), closeDialog);
+  const orderLayout = options.layout === 'order';
+  const body = el('div', {className:orderLayout ? 'dialog-scroll-body' : 'dialog-form-body'}, description ? el('p', {className:'dialog-description'}, description) : null, el('div', {className:'form-grid'}, fields.map(f => f.wrapper)), content);
+  // Order window: products scroll on the left; the summary, error and buttons stay in a fixed column on the
+  // right (a bottom bar on phones), never inside the scroll area.
+  const footer = orderLayout
+    ? el('aside', {className:'order-side', 'aria-label':trText('Order summary')}, options.bar || null,
+        el('div', {className:'order-side-body'}, options.summary || null), error, el('div', {className:'order-side-buttons'}, cancel, save))
+    : el('div', {className:'form-actions'}, cancel, save);
+  const form = orderLayout ? el('form', {className:'order-dialog-form'}, body, footer) : el('form', {}, ...body.children, error, footer);
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (dialogBusy || !form.reportValidity()) return;
@@ -292,7 +305,7 @@ export function formDialog(title, specs, initial, onSave, validate = null, descr
       if (validate) validate(data);
       dialogBusy = true; save.disabled = true; cancel.disabled = true;
       document.getElementById('dialog-close').disabled = true;
-      save.textContent = 'Saving…';
+      save.textContent = trText('Saving…');
       await onSave(data);
       dialogBusy = false; dialog.close();
     } catch (err) { error.textContent = err.message; }
@@ -304,15 +317,16 @@ export function formDialog(title, specs, initial, onSave, validate = null, descr
 export function confirmDialog(title, description, onConfirm, variant = 'primary') {
   formDialog(title, [], {}, onConfirm, null, description);
   const submit = document.querySelector('#dialog-body button[type="submit"]');
-  submit.textContent = 'Confirm';
+  submit.textContent = trText('Confirm');
   submit.className = buttonClass(variant);
 }
 export function dialogIsBusy() { return dialogBusy; }
 export function infoDialog(title, content) {
   if (dialogBusy) return;
   const dialog = document.getElementById('editor-dialog');
+  dialog.setAttribute('data-layout','default');
   document.getElementById('dialog-title').textContent = title;
-  document.getElementById('dialog-body').replaceChildren(content, el('div', {className:'form-actions'}, button('Close', closeDialog)));
+  document.getElementById('dialog-body').replaceChildren(content, el('div', {className:'form-actions'}, button(trText('Close'), closeDialog)));
   if (!dialog.open) dialog.showModal();
 }
 
@@ -333,7 +347,7 @@ let menuSeq = 0;
 export function moreMenu(subject, items) {
   const id = `more-menu-${++menuSeq}`;
   const list = el('div', {className: 'more-menu', id, hidden: true});
-  const toggle = el('button', {type: 'button', className: 'icon-button more-toggle', 'aria-label': `More actions for ${subject}`, 'aria-expanded': 'false', 'aria-controls': id}, icon('more'));
+  const toggle = el('button', {type: 'button', className: 'icon-button more-toggle', 'aria-label': trText("More actions for {0}", [subject]), 'aria-expanded': 'false', 'aria-controls': id}, icon('more'));
   const wrapper = el('div', {className: 'more-wrap'}, toggle, list);
   const outside = event => { if (!wrapper.contains?.(event.target)) close(); };
   function close(focus = false) {
@@ -378,7 +392,7 @@ export function detailPanel(label) {
     head(title, subtitle, onCloseClick) {
       return el('div', {className: 'panel-head'},
         el('div', {}, el('h2', {className: 'panel-title'}, title), subtitle ? el('p', {className: 'muted'}, subtitle) : null),
-        el('button', {type: 'button', className: 'icon-button', 'aria-label': 'Close panel', onclick: onCloseClick}, icon('x')));
+        el('button', {type: 'button', className: 'icon-button', 'aria-label': trText('Close panel'), onclick: onCloseClick}, icon('x')));
     },
   };
   return api;
@@ -425,7 +439,7 @@ export function listView(label, headers, entries, emptyNode) {
   const head = el('thead', {}, el('tr', {}, headers.map(h => {
     const [title, className] = Array.isArray(h) ? h : [h, null];
     return el('th', {scope: 'col', className}, title);
-  }), el('th', {scope: 'col'}, el('span', {className: 'visually-hidden'}, 'Actions'))));
+  }), el('th', {scope: 'col'}, el('span', {className: 'visually-hidden'}, trText('Actions')))));
   const node = el('div', {className: 'list-view table-wrap'}, list, el('table', {className: 'orders-table', 'aria-label': label}, head, tbody));
   return {node, rows: trs, items};
 }
