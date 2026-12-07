@@ -1,4 +1,4 @@
-import {t as trText,language,translatedMap,translatedLabels} from './i18n.js';
+import {t as trText,language,translatedMap,translatedLabels,locale} from './i18n.js';
 import {createDashboard} from './admin-overview.js';
 import {createReportsPage} from './admin-reporting.js';
 import {paymentGroups,selectedPayment,paymentGroupKey,paymentGroupLabel,acceptsPayment,paymentTableHint} from './payment-management.js';
@@ -371,24 +371,65 @@ async function bookings(){
 async function createOrder(tableId=null){
  const [tables,employees,reservations,menu]=await Promise.all([all('/tables'),request('/employee-options'),all('/reservations'),all('/menu-items')]);
  if(dialogIsBusy())return;
- const available=menu.filter(m=>m.is_available),quantities=new Map();
- const total=el('p',{role:'status','aria-live':'polite'},trText('Estimated total: ')+money('0'));
- const grid=el('div',{className:'order-category-list gaziantep-order-scroll',tabindex:'0','aria-label':trText('Menu by category')});
- const categories=orderCategories(available);
- const category=el('select',{'aria-label':trText('Item category')},el('option',{value:''},trText('All categories')),categories.map(c=>el('option',{value:c},categoryLabel(c))));
- const cards=available.map(m=>({category:orderCategory(m.category),node:productCard(m,0,quantity=>{
-  quantities.set(m.menu_item_id,quantity);
-  try{total.textContent=trText('Estimated total: ')+money(previewTotal(menu,quantities));}catch(error){total.textContent=[...quantities.values()].every(q=>q===0)?trText('Estimated total: ')+money('0'):error.message;}
- })}));
- const show=()=>grid.replaceChildren(...categories.filter(c=>!category.value||c===category.value).map(c=>el('section',{className:'order-category-section'},el('h3',{},categoryLabel(c)),el('div',{className:'order-product-grid'},cards.filter(card=>card.category===c).map(card=>card.node)))));
- category.addEventListener('change',show);show();
+ const composer=orderComposer(menu);
  const specs=[select('table_id',trText('Table (leave empty for takeaway)'),tables.filter(t=>t.is_active&&!t.is_occupied&&!t.has_seated_party),'table_id',t=>trText("Table {0}", [t.table_number]),true),select('reservation_id',trText('Reservation (optional)'),reservations.filter(r=>r.status==='CONFIRMED'),'reservation_id',r=>`#${r.reservation_id} · ${timeLabel(r.starts_at)}`,true)];
  if(admin)specs.push(select('employee_id',trText('Taken by'),employees,'employee_id',e=>`${name(e)} · ${job[e.role]}`));
  formDialog(trText('New order'),specs,{table_id:tableId,employee_id:employeeId||employees[0]?.employee_id},async data=>{
   if(!admin)data.employee_id=employeeId;
-  const payload=orderPayload(data,menu,quantities,reservations);
+  const payload=orderPayload(data,menu,composer.additions,reservations);
   const order=await request('/orders',{method:'POST',body:payload});state.order=order.order_id;history.pushState({},'','/orders');toast(trText("Order created. Total: {0}", [money(order.total_amount)]));await render();
- },null,null,el('div',{className:'order-composer'},category,available.length?grid:empty(trText('No items on sale'))),trText('Create order'),{layout:'order',summary:total});
+ },null,null,composer.main,trText('Create order'),{layout:'order',summary:composer.summary,bar:composer.bar});
+}
+// Order window content shared by new and edited orders: category tabs, search and photo cards (menu
+// category order, then name; hidden items left out) plus a summary of the chosen lines and the total.
+function orderComposer(menu,{lines=[]}={}){
+ const available=menu.filter(m=>m.is_available);
+ const categories=orderCategories(available);
+ const byName=(a,b)=>String(a.item_name).localeCompare(String(b.item_name),locale());
+ const additions=new Map(),current=new Map(lines.map(line=>[line.line_number,line.quantity]));
+ let tab='',query='';
+ const cards=new Map(available.map(m=>[m.menu_item_id,productCard(m,0,q=>setAddition(m.menu_item_id,q,false))]));
+ const tabs=el('div',{className:'composer-tabs'});
+ const grid=el('div',{className:'composer-grid','aria-label':trText('Menu by category')});
+ const search=el('input',{type:'search',placeholder:trText('Search items'),'aria-label':trText('Search menu'),oninput:e=>{query=e.target.value;draw();}});
+ const list=el('ul',{className:'composer-lines'}),totalValue=el('strong',{className:'num'});
+ const barText=el('span',{className:'composer-bar-text'});
+ const bar=el('button',{type:'button',className:'composer-bar','aria-expanded':'false'},barText);
+ bar.addEventListener('click',()=>{const side=bar.parentNode;const open=bar.getAttribute('aria-expanded')!=='true';bar.setAttribute('aria-expanded',String(open));if(side)toggleClass(side,'is-expanded',open);});
+ const summary=el('div',{className:'composer-summary'},el('h3',{},trText('Order')),list,el('div',{className:'panel-row is-total'},el('span',{},trText('Total')),totalValue));
+ const clamp=q=>Math.max(0,Math.min(999,Math.trunc(Number(q))||0));
+ function setAddition(id,q,syncCard=true){
+  q=clamp(q);if(q)additions.set(id,q);else additions.delete(id);
+  if(syncCard)cards.get(id)?.setQuantity?.(q);
+  refresh();
+ }
+ function stepper(label,qty,onSet){
+  const minus=button(null,()=>onSet(qty-1),'ghost','minus'),plus=button(null,()=>onSet(qty+1),'ghost','plus');
+  minus.setAttribute('aria-label',trText('Decrease {0} quantity',[label]));plus.setAttribute('aria-label',trText('Increase {0} quantity',[label]));
+  return el('span',{className:'composer-step'},minus,el('span',{className:'num'},String(qty)),plus);
+ }
+ function refresh(){
+  const rows=[];let count=0,total=0n;
+  for(const line of lines){const qty=current.get(line.line_number)??0;count+=qty;total+=cents(line.unit_price)*BigInt(qty);
+   rows.push(el('li',{className:qty?null:'is-removed'},el('span',{className:'composer-line-name'},line.item_name||trText('Item')),stepper(line.item_name,qty,q=>{current.set(line.line_number,clamp(q));refresh();}),el('span',{className:'num'},money(lineAmount({unit_price:line.unit_price,quantity:qty})))));}
+  for(const [id,qty] of additions){const item=available.find(m=>m.menu_item_id===id);if(!item)continue;count+=qty;total+=cents(item.current_price)*BigInt(qty);
+   rows.push(el('li',{},el('span',{className:'composer-line-name'},item.item_name),stepper(item.item_name,qty,q=>setAddition(id,q)),el('span',{className:'num'},money(lineAmount({unit_price:item.current_price,quantity:qty})))));}
+  list.replaceChildren(...(rows.length?rows:[el('li',{className:'composer-empty muted'},trText('No items on the order'))]));
+  const totalText=`${total/100n}.${String(total%100n).padStart(2,'0')}`;
+  totalValue.textContent=money(totalText);
+  barText.textContent=[count===1?trText('1 item'):trText('{0} items',[count]),money(totalText),trText('View order')].join(' · ');
+ }
+ function draw(){
+  const q=query.trim().toLocaleLowerCase(locale());
+  const match=m=>!q||`${m.item_name} ${m.item_code}`.toLocaleLowerCase(locale()).includes(q);
+  const inCategory=c=>available.filter(m=>orderCategory(m.category)===c&&match(m)).sort(byName);
+  tabs.replaceChildren(segmented(trText('Filter by category'),[{value:'',label:trText('All'),count:available.filter(match).length},...categories.map(c=>({value:c,label:categoryLabel(c),count:inCategory(c).length}))],tab,value=>{tab=value;draw();}));
+  const sections=categories.filter(c=>!tab||c===tab).map(c=>{const items=inCategory(c);return items.length?el('section',{className:'order-category-section'},el('h3',{},categoryLabel(c)),el('div',{className:'order-product-grid'},items.map(m=>cards.get(m.menu_item_id)))):null;}).filter(Boolean);
+  grid.replaceChildren(...(sections.length?sections:[empty(trText('No items match this search'))]));
+ }
+ draw();refresh();
+ const main=el('div',{className:'order-composer'},el('div',{className:'composer-tools'},tabs,el('label',{className:'search-field'},icon('search'),search)),available.length?grid:empty(trText('No items on sale')));
+ return {main,summary,bar,additions,current};
 }
 async function editOrder(orderId,trigger){
  if(dialogIsBusy())return;
@@ -399,21 +440,12 @@ async function editOrder(orderId,trigger){
   if(state.generation!==generation||state.editRequest!==editRequest)return;
   if(row.order_id!==orderId)throw new Error(trText('Order details do not match.'));
   if(row.status!=='OPEN'||cents(row.paid_amount)>0n)throw new Error(trText('Only open orders without payments can be edited.'));
-  const quantities=new Map(row.items.map(item=>[item.line_number,item.quantity])),additions=new Map();
-  const total=el('p',{role:'status','aria-live':'polite'},trText('Estimated total: ')+money(row.total_amount));
-  const update=()=>{try{total.textContent=trText('Estimated total: ')+money(editPreview(row,quantities,menu,additions));}catch(error){total.textContent=error.message;}};
-  const existing=el('div',{className:'order-product-grid'},row.items.map(item=>productCard({...menu.find(m=>m.menu_item_id===item.menu_item_id),...item},item.quantity,q=>{quantities.set(item.line_number,q);update();})));
-  const available=menu.filter(m=>m.is_available),categories=orderCategories(available);
-  const cards=available.map(item=>({category:orderCategory(item.category),node:productCard(item,0,q=>{additions.set(item.menu_item_id,q);update();})}));
-  const grid=el('div',{className:'order-category-list gaziantep-order-scroll',tabindex:'0','aria-label':trText('Menu by category')});
-  const category=el('select',{'aria-label':trText('Category of items to add')},el('option',{value:''},trText('All categories')),categories.map(c=>el('option',{value:c},categoryLabel(c))));
-  const show=()=>grid.replaceChildren(...categories.filter(c=>!category.value||category.value===c).map(c=>el('section',{className:'order-category-section'},el('h3',{},categoryLabel(c)),el('div',{className:'order-product-grid'},cards.filter(card=>card.category===c).map(card=>card.node)))));
-  category.addEventListener('change',show);show();
+  const composer=orderComposer(menu,{lines:row.items});
   formDialog(trText("Edit order #{0}", [orderId]),[],{},async()=>{
-   const payload=editPayload(row,quantities,menu,additions);
+   const payload=editPayload(row,composer.current,menu,composer.additions);
    const saved=await request(`/orders/${orderId}/items`,{method:'PUT',body:payload});
    state.order=orderId;toast(trText("Order updated. Total: {0}", [money(saved.total_amount)]));await render();
-  },null,trText('Set the quantity to 0 to remove an item.'),el('div',{},el('h3',{},trText('Current items')),row.items.length?existing:empty(trText('No items on the order')),el('h3',{},trText('Add items')),category,available.length?grid:empty(trText('No items on sale'))),trText('Save changes'),{layout:'order',summary:total});
+  },null,null,composer.main,trText('Save changes'),{layout:'order',summary:composer.summary,bar:composer.bar});
  }catch(error){toast(error.message,true);}finally{if(trigger)trigger.disabled=false;}
 }
 const ORDER_STATUS={OPEN:['Open','is-open'],BILLED:['Awaiting payment','is-billed'],CLOSED:['Completed','is-closed'],CANCELLED:['Cancelled','is-cancelled']};

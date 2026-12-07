@@ -79,7 +79,7 @@ test('order panel opens from the row, closes, and its editor saves the same orde
  closeButton(view).click();assert.equal(view.aside.hidden,true);assert.equal(f.state.order,null);
  await rowLink(view,50).click();
  await panelButton(view,'Edit').click();
- const existing=find(f.dialog.content,'input')[0];existing.value='3';existing.events.input({target:existing});
+ find(f.dialog.options.summary,'button').find(n=>n.attrs['aria-label']==='Increase Çorba quantity').events.click();
  f.context.request=async(path,options)=>{f.requests.push({path,options});return {order_id:50,total_amount:'80.00'};};
  await f.dialog.onSave();
  const save=f.requests.find(r=>r.options?.method==='PUT');assert.equal(save.path,'/orders/50/items');
@@ -122,17 +122,17 @@ test('ADMIN and STAFF composer show real image paths and missing-image placehold
 });
 
 test('STAFF sections and filter put main dishes before drinks and preserve quantities',async()=>fixture(async f=>{
- await f.create();const content=f.dialog.content;
- assert.deepEqual(find(content,'h3').map(n=>n.textContent),['Main','Drink']);
- const select=find(content,'select')[0];
- assert.deepEqual(find(select,'option').map(n=>n.textContent),['All categories','Main','Drink']);
- const plus=find(content,'button').find(n=>n.attrs['aria-label']==='Increase Pilav quantity');
+ await f.create();const content=f.dialog.content,main=content.children[0];
+ assert.deepEqual(find(main,'h3').map(n=>n.textContent),['Main','Drink']);
+ const tabs=()=>find(main,'div').find(n=>n.attrs['aria-label']==='Filter by category');
+ assert.deepEqual(tabs().children.map(n=>n.textContent),['All2','Main1','Drink1']);
+ const plus=find(main,'button').find(n=>n.attrs['aria-label']==='Increase Pilav quantity');
  plus.events.click();plus.events.click();
  assert.ok(content.textContent.includes('50.00'));
- select.value='Drink';select.events.change();assert.deepEqual(find(content,'h3').map(n=>n.textContent),['Drink']);
- select.value='';select.events.change();
- assert.equal(find(content,'input')[0].value,'2');
- const minus=find(content,'button').find(n=>n.attrs['aria-label']==='Decrease Pilav quantity');minus.events.click();
+ tabs().children.find(n=>n.textContent==='Drink1').events.click();assert.deepEqual(find(main,'h3').map(n=>n.textContent),['Drink']);
+ tabs().children.find(n=>n.textContent==='All2').events.click();
+ assert.equal(find(main,'input').find(n=>n.attrs['aria-label']==='Pilav quantity').value,'2');
+ const minus=find(main,'button').find(n=>n.attrs['aria-label']==='Decrease Pilav quantity');minus.events.click();
  assert.ok(content.textContent.includes('25.00'));
  await f.dialog.onSave({table_id:9});
  assert.deepEqual(structuredClone(f.requests.find(r=>r.path==='/orders').options.body.items),[{menu_item_id:2,quantity:1}]);
@@ -177,8 +177,8 @@ test('terminal/paid orders disable editing and direct editor access is rejected'
 test('canceling edit does not write, missing menu items retain their historical data',async()=>fixture(async f=>{
  f.menu.splice(0,1);
  await vm.runInContext('editOrder(50)',f.context);
- assert.ok(f.dialog.content.textContent.includes('Current items'));
- assert.ok(f.dialog.content.textContent.includes('Çorba'));
+ assert.ok(f.dialog.options.summary.textContent.includes('Çorba'));
+ assert.ok(f.dialog.options.summary.textContent.includes('Order'));
  assert.equal(f.requests.filter(r=>r.options?.method).length,0);
 }));
 
@@ -249,5 +249,26 @@ test('filter popover close button hides it and resets the toggle state',async()=
  assert.equal(form.hidden,true);assert.equal(toggle.attrs['aria-expanded'],'false');
 },true));
 
-test('new orders keep the create button and total in a separate fixed footer',async()=>fixture(async f=>{await f.create();assert.equal(f.dialog.saveLabel,'Create order');assert.equal(f.dialog.options.layout,'order');assert.ok(f.dialog.options.summary);assert.match(f.dialog.options.summary.textContent,/Estimated total/);}));
+test('new orders keep the create button and total in a separate fixed footer',async()=>fixture(async f=>{await f.create();assert.equal(f.dialog.saveLabel,'Create order');assert.equal(f.dialog.options.layout,'order');assert.ok(f.dialog.options.summary);assert.match(f.dialog.options.summary.textContent,/Total/);assert.match(f.dialog.options.bar.textContent,/0 items · .*0\.00 · View order/);}));
 test('editing an order uses the same persistent footer without creating a new order',async()=>fixture(async f=>{await vm.runInContext('editOrder(50)',f.context);assert.equal(f.dialog.options.layout,'order');assert.equal(f.dialog.saveLabel,'Save changes');assert.ok(f.dialog.options.summary);}));
+
+test('order window: categories in menu order, items by name, hidden items left out, search narrows the cards',async()=>fixture(async f=>{
+ f.menu.push({menu_item_id:3,item_name:'Ayran',category:'Drink',current_price:'5.00',is_available:1},{menu_item_id:4,item_name:'Hidden soup',category:'Main',current_price:'9.00',is_available:0});
+ await f.create();const main=f.dialog.content.children[0];
+ const cardNames=()=>find(main,'article').map(a=>find(a,'strong')[0].textContent);
+ assert.deepEqual(cardNames(),['Pilav','Ayran','Çorba']);
+ assert.equal(cardNames().includes('Hidden soup'),false);
+ const search=find(main,'input').find(n=>n.attrs.type==='search');search.events.input({target:{value:'ayr'}});
+ assert.deepEqual(cardNames(),['Ayran']);
+ search.events.input({target:{value:'zzz'}});assert.ok(main.textContent.includes('No items match this search'));
+}));
+test('order summary lists chosen lines with −/+ and the mobile bar reads "N items · total · View order"',async()=>fixture(async f=>{
+ await f.create();const main=f.dialog.content.children[0],summary=f.dialog.options.summary,bar=f.dialog.options.bar;
+ const plus=find(main,'button').find(n=>n.attrs['aria-label']==='Increase Pilav quantity');plus.events.click();plus.events.click();
+ assert.ok(summary.textContent.includes('Pilav'));assert.match(bar.textContent,/^2 items · .*50\.00 · View order$/);
+ find(summary,'button').find(n=>n.attrs['aria-label']==='Decrease Pilav quantity').events.click();
+ assert.match(bar.textContent,/^1 item · .*25\.00 · View order$/);
+ assert.equal(find(main,'input').find(n=>n.attrs['aria-label']==='Pilav quantity').value,'1');
+ await f.dialog.onSave({table_id:9});
+ assert.deepEqual(structuredClone(f.requests.find(r=>r.path==='/orders').options.body.items),[{menu_item_id:2,quantity:1}]);
+}));

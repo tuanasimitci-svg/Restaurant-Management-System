@@ -289,8 +289,11 @@ export function formDialog(title, specs, initial, onSave, validate = null, descr
   const cancel = button(trText('Cancel'), closeDialog);
   const orderLayout = options.layout === 'order';
   const body = el('div', {className:orderLayout ? 'dialog-scroll-body' : 'dialog-form-body'}, description ? el('p', {className:'dialog-description'}, description) : null, el('div', {className:'form-grid'}, fields.map(f => f.wrapper)), content);
+  // Order window: products scroll on the left; the summary, error and buttons stay in a fixed column on the
+  // right (a bottom bar on phones), never inside the scroll area.
   const footer = orderLayout
-    ? el('div', {className:'form-actions order-dialog-footer'}, options.summary ? el('div', {className:'order-footer-summary'}, options.summary) : null, error, el('div', {className:'order-footer-buttons'}, cancel, save))
+    ? el('aside', {className:'order-side', 'aria-label':trText('Order summary')}, options.bar || null,
+        el('div', {className:'order-side-body'}, options.summary || null), error, el('div', {className:'order-side-buttons'}, cancel, save))
     : el('div', {className:'form-actions'}, cancel, save);
   const form = orderLayout ? el('form', {className:'order-dialog-form'}, body, footer) : el('form', {}, ...body.children, error, footer);
   form.addEventListener('submit', async event => {

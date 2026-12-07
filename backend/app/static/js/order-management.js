@@ -14,7 +14,10 @@ export function productCard(product, initialQuantity, onChange) {
   const change=delta=>{input.value=String(Math.min(999,Math.max(0,(Number(input.value)||0)+delta)));onChange(Number(input.value));};
   const minus=button(null,()=>change(-1),'secondary','minus'),plus=button(null,()=>change(1),'secondary','plus');
   minus.setAttribute('aria-label',trText("Decrease {0} quantity", [product.item_name]));plus.setAttribute('aria-label',trText("Increase {0} quantity", [product.item_name]));
-  return el('article',{className:'order-product'},menuMedia(product),el('small',{className:'order-product-category'},categoryLabel(orderCategory(product.category))),el('strong',{},product.item_name),el('span',{className:'order-product-price'},money(product.unit_price??product.current_price)),el('div',{className:'order-quantity'},minus,input,plus));
+  const card=el('article',{className:'order-product'},menuMedia(product),el('small',{className:'order-product-category'},categoryLabel(orderCategory(product.category))),el('strong',{},product.item_name),el('span',{className:'order-product-price'},money(product.unit_price??product.current_price)),el('div',{className:'order-quantity'},minus,input,plus));
+  // Lets the order summary's −/+ keep this card's quantity in step.
+  card.setQuantity=q=>{input.value=String(q);};
+  return card;
 }
 
 export function editPayload(order, quantities, menu, additions) {

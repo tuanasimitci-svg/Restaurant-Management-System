@@ -493,5 +493,7 @@ export const TR = {
   "Create order": "Siparişi Oluştur",
   "Hot Drinks": "Sıcak İçecekler",
   "Cold Drinks": "Soğuk İçecekler",
-  "Soft Drinks": "Gazlı İçecekler"
+  "Soft Drinks": "Gazlı İçecekler",
+  "Order summary": "Sipariş özeti",
+  "1 item": "1 ürün"
 };
