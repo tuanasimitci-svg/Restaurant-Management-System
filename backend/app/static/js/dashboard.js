@@ -237,7 +237,7 @@ async function floor(){const TABLE_FILTERS=[['all',trText('All')],['occupied',tr
   if(x.kind==='inactive')return el('span',{className:'tile-line'},trText('Out of service'));
   if(x.kind==='empty')return el('span',{className:'tile-line'},trText('Free'));
   if(x.kind==='reserved'){const b=x.next;return el('span',{className:'tile-bottom'},el('span',{className:'tile-line tile-reservation'},icon('clock'),[clock(b.starts_at),surname(customerById.get(b.customer_id))].filter(Boolean).join(' · ')),el('span',{className:'tile-line'},trText("{0} guests", [b.party_size])));}
-  const meta=[x.opened?elapsedLabel(x.opened,now):null,firstName(x.waiter)||null,x.reserved?'reserved':null].filter(Boolean).join(' · ');
+  const meta=[x.opened?elapsedLabel(x.opened,now):null,firstName(x.waiter)||null,x.reserved?trText('reserved'):null].filter(Boolean).join(' · ');
   return el('span',{className:'tile-bottom'},meta?el('span',{className:'tile-line'},meta):null,x.total!==null?el('span',{className:'tile-amount'},money(x.total),x.billed?el('span',{className:'tile-bill'},trText('Bill')):null):null);
  };
  const tiles=new Map(info.map(x=>[x.t.table_id,el('button',{type:'button',className:`table-tile is-${x.kind}`,'data-table-id':x.t.table_id,'data-kind':x.kind,'data-reserved':String(x.reserved),'aria-pressed':'false',onclick:()=>selectTable(x.t.table_id)},
