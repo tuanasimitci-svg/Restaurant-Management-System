@@ -45,8 +45,6 @@ database/local/
 
 # Runtime menu uploads: allow only the reviewed product images; ignore other uploads.
 /backend/app/static/uploads/menu/*
-!/backend/app/static/uploads/menu/d0dd5ab6876044319b885ac28bcc6b96.png
-!/backend/app/static/uploads/menu/f2f73ec287a24597bdde8411d8515721.png
 
 # Private tailnet configs and database backups (SQL source remains tracked).
 *.env.tailnet
