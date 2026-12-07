@@ -5,7 +5,7 @@ Never use the owner's recovered database, credentials or SQL export for onboardi
 The shared dataset contains 78 fictional rows and no login accounts. Source main
 4e8aacb includes PR4 menu/branding support and PR5 tables/reservations; this
 candidate adds stable order editing, table-first legacy payment and ADMIN creator.
-Itemized split payments and migration 004 are absent from this candidate.
+Item-based split payments (migration 005, Payment_Items) and the bilingual menu/exchange rate (004) are part of the base schemas.
 
 ## Before installation — mandatory stop conditions
 
@@ -84,7 +84,7 @@ absence, BEFORE any CREATE/seed/migration. It then runs, stopping on error:
 3. Migration 001_user_accounts_payment_actors.sql, on this newly created schema only.
 4. Migration 002_required_password_change.sql, on this newly created schema only.
 5. No 003 ALTER: both current base schemas already include nullable image_path.
-6. Never migration 004. No itemized routines, tables or endpoint activation.
+6. No 004 or 005: both current base schemas already include them.
 
 Existing-database updates are NOT supported by this installer. For an independently
 approved upgrade, inspect 001_status/001_preflight, 002_status and 003 status first;
@@ -115,10 +115,10 @@ Passwords are entered invisibly, never a shared default. STAFF must change its
 initial password. Those two local accounts take the synthetic total from 78 to
 80. No real account is copied. Open http://127.0.0.1:5000/login locally.
 
-Checklist: 12 tables, 78 rows BEFORE account creation, 3 views, 7 triggers, 14 FKs,
-42 CHECKs, 29 menu items, 21 relative image paths, 0 accounts; after bootstrap, two
+Checklist: 13 tables, 78 rows BEFORE account creation, 3 views, 9 triggers, 16 FKs,
+44 CHECKs, 29 menu items, 21 relative image paths, 0 accounts; after bootstrap, two
 local accounts. Verify ADMIN/STAFF permissions, reservations, table/order details,
-partial/full amount payments, and denied overpayment/paid-order edits on demo only.
+partial/full amount payments, item-based payments, and denied overpayment/paid-order edits on demo only.
 BAKLAVA and SPECIAL-01 show placeholders; uploaded image filenames must retain
 exact case. Required approved images are already tracked in Git.
 

@@ -3,17 +3,18 @@
   "state": "isolated local release candidate on codex/common-baseline-release; unpublished",
   "upstream_commit": "4e8aacb724af3cae64a4d794a6e1e8f357af4eea",
   "expected_schema": {
-    "tables": 12,
+    "tables": 13,
     "views": 3,
-    "triggers": 7,
-    "foreign_keys": 14,
-    "check_constraints": 42
+    "triggers": 9,
+    "foreign_keys": 16,
+    "check_constraints": 44
   },
   "migration_rules": {
     "001": "Apply once only when both account/actor tables are absent; partial state means stop",
     "002": "Apply only when must_change_password is absent; verify its CHECK",
     "003": "Only if Menu_Items.image_path is absent; both current base schemas already include it",
-    "004": "Only if Menu_Items.item_name_tr and Exchange_Rates are both absent; both current base schemas already include them"
+    "004": "Only if Menu_Items.item_name_tr and Exchange_Rates are both absent; both current base schemas already include them",
+    "005": "Only if Payment_Items and its two triggers are all absent (005_status.sql); both current base schemas already include them"
   },
   "mariadb_runtime": "10.4.32 verified on independent private restore and synthetic initialization",
   "mysql8_runtime": "Not executed; schema.sql target is MySQL 8.0.16+; no runtime guarantee",
@@ -29,6 +30,7 @@
     "order_items": "CREATE TABLE `order_items` (\n  `order_id` bigint(20) unsigned NOT NULL,\n  `line_number` smallint(5) unsigned NOT NULL,\n  `menu_item_id` bigint(20) unsigned NOT NULL,\n  `quantity` smallint(5) unsigned NOT NULL,\n  `unit_price` decimal(10,2) NOT NULL DEFAULT 0.00 COMMENT 'Immutable menu price snapshot captured by BEFORE INSERT trigger',\n  `notes` varchar(500) DEFAULT NULL,\n  PRIMARY KEY (`order_id`,`line_number`),\n  KEY `ix_order_items_menu` (`menu_item_id`),\n  CONSTRAINT `fk_order_items_menu` FOREIGN KEY (`menu_item_id`) REFERENCES `menu_items` (`menu_item_id`),\n  CONSTRAINT `fk_order_items_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`order_id`),\n  CONSTRAINT `ck_order_items_line` CHECK (`line_number` > 0),\n  CONSTRAINT `ck_order_items_quantity` CHECK (`quantity` between 1 and 999),\n  CONSTRAINT `ck_order_items_price` CHECK (`unit_price` > 0)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     "payments": "CREATE TABLE `payments` (\n  `payment_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,\n  `order_id` bigint(20) unsigned NOT NULL,\n  `employee_id` bigint(20) unsigned NOT NULL,\n  `amount` decimal(18,2) NOT NULL,\n  `method` varchar(20) NOT NULL,\n  `payment_reference` varchar(80) NOT NULL COMMENT 'Unique idempotency reference, including cash receipts',\n  `paid_at` datetime NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`payment_id`),\n  UNIQUE KEY `uq_payments_reference` (`payment_reference`),\n  KEY `ix_payments_order` (`order_id`),\n  KEY `ix_payments_employee` (`employee_id`),\n  KEY `ix_payments_date` (`paid_at`),\n  CONSTRAINT `fk_payments_employee` FOREIGN KEY (`employee_id`) REFERENCES `employees` (`employee_id`),\n  CONSTRAINT `fk_payments_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`order_id`),\n  CONSTRAINT `ck_payments_amount` CHECK (`amount` > 0),\n  CONSTRAINT `ck_payments_method` CHECK (`method` in ('CASH','CARD','BANK_TRANSFER')),\n  CONSTRAINT `ck_payments_reference` CHECK (char_length(trim(`payment_reference`)) > 0)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     "payment_actors": "CREATE TABLE `payment_actors` (\n  `payment_id` bigint(20) unsigned NOT NULL,\n  `user_id` bigint(20) unsigned NOT NULL,\n  PRIMARY KEY (`payment_id`),\n  KEY `ix_payment_actors_user` (`user_id`),\n  CONSTRAINT `fk_payment_actors_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments` (`payment_id`),\n  CONSTRAINT `fk_payment_actors_user` FOREIGN KEY (`user_id`) REFERENCES `user_accounts` (`user_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "payment_items": "CREATE TABLE `payment_items` (\n  `payment_id` bigint(20) unsigned NOT NULL,\n  `order_id` bigint(20) unsigned NOT NULL,\n  `line_number` smallint(5) unsigned NOT NULL,\n  `quantity` smallint(5) unsigned NOT NULL,\n  `amount` decimal(18,2) NOT NULL COMMENT 'quantity x Order_Items.unit_price, in US dollars',\n  PRIMARY KEY (`payment_id`,`order_id`,`line_number`),\n  KEY `ix_payment_items_line` (`order_id`,`line_number`),\n  CONSTRAINT `fk_payment_items_line` FOREIGN KEY (`order_id`, `line_number`) REFERENCES `order_items` (`order_id`, `line_number`),\n  CONSTRAINT `fk_payment_items_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments` (`payment_id`),\n  CONSTRAINT `ck_payment_items_quantity` CHECK (`quantity` between 1 and 999),\n  CONSTRAINT `ck_payment_items_amount` CHECK (`amount` > 0)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     "reservations": "CREATE TABLE `reservations` (\n  `reservation_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,\n  `customer_id` bigint(20) unsigned NOT NULL,\n  `table_id` bigint(20) unsigned NOT NULL,\n  `starts_at` datetime NOT NULL,\n  `ends_at` datetime NOT NULL,\n  `party_size` smallint(5) unsigned NOT NULL,\n  `status` varchar(20) NOT NULL DEFAULT 'CONFIRMED',\n  `notes` varchar(500) DEFAULT NULL,\n  `created_at` datetime NOT NULL DEFAULT current_timestamp(),\n  PRIMARY KEY (`reservation_id`),\n  KEY `ix_reservations_table_interval` (`table_id`,`status`,`starts_at`,`ends_at`),\n  KEY `ix_reservations_customer_start` (`customer_id`,`starts_at`),\n  CONSTRAINT `fk_reservations_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`customer_id`),\n  CONSTRAINT `fk_reservations_table` FOREIGN KEY (`table_id`) REFERENCES `restaurant_tables` (`table_id`),\n  CONSTRAINT `ck_reservations_interval` CHECK (`ends_at` > `starts_at`),\n  CONSTRAINT `ck_reservations_party` CHECK (`party_size` between 1 and 100),\n  CONSTRAINT `ck_reservations_status` CHECK (`status` in ('CONFIRMED','SEATED','COMPLETED','CANCELLED','NO_SHOW'))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     "reservation_orders": "CREATE TABLE `reservation_orders` (\n  `reservation_id` bigint(20) unsigned NOT NULL,\n  `order_id` bigint(20) unsigned NOT NULL,\n  PRIMARY KEY (`reservation_id`),\n  UNIQUE KEY `uq_reservation_orders_order` (`order_id`),\n  CONSTRAINT `fk_reservation_orders_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`order_id`),\n  CONSTRAINT `fk_reservation_orders_reservation` FOREIGN KEY (`reservation_id`) REFERENCES `reservations` (`reservation_id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     "restaurant_tables": "CREATE TABLE `restaurant_tables` (\n  `table_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,\n  `table_number` smallint(5) unsigned NOT NULL,\n  `capacity` smallint(5) unsigned NOT NULL,\n  `is_active` tinyint(1) NOT NULL DEFAULT 1,\n  PRIMARY KEY (`table_id`),\n  UNIQUE KEY `uq_restaurant_tables_number` (`table_number`),\n  CONSTRAINT `ck_tables_number` CHECK (`table_number` > 0),\n  CONSTRAINT `ck_tables_capacity` CHECK (`capacity` between 1 and 100),\n  CONSTRAINT `ck_tables_active` CHECK (`is_active` in (0,1))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
@@ -42,7 +44,5 @@
     "mapped_menu_images": 21,
     "records_after_two_local_accounts": 80
   },
-  "excluded_features": [
-    "itemized split payments; no Payment_Items table or stable item ID"
-  ]
+  "excluded_features": []
 }

@@ -29,6 +29,17 @@ RESERVATION = {"customer_id": integer, "table_id": integer, "starts_at": timesta
 ITEM = {"menu_item_id": integer, "quantity": lambda v: integer(v, 1, 999), "notes": short_notes}
 PAYMENT = {"order_id": integer, "employee_id": integer, "amount": money,
            "method": choice("CASH", "CARD", "BANK_TRANSFER"), "payment_reference": lambda v: text(v, 80)}
+PAYMENT_LINE = {"line_number": lambda v: integer(v, 1, 65535), "quantity": lambda v: integer(v, 1, 999)}
+
+
+def payment_lines(value):
+    """Optional item selection for a payment: [{line_number, quantity}], each line once."""
+    if not isinstance(value, list) or not 1 <= len(value) <= 200:
+        raise ValueError("must be a list of 1 to 200 order lines")
+    lines = [body(PAYMENT_LINE, tuple(PAYMENT_LINE), payload=item) for item in value]
+    if len({line["line_number"] for line in lines}) != len(lines):
+        raise ValueError("each order line may appear once")
+    return lines
 
 
 @api.before_request
@@ -404,7 +415,7 @@ def order_cancel(c, identifier):
 def payment_create(c):
     from .auth import attributed_employee
     staff = g.principal['account_role'] == 'STAFF'
-    data = body({**PAYMENT, "expected_table_id": nullable_id}, tuple(k for k in PAYMENT if k != 'employee_id') if staff else tuple(PAYMENT))
+    data = body({**PAYMENT, "expected_table_id": nullable_id, "items": payment_lines}, tuple(k for k in PAYMENT if k != 'employee_id') if staff else tuple(PAYMENT))
     if staff:
         if 'employee_id' in data:
             attributed_employee(data['employee_id'])

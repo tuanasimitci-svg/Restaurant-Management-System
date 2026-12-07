@@ -71,4 +71,17 @@ Order: `004_status.sql` (both objects absent), private backup, `004_preflight.sq
 differences). `004_rollback.sql` drops both objects and loses Turkish names and the stored rate.
 Fresh installs need no 004: both base schemas already include it.
 
-Itemized payments, previously sketched as "004", will use the next free number.
+## Item-based payments migration 005
+
+`005_payment_items.sql` adds `Payment_Items` (which order lines, and how many of each, a payment
+covered) with two triggers. `bi_payment_items_validate` locks the order, payment and line and refuses
+an allocation when the order is not BILLED, the line belongs to another order, the amount is not
+quantity x the line's unit price, the line would be paid beyond its quantity, or the payment's
+items would exceed the payment amount. `bu_payment_items_validate` makes allocations immutable.
+`Payments.amount` stays the amount of record; a payment without items (every earlier payment, and
+Full bill / Custom amount) lowers the balance only. The order total and overpayment rules are unchanged.
+
+Order: `005_status.sql` (all three objects absent), private backup, `005_preflight.sql`, the
+migration, `005_verify.sql` (+1 table, +2 triggers, +2 FKs, +2 CHECKs; payments and their total
+unchanged; no over-allocated line or payment). `005_rollback.sql` drops the triggers and the table:
+which items each payment covered is lost, amounts and balances are not. Fresh installs need no 005.

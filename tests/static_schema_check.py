@@ -9,13 +9,14 @@ SQL = (ROOT / "database/schema.sql").read_text(encoding="utf-8")
 EXECUTABLE_SQL = re.sub(r"--[^\n]*", "", SQL)
 EXPECTED_TABLES = {
     "Customers", "Restaurant_Tables", "Reservations", "Menu_Items",
-    "Orders", "Order_Items", "Employees", "Payments", "Reservation_Orders", "Exchange_Rates",
+    "Orders", "Order_Items", "Employees", "Payments", "Reservation_Orders", "Exchange_Rates", "Payment_Items",
 }
 EXPECTED_VIEWS = {"v_order_balances", "v_daily_sales", "v_order_total_audit"}
 EXPECTED_TRIGGERS = {
     "bi_orders_initialize_total", "bi_order_items_validate",
     "bu_order_items_validate", "bd_order_items_validate",
     "ai_order_items_total", "au_order_items_total", "ad_order_items_total",
+    "bi_payment_items_validate", "bu_payment_items_validate",
 }
 
 
@@ -26,7 +27,7 @@ def require(condition, message):
 
 blocks = list(re.finditer(r"CREATE TABLE (\w+)\s*\((.*?)\) ENGINE=InnoDB;", SQL, re.S))
 names = [block[1] for block in blocks]
-require(set(names) == EXPECTED_TABLES and len(names) == 10, "Unexpected table set")
+require(set(names) == EXPECTED_TABLES and len(names) == 11, "Unexpected table set")
 tables = {}
 for block in blocks:
     name, body = block[1], block[2]
@@ -55,13 +56,19 @@ for child, (body, columns) in tables.items():
         require(column in columns and parent_column in tables[parent][1], f"Missing FK column in {child}")
         require(columns[column] == tables[parent][1][parent_column], f"FK type mismatch {child}.{column}")
         require(re.search(rf"PRIMARY KEY \({parent_column}\)", tables[parent][0]), f"Non-PK FK target: {parent}")
-require(fk_count == 11, f"Expected 11 FK definitions, found {fk_count}")
+require(fk_count == 12, f"Expected 12 single-column FK definitions, found {fk_count}")
+# Payment_Items points at one order line through the composite Order_Items key.
+require(re.search(r"FOREIGN KEY \(order_id, line_number\) REFERENCES Order_Items\(order_id, line_number\) ON DELETE RESTRICT ON UPDATE RESTRICT",
+                  tables["Payment_Items"][0]) is not None, "Payment_Items must reference Order_Items(order_id, line_number)")
+require(re.search(r"PRIMARY KEY \(order_id, line_number\)", tables["Order_Items"][0]), "Order_Items composite key changed")
+require(tables["Payment_Items"][1]["line_number"] == tables["Order_Items"][1]["line_number"], "Payment_Items.line_number type mismatch")
+require(tables["Payment_Items"][1]["amount"] == tables["Payments"][1]["amount"], "Payment_Items.amount type mismatch")
 
 constraints = re.findall(r"CONSTRAINT (\w+)", SQL)
 require(len(constraints) == len(set(constraints)), "Duplicate constraint name")
 require(set(re.findall(r"CREATE SQL SECURITY INVOKER VIEW (\w+)", SQL)) == EXPECTED_VIEWS, "View set mismatch")
 require(set(re.findall(r"CREATE TRIGGER (\w+)", SQL)) == EXPECTED_TRIGGERS, "Trigger set mismatch")
-require(SQL.count("END$$") == 7, "Trigger body terminators mismatch")
+require(SQL.count("END$$") == 9, "Trigger body terminators mismatch")
 require(SQL.count("DELIMITER $$") == 1 and SQL.count("DELIMITER ;") == 1, "Delimiter mismatch")
 require(not re.search(r"ON DELETE CASCADE|FOREIGN_KEY_CHECKS\s*=\s*0|\bTRUNCATE\b|\bDROP (?:TABLE|DATABASE)\b", EXECUTABLE_SQL, re.I), "Unexpected destructive/bypass SQL")
 
@@ -86,7 +93,7 @@ for relative in (
 ):
     require((ROOT / relative).is_file(), f"Missing deliverable {relative}")
 
-print("PASS: 10 InnoDB tables; PKs and 11 ordered, type-compatible FKs")
-print(f"PASS: {len(constraints)} uniquely named constraints; 3 views; 7 trigger definitions")
+print("PASS: 11 InnoDB tables; PKs and 13 ordered, type-compatible FKs (one composite)")
+print(f"PASS: {len(constraints)} uniquely named constraints; 3 views; 9 trigger definitions")
 print("PASS: ER entities/columns match SQL; required design/test files present")
 print("LIMITATION: structural inspection only; MySQL syntax/runtime/concurrency not tested")

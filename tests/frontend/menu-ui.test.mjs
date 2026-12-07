@@ -1,4 +1,5 @@
 import {itemName} from '../../backend/app/static/js/i18n.js';
+import {payableLines,clampSelection,selectionDollars,selectionItems,allRemaining,paidNote} from '../../backend/app/static/js/item-payments.js';
 import {searchText} from '../../backend/app/static/js/menu-management.js';
 import {setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars} from '../../backend/app/static/js/core.js';
 import {translatedMap,translatedLabels} from '../../backend/app/static/js/i18n.js';
@@ -42,7 +43,7 @@ async function fixture(run){
   {menu_item_id:4,item_code:'SPECIAL-01',item_name:'Cigar Börek',category:'Starters',current_price:'155.00',is_available:false},
  ];
  const state={},menuState={category:'',search:''},requests=[],confirms=[],mutations=[],notices=[];let renders=0;
- const context={translatedMap,translatedLabels,itemName,searchText,setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars,categoryLabel,menuMedia,trText,language,locale,state,menuState,el,button,buttonClass,field,values,empty,money,icon,segmented,dotStatus,detailPanel,listView,moreMenu,toggleClass,
+ const context={translatedMap,translatedLabels,payableLines,clampSelection,selectionDollars,selectionItems,allRemaining,paidNote,itemName,searchText,setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars,categoryLabel,menuMedia,trText,language,locale,state,menuState,el,button,buttonClass,field,values,empty,money,icon,segmented,dotStatus,detailPanel,listView,moreMenu,toggleClass,
   NEW_CATEGORY,categorySelection,imageUploadFailureMessage,menuCategories,menuItemMatches,resolveCategory,Map,String,Boolean,JSON,
   text:(name,label,max,required=true)=>({name,label,max,required}),toast:m=>notices.push(m),render:async()=>{renders++;},
   request:async(path,options)=>{requests.push({path,options});return {menu_item_id:options?.method==='POST'?9:Number(path.split('/').at(-1))};},

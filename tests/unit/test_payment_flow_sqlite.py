@@ -34,7 +34,6 @@ class PaymentFlowTests(unittest.TestCase):
           ALTER TABLE Payments ADD COLUMN paid_at TEXT DEFAULT '';
           CREATE UNIQUE INDEX payment_reference_unique ON Payments(payment_reference);
           CREATE TABLE Payment_Actors (payment_id INTEGER PRIMARY KEY, user_id INTEGER);
-          CREATE TABLE Employees (employee_id INTEGER PRIMARY KEY, first_name TEXT, last_name TEXT, role TEXT, is_active INTEGER);
           INSERT INTO Employees VALUES(7,'Synthetic','Waiter','WAITER',1),(8,'Synthetic','Cashier','CASHIER',1);
           CREATE TABLE Reservations (reservation_id INTEGER PRIMARY KEY, status TEXT);
           INSERT INTO Reservations VALUES(7,'SEATED');
@@ -99,3 +98,87 @@ class PaymentFlowTests(unittest.TestCase):
         self.store.db.commit()
         self.assertEqual(self.pay().status_code, 409)
         self.assertEqual(self.store.db.execute('SELECT COUNT(*) FROM Payments').fetchone()[0], 1)
+
+
+class ItemPaymentTests(unittest.TestCase):
+    """Migration 005: order 50 has line 1 (2 x 10.00) and line 2 (1 x 20.00), total 40.00, BILLED."""
+    setUp = PaymentFlowTests.setUp
+    tearDown = PaymentFlowTests.tearDown
+    pay = PaymentFlowTests.pay
+
+    def by_items(self, amount, items, reference='synthetic-items'):
+        return self.pay(amount, reference, items=[{'line_number': l, 'quantity': q} for l, q in items])
+
+    def count(self, table):
+        return self.store.db.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]
+
+    def detail(self):
+        return self.client.get('/api/orders/50').json['data']
+
+    def test_two_people_split_the_bill_by_items(self):
+        self.assertEqual(self.by_items('20.00', [(1, 2)], 'guest-a').status_code, 201)
+        detail = self.detail()
+        first, second = detail['items']
+        self.assertEqual((first['paid_quantity'], first['remaining_quantity']), (2, 0))
+        self.assertEqual((second['paid_quantity'], second['remaining_quantity']), (0, 1))
+        self.assertEqual(first['payments'][0]['method'], 'CASH')
+        self.assertEqual(first['payments'][0]['employee_first_name'], 'Synthetic')
+        self.assertEqual(Decimal(detail['balance_due']), Decimal('20.00'))
+        self.assertEqual(Decimal(detail['unallocated_paid']), Decimal('0.00'))
+        self.assertEqual(detail['payments'][0]['items'], [{'line_number': 1, 'quantity': 2, 'amount': '20.00'}])
+        self.assertEqual(detail['status'], 'BILLED')
+        self.assertEqual(self.by_items('20.00', [(2, 1)], 'guest-b').status_code, 201)
+        self.assertEqual(self.store.db.execute('SELECT status FROM Orders').fetchone()[0], 'CLOSED')
+        self.assertEqual(self.count('Payment_Items'), 2)
+
+    def test_a_line_cannot_be_paid_twice_or_beyond_its_quantity(self):
+        self.assertEqual(self.by_items('30.00', [(1, 3)]).status_code, 409)
+        self.assertEqual(self.by_items('10.00', [(1, 1)], 'one').status_code, 201)
+        response = self.by_items('20.00', [(1, 2)], 'two')
+        self.assertEqual(response.status_code, 409)
+        self.assertIn('left to pay', response.json['error']['message'])
+        self.assertEqual(self.by_items('10.00', [(9, 1)], 'missing').status_code, 409)
+        self.assertEqual(self.count('Payments'), 1)
+        self.assertEqual(self.count('Payment_Items'), 1)
+
+    def test_the_server_prices_the_items_and_rejects_a_stale_amount(self):
+        response = self.by_items('9.99', [(1, 1)])
+        self.assertEqual(response.status_code, 409)
+        self.assertIn('Select them again', response.json['error']['message'])
+        self.assertEqual(self.count('Payments'), 0)
+
+    def test_invalid_item_lists_are_rejected_before_any_write(self):
+        for items in ([], [{'line_number': 1}], [{'line_number': 1, 'quantity': 0}],
+                      [{'line_number': 1, 'quantity': 1}, {'line_number': 1, 'quantity': 1}],
+                      [{'line_number': 1, 'quantity': 1, 'amount': '10.00'}], 'all'):
+            response = self.pay('10.00', 'bad', items=items)
+            self.assertEqual(response.status_code, 422, items)
+        self.assertEqual(self.count('Payments'), 0)
+
+    def test_amount_and_item_payments_mix_on_one_bill(self):
+        # Custom amount first: lowers the balance (40 -> 15) but no line.
+        self.assertEqual(self.pay('25.00', 'amount-first').status_code, 201)
+        # Line 2 costs 20 but only 15 is left: refused, with a hint to pay the rest as an amount.
+        response = self.by_items('20.00', [(2, 1)], 'too-much')
+        self.assertEqual(response.status_code, 409)
+        self.assertIn('Custom amount', response.json['error']['message'])
+        self.assertEqual(self.by_items('10.00', [(1, 1)], 'items-second').status_code, 201)
+        detail = self.detail()
+        self.assertEqual(Decimal(detail['balance_due']), Decimal('5.00'))
+        self.assertEqual(Decimal(detail['unallocated_paid']), Decimal('25.00'))
+        self.assertEqual(detail['items'][0]['remaining_quantity'], 1)
+        # The rest as an amount closes the bill; the total check is unchanged (paid == total).
+        self.assertEqual(self.pay('5.01', 'over').status_code, 409)
+        self.assertEqual(self.pay('5.00', 'rest').status_code, 201)
+        self.assertEqual(self.store.db.execute('SELECT status FROM Orders').fetchone()[0], 'CLOSED')
+        self.assertEqual(self.store.db.execute('SELECT SUM(amount) FROM Payments').fetchone()[0], 40)
+
+    def test_a_replayed_item_payment_is_recorded_once_and_must_repeat_the_same_items(self):
+        first = self.by_items('10.00', [(1, 1)])
+        again = self.by_items('10.00', [(1, 1)])
+        self.assertEqual(again.status_code, 200)
+        self.assertTrue(again.json['idempotent_replay'])
+        self.assertEqual(first.json['data']['payment_id'], again.json['data']['payment_id'])
+        self.assertEqual(self.by_items('20.00', [(2, 1)]).status_code, 409)
+        self.assertEqual(self.pay('10.00', 'synthetic-items').status_code, 409)
+        self.assertEqual((self.count('Payments'), self.count('Payment_Items')), (1, 1))
