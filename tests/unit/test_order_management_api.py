@@ -60,7 +60,7 @@ class OrderManagementTests(unittest.TestCase):
             response = self.client.get('/api/orders?limit=20&offset=0')
         self.assertEqual(response.status_code, 200)
         data = {row['order_id']: row for row in response.json['data']}
-        self.assertEqual(data[50]['item_lines'], [{'item_name': 'Mercimek Çorbası', 'quantity': 2}, {'item_name': 'Ayran', 'quantity': 1}])
+        self.assertEqual(data[50]['item_lines'], [{'item_name': 'Mercimek Çorbası', 'item_name_tr': None, 'quantity': 2}, {'item_name': 'Ayran', 'item_name_tr': None, 'quantity': 1}])
         self.assertEqual(data[51]['item_lines'], [])
         self.assertEqual(len(line_queries), 1)
         self.assertEqual(line_queries[0][1], (51, 50))

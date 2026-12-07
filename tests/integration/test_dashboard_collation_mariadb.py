@@ -47,12 +47,12 @@ def run_owned_fixture(data,old_query=None):
             statements=[
                 'CREATE TABLE Restaurant_Tables(table_id INT PRIMARY KEY,table_number INT) ENGINE=InnoDB',
                 'CREATE TABLE Orders(order_id INT PRIMARY KEY,table_id INT,status VARCHAR(20),total_amount DECIMAL(18,2),closed_at DATETIME) ENGINE=InnoDB',
-                "CREATE TABLE Menu_Items(menu_item_id INT PRIMARY KEY,item_name VARCHAR(80) COLLATE utf8mb4_turkish_ci,category VARCHAR(60) COLLATE utf8mb4_unicode_ci) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                "CREATE TABLE Menu_Items(menu_item_id INT PRIMARY KEY,item_name VARCHAR(80) COLLATE utf8mb4_turkish_ci,item_name_tr VARCHAR(120) COLLATE utf8mb4_turkish_ci,category VARCHAR(60) COLLATE utf8mb4_unicode_ci) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
                 'CREATE TABLE Order_Items(order_id INT,menu_item_id INT,quantity INT,unit_price DECIMAL(18,2)) ENGINE=InnoDB',
                 'CREATE TABLE Payments(payment_id INT PRIMARY KEY,order_id INT,amount DECIMAL(18,2),paid_at DATETIME,method VARCHAR(20) COLLATE utf8mb4_general_ci) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
                 'INSERT INTO Restaurant_Tables VALUES(1,42)',
                 "INSERT INTO Orders VALUES(1,1,'CLOSED',150,'2026-10-22 23:59:59'),(2,NULL,'BILLED',50,NULL),(3,NULL,'CANCELLED',90,'2026-10-22 12:00:00')",
-                "INSERT INTO Menu_Items VALUES(1,'Çorba','Yemek'),(2,'Türk Kahvesi','İçecek')",
+                "INSERT INTO Menu_Items VALUES(1,'Çorba','Mercimek Çorbası','Yemek'),(2,'Türk Kahvesi',NULL,'İçecek')",
                 'INSERT INTO Order_Items VALUES(1,1,2,50),(1,2,2,25),(2,2,2,25),(3,1,1,90)',
                 "INSERT INTO Payments VALUES(1,1,50,'2026-10-22 12:00:00','CASH'),(2,1,100,'2026-10-22 23:59:59','CARD'),(3,2,20,'2026-10-22 13:00:00','CARD')",
             ]

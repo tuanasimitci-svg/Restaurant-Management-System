@@ -1,6 +1,7 @@
-import {t as trText,language,locale,translatedMap,translatedLabels} from './i18n.js';
+import {t as trText,language,locale,translatedMap,translatedLabels,itemName} from './i18n.js';
 import {el,money,cents,today,addDays,request,all,button,empty,field,values,segmented,listView,dayMonth,dayShort,weekdayShort} from './core.js';
 import {categoryBars} from './admin-overview.js';
+import {categoryLabel} from './menu-management.js';
 
 export function dateRange(start, end) {
   const valid = value => !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && value >= '1000-01-01' && value <= '9999-12-30' && new Date(`${value}T12:00:00Z`).toISOString().slice(0,10) === value);
@@ -35,7 +36,7 @@ export function quantityLabel(value) {
   const n = Number(value);
   return Number.isFinite(n) ? Math.round(n).toLocaleString(locale()) : String(value);
 }
-export const wholeMoney = value => `$${Math.round(Number(value) || 0).toLocaleString(locale())}`;
+export const wholeMoney = value => money((Math.round((Number(value) || 0) * 100) / 100).toFixed(2), {whole: true});
 export function bestDay(rows) {
   return rows.filter(r => cents(r.sales_amount) > 0n).reduce((best, r) => !best || cents(r.sales_amount) > cents(best.sales_amount) ? r : best, null);
 }
@@ -107,8 +108,8 @@ export async function createReportsPage(state, render) {
     if (multiDay) body.append(el('section', {className: 'report-section'}, sectionHead(trText('Daily revenue')), dailyColumns(sales, range, currentDay)));
     const categoryOf = topItemCategories(top, menu), withCategory = top.some((_, i) => categoryOf[i]);
     const topList = listView(trText('Top items'), [['#', 'num'], trText('Item'), ...(withCategory ? [trText('Category')] : []), [trText('Sold'), 'num ra'], [trText('Revenue'), 'ra']], top.map((r, i) => ({
-      cells: [[String(i + 1), 'num muted'], [r.item_name], ...(withCategory ? [[categoryOf[i] || '—', 'muted']] : []), [quantityLabel(r.quantity_sold), 'num ra'], [money(r.item_revenue), 'num ra']],
-      mobile: {title: `${i + 1}. ${r.item_name}`, aside: el('span', {className: 'num'}, money(r.item_revenue)), meta: [categoryOf[i], trText("{0} sold", [quantityLabel(r.quantity_sold)])].filter(Boolean).join(' · ')}})),
+      cells: [[String(i + 1), 'num muted'], [itemName(r)], ...(withCategory ? [[categoryOf[i] ? categoryLabel(categoryOf[i]) : '—', 'muted']] : []), [quantityLabel(r.quantity_sold), 'num ra'], [money(r.item_revenue), 'num ra']],
+      mobile: {title: `${i + 1}. ${itemName(r)}`, aside: el('span', {className: 'num'}, money(r.item_revenue)), meta: [categoryOf[i] && categoryLabel(categoryOf[i]), trText("{0} sold", [quantityLabel(r.quantity_sold)])].filter(Boolean).join(' · ')}})),
       empty(trText('No sales in this period')));
     body.append(el('div', {className: 'overview-columns'},
       el('section', {}, sectionHead(trText('Revenue by category')), categoryBars(categories)),

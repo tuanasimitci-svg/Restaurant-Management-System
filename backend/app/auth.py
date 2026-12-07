@@ -20,7 +20,8 @@ POLICY = {"health": BOTH, "tables": BOTH, "table_create": ADMIN, "table_change":
           "item_create": BOTH, "item_change": BOTH, "item_delete": BOTH, "items_replace": BOTH, "table_orders": BOTH,
           "order_bill": BOTH, "order_cancel": BOTH, "payment_create": BOTH, "payments": BOTH,
           "daily_sales": ADMIN, "revenue": ADMIN, "top_items": ADMIN, "dashboard_report": ADMIN, "category_revenue": ADMIN, "payment_history": ADMIN,
-          "employee_options": BOTH, "payment_attribution": BOTH}
+          "employee_options": BOTH, "payment_attribution": BOTH,
+          "exchange_rate": BOTH, "exchange_rate_change": ADMIN}
 for operation in ('staff_accounts_list', 'staff_account_create', 'staff_account_update', 'staff_account_reset'):
     POLICY[operation] = ADMIN
 POLICY["menu_item_image"] = ADMIN

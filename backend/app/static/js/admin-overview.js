@@ -1,6 +1,7 @@
-import {t as trText,language,translatedMap,translatedLabels} from './i18n.js';
+import {t as trText,language,translatedMap,translatedLabels,itemName} from './i18n.js';
 import {el,svg,money,cents,today,addDays,request,all,empty,field,values,segmented,nowStamp,clock,dayMonth,percentLabel,sumAmounts,timeLabel} from './core.js';
 import {dateRange,quantityLabel} from './admin-reporting.js';
+import {categoryLabel} from './menu-management.js';
 
 // One money format across the app ($1,787.50); kept as an alias for existing callers.
 export const dashboardMoney=money;
@@ -44,13 +45,13 @@ export function categoryBars(rows) {
   if(!shares.length)return el('div',{className:'dashboard-chart-empty',role:'status'},trText('No completed sales in this period'));
   const total=shares.reduce((sum,r)=>sum+cents(r.revenue),0n),max=shares.reduce((m,r)=>cents(r.revenue)>m?cents(r.revenue):m,0n);
   return el('div',{className:'bar-list',role:'list','aria-label':trText('Revenue by category')},shares.map(r=>el('div',{className:'bar-row',role:'listitem'},
-    el('span',{className:'bar-name'},r.category),
+    el('span',{className:'bar-name'},categoryLabel(r.category)),
     el('span',{className:'bar-track','aria-hidden':'true'},el('span',{className:'bar-fill',style:`width:${Number(cents(r.revenue)*10000n/max)/100}%`})),
     el('span',{className:'num bar-amount'},money(r.revenue)),el('span',{className:'num bar-share'},percentLabel(Number(cents(r.revenue))/Number(total))))));
 }
 function topSellers(rows){
   if(!rows.length)return empty(trText('No sales'),trText('No completed sales in this period'));
-  return el('ol',{className:'rank-list'},rows.slice(0,5).map((r,i)=>el('li',{},el('span',{className:'num rank-no'},i+1),el('span',{},r.item_name),el('span',{className:'num muted ra'},trText("{0} sold", [quantityLabel(r.quantity_sold)])),el('span',{className:'num ra'},money(r.item_revenue)))));
+  return el('ol',{className:'rank-list'},rows.slice(0,5).map((r,i)=>el('li',{},el('span',{className:'num rank-no'},i+1),el('span',{},itemName(r)),el('span',{className:'num muted ra'},trText("{0} sold", [quantityLabel(r.quantity_sold)])),el('span',{className:'num ra'},money(r.item_revenue)))));
 }
 function dailyChart(rows,range) {
   const map=new Map(rows.map(r=>[r.sales_date,r]));

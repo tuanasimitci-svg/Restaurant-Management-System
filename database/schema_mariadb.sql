@@ -58,6 +58,7 @@ CREATE TABLE Menu_Items (
   menu_item_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   item_code VARCHAR(30) NOT NULL,
   item_name VARCHAR(120) NOT NULL,
+  item_name_tr VARCHAR(120) NULL,
   description VARCHAR(500) NULL,
   category VARCHAR(60) NOT NULL,
   image_path VARCHAR(255) NULL,
@@ -67,9 +68,20 @@ CREATE TABLE Menu_Items (
   CONSTRAINT uq_menu_items_code UNIQUE (item_code),
   CONSTRAINT ck_menu_code CHECK (CHAR_LENGTH(TRIM(item_code)) > 0),
   CONSTRAINT ck_menu_name CHECK (CHAR_LENGTH(TRIM(item_name)) > 0),
+  CONSTRAINT ck_menu_name_tr CHECK (item_name_tr IS NULL OR CHAR_LENGTH(TRIM(item_name_tr)) > 0),
   CONSTRAINT ck_menu_category CHECK (CHAR_LENGTH(TRIM(category)) > 0),
   CONSTRAINT ck_menu_price CHECK (current_price > 0),
   CONSTRAINT ck_menu_available CHECK (is_available IN (0,1))
+) ENGINE=InnoDB;
+
+-- Fixed display rate for Turkish (amounts are always stored in US dollars).
+CREATE TABLE Exchange_Rates (
+  currency_code CHAR(3) NOT NULL,
+  units_per_usd DECIMAL(12,4) NOT NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (currency_code),
+  CONSTRAINT ck_exchange_rates_code CHECK (CHAR_LENGTH(currency_code) = 3 AND currency_code = UPPER(currency_code)),
+  CONSTRAINT ck_exchange_rates_rate CHECK (units_per_usd > 0)
 ) ENGINE=InnoDB;
 
 CREATE TABLE Reservations (

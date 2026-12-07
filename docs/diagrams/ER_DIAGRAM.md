@@ -43,11 +43,17 @@ erDiagram
       bigint menu_item_id PK
       string item_code UK
       string item_name
+      string item_name_tr
       string description
       string category
       string image_path
       decimal current_price
       boolean is_available
+    }
+    Exchange_Rates {
+      string currency_code PK
+      decimal units_per_usd
+      datetime updated_at
     }
     Reservations {
       bigint reservation_id PK

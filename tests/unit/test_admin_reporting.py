@@ -33,6 +33,7 @@ class AdminReportingTests(unittest.TestCase):
           CREATE TABLE User_Accounts(user_id INTEGER,username TEXT);
           INSERT INTO Restaurant_Tables VALUES(9,42),(10,43);
           INSERT INTO Menu_Items VALUES(1,'Historical meal','Yemek'),(2,'Tea','İçecek');
+          ALTER TABLE Menu_Items ADD COLUMN item_name_tr TEXT;
           INSERT INTO Orders VALUES(1,9,'CLOSED',100,'2026-10-22 23:59:59'),(2,10,'CLOSED',50,'2026-10-22 00:00:00'),(3,9,'CANCELLED',1000,'2026-10-22 12:00:00'),(4,9,'BILLED',1000,NULL),(5,NULL,'CLOSED',80,'2026-10-23 00:00:00'),(6,9,'CLOSED',500,'2026-10-22 12:00:00');
           INSERT INTO Order_Items VALUES(1,1,2,40),(1,2,1,20),(2,2,2,25),(3,1,1,1000),(4,1,1,1000),(5,1,1,80),(6,1,1,500);
           INSERT INTO Payments VALUES(1,1,40,'2026-10-22 12:00:00','CASH','part',7),(2,1,60,'2026-10-22 23:59:59','CARD','final',7),(3,2,50,'2026-10-22 00:00:00','CASH','second',7),(4,3,1000,'2026-10-22 12:00:00','CASH','cancelled',7),(5,4,50,'2026-10-22 12:00:00','CASH','billed',7),(6,5,80,'2026-10-23 00:00:00','CASH','package',7),(7,6,20,'2026-10-22 12:00:00','CASH','underpaid',7);

@@ -2,7 +2,7 @@
 
 This is a local release candidate on codex/common-baseline-release, not yet pushed.
 Never use the owner's recovered database, credentials or SQL export for onboarding.
-The shared dataset contains 77 fictional rows and no login accounts. Source main
+The shared dataset contains 78 fictional rows and no login accounts. Source main
 4e8aacb includes PR4 menu/branding support and PR5 tables/reservations; this
 candidate adds stable order editing, table-first legacy payment and ADMIN creator.
 Itemized split payments and migration 004 are absent from this candidate.
@@ -112,11 +112,11 @@ Windows commands (Mac: replace the interpreter with .venv/bin/python):
 ```
 
 Passwords are entered invisibly, never a shared default. STAFF must change its
-initial password. Those two local accounts take the synthetic total from 77 to
-61. No real account is copied. Open http://127.0.0.1:5000/login locally.
+initial password. Those two local accounts take the synthetic total from 78 to
+80. No real account is copied. Open http://127.0.0.1:5000/login locally.
 
-Checklist: 11 tables, 77 rows BEFORE account creation, 3 views, 7 triggers, 14 FKs,
-39 CHECKs, 29 menu items, 21 relative image paths, 0 accounts; after bootstrap, two
+Checklist: 12 tables, 78 rows BEFORE account creation, 3 views, 7 triggers, 14 FKs,
+42 CHECKs, 29 menu items, 21 relative image paths, 0 accounts; after bootstrap, two
 local accounts. Verify ADMIN/STAFF permissions, reservations, table/order details,
 partial/full amount payments, and denied overpayment/paid-order edits on demo only.
 BAKLAVA and SPECIAL-01 show placeholders; uploaded image filenames must retain

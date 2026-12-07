@@ -24,6 +24,16 @@ ENTITIES = {
 }
 
 
+# Prices and payments are stored in US dollars. Turkish screens show lira at this fixed rate,
+# which a manager sets; it never changes a stored amount.
+DEFAULT_TRY_RATE = Decimal("51.0000")
+
+
+def exchange_rate_row(c):
+    row = one(c, "SELECT currency_code, units_per_usd, updated_at FROM Exchange_Rates WHERE currency_code='TRY'")
+    return row or {"currency_code": "TRY", "units_per_usd": DEFAULT_TRY_RATE, "updated_at": None}
+
+
 def entity_get(c, entity, identifier, lock=False):
     table, key = ENTITIES[entity]
     return require(one(c, f"SELECT * FROM {table} WHERE {key}=%s" + (" FOR UPDATE" if lock else ""), (identifier,)), entity)
@@ -177,10 +187,11 @@ def attach_item_lines(c, rows):
     lines = {row["order_id"]: [] for row in rows}
     if lines:
         marks = ",".join(["%s"] * len(lines))
-        for line in all_rows(c, f"""SELECT i.order_id, i.line_number, m.item_name, i.quantity
+        for line in all_rows(c, f"""SELECT i.order_id, i.line_number, m.item_name, m.item_name_tr, i.quantity
             FROM Order_Items i JOIN Menu_Items m ON m.menu_item_id=i.menu_item_id
             WHERE i.order_id IN ({marks}) ORDER BY i.order_id, i.line_number""", tuple(lines)):
-            lines[line["order_id"]].append({"item_name": line["item_name"], "quantity": int(line["quantity"])})
+            lines[line["order_id"]].append({"item_name": line["item_name"], "item_name_tr": line.get("item_name_tr"),
+                                            "quantity": int(line["quantity"])})
     for row in rows:
         row["item_lines"] = lines[row["order_id"]]
     return rows
@@ -188,7 +199,7 @@ def attach_item_lines(c, rows):
 
 def order_details(c, identifier):
     row = require(one(c, "SELECT * FROM Orders WHERE order_id=%s", (identifier,)), "Order")
-    row["items"] = all_rows(c, """SELECT i.*, m.item_name, i.quantity*i.unit_price AS line_total
+    row["items"] = all_rows(c, """SELECT i.*, m.item_name, m.item_name_tr, i.quantity*i.unit_price AS line_total
         FROM Order_Items i JOIN Menu_Items m ON m.menu_item_id=i.menu_item_id
         WHERE i.order_id=%s ORDER BY i.line_number""", (identifier,))
     row["payments"] = all_rows(c, "SELECT * FROM Payments WHERE order_id=%s ORDER BY payment_id", (identifier,))

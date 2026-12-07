@@ -1,3 +1,6 @@
+import {itemName} from '../../backend/app/static/js/i18n.js';
+import {searchText} from '../../backend/app/static/js/menu-management.js';
+import {setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars} from '../../backend/app/static/js/core.js';
 import {translatedMap,translatedLabels} from '../../backend/app/static/js/i18n.js';
 import {categoryLabel,menuMedia} from '../../backend/app/static/js/menu-management.js';
 import {t as trText,language,locale} from '../../backend/app/static/js/i18n.js';
@@ -43,7 +46,7 @@ async function fixture(run,{admin=false,date='',rows=null,allRows=null,pageSize=
     else assert.fail('Unexpected API endpoint');
     return {status:200,ok:true,json:async()=>({data})};
   };
-  const context={translatedMap,translatedLabels,categoryLabel,menuMedia,trText,language,locale,state,admin,el,button,buttonClass,all,icon,addDays,dayShort,weekday,weekdayShort,clock,elapsedLabel,segmented,toggleClass,dotStatus,detailPanel,panelRow,listView,phoneLabel,phoneHref,empty,
+  const context={translatedMap,translatedLabels,itemName,searchText,setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars,categoryLabel,menuMedia,trText,language,locale,state,admin,el,button,buttonClass,all,icon,addDays,dayShort,weekday,weekdayShort,clock,elapsedLabel,segmented,toggleClass,dotStatus,detailPanel,panelRow,listView,phoneLabel,phoneHref,empty,
     encodeURIComponent,Map,Promise,today:()=>TODAY,nowStamp:()=>NOW,cancelReservationOpening:()=>{},
     name:r=>`${r.first_name} ${r.last_name}`,render:()=>{renders++;},
     editReservation:(row,customers,tables,initial)=>edits.push({row,initial}),

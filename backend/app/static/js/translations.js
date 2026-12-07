@@ -499,5 +499,13 @@ export const TR = {
   "reserved": "rezerve",
   "{0}–{1} of {2}": "{0}–{1} / {2}",
   "1 payment": "1 ödeme",
-  "{0} payments": "{0} ödeme"
+  "{0} payments": "{0} ödeme",
+  "Full bill": "Hesabın tamamı",
+  "Custom amount": "Özel tutar",
+  "Payment amount": "Ödeme tutarı",
+  "Exchange rate": "Döviz kuru",
+  "Exchange rate saved.": "Döviz kuru kaydedildi.",
+  "Enter a rate greater than zero with at most four decimals.": "Sıfırdan büyük, en fazla dört ondalıklı bir kur girin.",
+  "Name (English)": "Ad (İngilizce)",
+  "Name (Turkish)": "Ad (Türkçe)"
 };

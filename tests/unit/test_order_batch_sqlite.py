@@ -29,6 +29,7 @@ class Store:
           INSERT INTO Restaurant_Tables VALUES(9,1);
           INSERT INTO Orders VALUES(50,9,NULL,'OPEN',40);
           INSERT INTO Menu_Items VALUES(1,'Historical item',99,0),(2,'New item',25,1),(3,'Unavailable',30,0);
+          ALTER TABLE Menu_Items ADD COLUMN item_name_tr TEXT;
           INSERT INTO Order_Items VALUES(50,1,1,2,10,'keep notes'),(50,2,2,1,20,NULL);
           INSERT INTO Reservation_Orders VALUES(7,50);
           CREATE TRIGGER item_check BEFORE INSERT ON Order_Items

@@ -3,6 +3,7 @@ from flask import Blueprint, redirect, render_template, request, session
 from .auth import csrf_token, identity, resolve_account
 from .db import transaction
 from .errors import APIError
+from .services import DEFAULT_TRY_RATE, exchange_rate_row
 
 ui = Blueprint("ui", __name__)
 ADMIN_PAGES = {"dashboard", "customers", "menu", "employees", "reports"}
@@ -63,4 +64,8 @@ def authenticated_shell(c):
     navigation = [("Service", SERVICE_PAGES)]
     if account["account_role"] == "ADMIN":
         navigation.append(("Management", MANAGEMENT_PAGES))
-    return render_template("dashboard.html", user=identity(), navigation=navigation, csrf=csrf_token())
+    try:
+        rate = exchange_rate_row(c)["units_per_usd"]
+    except Exception:  # before migration 004 the page still opens; Turkish uses the default rate
+        rate = DEFAULT_TRY_RATE
+    return render_template("dashboard.html", user=identity(), navigation=navigation, csrf=csrf_token(), exchange_rate=rate)

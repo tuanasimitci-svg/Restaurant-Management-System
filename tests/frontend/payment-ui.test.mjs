@@ -1,3 +1,6 @@
+import {itemName} from '../../backend/app/static/js/i18n.js';
+import {searchText} from '../../backend/app/static/js/menu-management.js';
+import {setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars} from '../../backend/app/static/js/core.js';
 import {translatedMap,translatedLabels} from '../../backend/app/static/js/i18n.js';
 import {categoryLabel,menuMedia} from '../../backend/app/static/js/menu-management.js';
 import {t as trText,language,locale,setLanguage} from '../../backend/app/static/js/i18n.js';
@@ -33,7 +36,7 @@ async function fixture(run){
  const payments={50:[{payment_id:5,order_id:50,amount:'30.00',method:'CARD',paid_at:'2026-10-18T12:30:00',payment_reference:'PAY-50-01'}]};
  const report=[];
  const state={},calls=[],notices=[];let renders=0,posts=0;
- const context={translatedMap,translatedLabels,categoryLabel,menuMedia,trText,language,locale,admin:false,state,employeeId:7,el,button,buttonClass,field,values,empty,money,cents,timeLabel,clock,icon,dayShort,segmented,dotStatus,panelRow,listView,toggleClass,lineAmount,
+ const context={translatedMap,translatedLabels,itemName,searchText,setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars,categoryLabel,menuMedia,trText,language,locale,admin:false,state,employeeId:7,el,button,buttonClass,field,values,empty,money,cents,timeLabel,clock,icon,dayShort,segmented,dotStatus,panelRow,listView,toggleClass,lineAmount,
   paymentGroups,selectedPayment,paymentGroupKey,paymentGroupLabel,acceptsPayment,paymentTableHint,URLSearchParams,
   Map,Number,String,Promise,crypto:{randomUUID:()=>`synthetic-${++posts}`},
   text:(name,label,max)=>({name,label,max,required:true}),toast:(...args)=>notices.push(args),render:async()=>{renders++;},
@@ -69,7 +72,7 @@ test('every payable bill is its own button; choosing one selects it and takeaway
 }));
 test('payment posts correct order and method without employee override, prevents double submit and refreshes',async()=>fixture(async f=>{
  const view=await f.load(),form=find(view.body,'form').find(n=>n.attrs['aria-label']==='Record payment');
- const amount=find(form,'input').find(n=>n.attrs.name==='amount');amount.value='20.00';amount.events.input();
+ find(form,'button').find(b=>b.textContent==='Custom amount').click();const amount=find(form,'input').find(n=>n.attrs.name==='amount');amount.value='20.00';amount.events.input();
  assert.equal(find(form,'button').find(b=>b.attrs.type==='submit').textContent,'Record $20.00 payment');
  methodButton(form,'Card').click();
  const fresh=find(form,'form').length?form:find(view.body,'form').find(n=>n.attrs['aria-label']==='Record payment');
@@ -84,7 +87,7 @@ test('overpayment never posts and closed/cancelled/full bills are not listed',as
  f.orders.push({...f.orders[0],order_id:51,status:'CANCELLED'},{...f.orders[0],order_id:52,status:'CLOSED',balance_due:'0'},{...f.orders[0],order_id:53,status:'OPEN'});
  const view=await f.load(),form=find(view.body,'form').find(n=>n.attrs['aria-label']==='Record payment');
  assert.equal(bills(view).length,1);
- find(form,'input').find(n=>n.attrs.name==='amount').value='70.01';await form.events.submit({preventDefault(){}});
+ find(form,'button').find(b=>b.textContent==='Custom amount').click();find(form,'input').find(n=>n.attrs.name==='amount').value='70.01';await form.events.submit({preventDefault(){}});
  assert.ok(form.textContent.includes('not exceed the remaining balance'));assert.equal(f.calls.some(c=>c.options?.method==='POST'),false);
 }));
 test('ambiguous payment retries preserve original reference and payload',async()=>fixture(async f=>{
@@ -134,9 +137,29 @@ test('OPEN-only table stays selected with an explanation and no payment form',as
 test('submit label follows the amount and falls back for invalid input',async()=>fixture(async f=>{
  const view=await f.load(),form=find(view.body,'form').find(n=>n.attrs['aria-label']==='Record payment');
  const amount=find(form,'input').find(n=>n.attrs.name==='amount'),submit=find(form,'button').find(b=>b.attrs.type==='submit');
- assert.equal(submit.textContent,'Record $70.00 payment');
- amount.value='1234,5';amount.events.input();assert.equal(submit.textContent,'Record $1,234.50 payment');
+ assert.equal(submit.textContent,'Record $70.00 payment');assert.equal(amount.readOnly,true);
+ find(form,'button').find(b=>b.textContent==='Custom amount').click();assert.equal(amount.readOnly,false);
+ amount.value='12,5';amount.events.input();assert.equal(submit.textContent,'Record $12.50 payment');
+ amount.value='1234,5';amount.events.input();assert.equal(submit.textContent,'Record payment');
  amount.value='abc';amount.events.input();assert.equal(submit.textContent,'Record payment');
+}));
+test('Turkish: full bill sends the remaining dollars exactly; a custom amount is typed in lira and sent in dollars',async()=>fixture(async f=>{
+ setLanguage('tr');setExchangeRate('51');
+ try{
+  let view=await f.load(),form=find(view.body,'form').find(n=>n.attrs['aria-label']==='Ödemeyi kaydet');
+  const submit=()=>find(form,'button').find(b=>b.attrs.type==='submit');
+  assert.equal(find(form,'input').find(n=>n.attrs.name==='amount').value,'3570,00');
+  assert.equal(submit().textContent,'₺3.570,00 ödemeyi kaydet');
+  await form.events.submit({preventDefault(){}});
+  let post=f.calls.filter(c=>c.options?.method==='POST').at(-1);assert.equal(post.options.body.amount,'70.00');
+  f.calls.length=0;f.state.paymentAttempt=null;
+  view=await f.load();form=find(view.body,'form').find(n=>n.attrs['aria-label']==='Ödemeyi kaydet');
+  find(form,'button').find(b=>b.textContent==='Özel tutar').click();
+  const amount=find(form,'input').find(n=>n.attrs.name==='amount');amount.value='1.020';amount.events.input();
+  assert.equal(submit().textContent,'₺1.020,00 ödemeyi kaydet');
+  await form.events.submit({preventDefault(){}});
+  post=f.calls.filter(c=>c.options?.method==='POST').at(-1);assert.equal(post.options.body.amount,'20.00');
+ }finally{setLanguage('en');}
 }));
 test('history search narrows rows and pages 20 at a time with a range label',async()=>fixture(async f=>{
  f.context.admin=true;
