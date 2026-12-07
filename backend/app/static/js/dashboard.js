@@ -71,7 +71,7 @@ function menuEntities(rows){
   const nameField=field(text('item_name',trText('Name'),120),row?.item_name);
   const codeField=field(text('item_code',trText('Code'),30),row?.item_code);
   const priceField=field({...text('current_price',trText('Price'),20),inputmode:'decimal'},row?.current_price);
-  const priceWrap=el('div',{className:'field'},el('label',{for:'field-current_price'},trText('Price')),el('div',{className:'money-input'},el('span',{'aria-hidden':'true'},language()==='tr'?'₺':'$'),priceField.input));
+  const priceWrap=el('div',{className:'field'},el('label',{for:'field-current_price'},trText('Price')),el('div',{className:'money-input'},el('span',{'aria-hidden':'true'},'$'),priceField.input));
   const categoryField=field({name:'category',label:trText('Category'),options:[...categories.map(value=>[value,categoryLabel(value)]),[NEW_CATEGORY,trText('New category…')]]},row?categorySelection(categories,row.category):(menuState.category||categories[0]||NEW_CATEGORY));
   const newCategoryField=field({...text('new_category',trText('New category name'),60,false),max:60},'');
   const syncCategory=()=>{const custom=categoryField.input.value===NEW_CATEGORY;newCategoryField.wrapper.hidden=!custom;newCategoryField.input.required=custom;newCategoryField.input.disabled=!custom;};
@@ -662,7 +662,7 @@ async function paymentsPage(){
   if(acceptsPayment(row)){
    const employees=await request('/employee-options').catch(()=>[]);
    const amountField=field({...text('amount',trText('Amount'),24),inputmode:'decimal'},row.balance_due);
-   const amountWrap=el('div',{className:'field'},el('label',{for:'field-amount'},trText('Amount')),el('div',{className:'money-input'},el('span',{'aria-hidden':'true'},language()==='tr'?'₺':'$'),amountField.input));
+   const amountWrap=el('div',{className:'field'},el('label',{for:'field-amount'},trText('Amount')),el('div',{className:'money-input'},el('span',{'aria-hidden':'true'},'$'),amountField.input));
    let method='CASH';
    const methodGroup=el('div',{});
    const drawMethod=()=>methodGroup.replaceChildren(segmented(trText('Method'),[{value:'CASH',label:trText('Cash')},{value:'CARD',label:trText('Card')}],method,value=>{method=value;drawMethod();}));drawMethod();

@@ -63,8 +63,9 @@ export function money(value) {
   const raw = String(value ?? '0');
   const negative = raw.startsWith('-');
   const amount = cents(negative ? raw.slice(1) : raw);
+  // The restaurant is in New York: always US dollars. Turkish only changes the separators ($1.787,50).
   const tr=language()==='tr';
-  return `${negative ? '−' : ''}${tr?'₺':'$'}${(amount / 100n).toLocaleString(locale())}${tr?',':'.'}${String(amount % 100n).padStart(2, '0')}`;
+  return `${negative ? '−' : ''}$${(amount / 100n).toLocaleString(locale())}${tr?',':'.'}${String(amount % 100n).padStart(2, '0')}`;
 }
 export function today() {
   const parts = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(new Date());

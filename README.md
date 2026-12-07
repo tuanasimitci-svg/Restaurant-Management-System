@@ -15,7 +15,7 @@ Python 3 + Flask, HTML/CSS/Vanilla JavaScript, and MySQL/MariaDB. ADMIN manages 
 
 ## Language and currency display
 
-The top language selector is present on every page. English uses USD display (`$1,234.56`); Turkish uses TL/TRY display (`₺1.234,56`). The selection is stored in a browser cookie and local storage and survives navigation/reload. Unsaved form input prompts before switching languages. Dates and duration labels follow the selected language; restaurant business timestamps remain in Europe/Istanbul.
+The language selector (EN | TR) sits at the bottom of the side menu and in the top-right corner of the sign-in, password and access-denied pages. The restaurant is in New York, so amounts are always US dollars: English shows `$1,234.56`, Turkish shows `$1.234,56`. The selection is stored in a browser cookie and local storage and survives navigation/reload. Unsaved form input prompts before switching languages. Dates and duration labels follow the selected language; restaurant business timestamps remain in Europe/Istanbul.
 
 **This is display formatting, not foreign-exchange conversion.** Both languages display the same stored numeric amounts. No exchange rate, currency column, schema change or data conversion has been introduced. Do not interpret the two displays as equivalent real-world currency values. A true multicurrency accounting system would require a separately approved design.
 
