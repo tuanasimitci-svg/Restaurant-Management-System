@@ -205,7 +205,69 @@ def order_details(c, identifier):
     row["payments"] = all_rows(c, "SELECT * FROM Payments WHERE order_id=%s ORDER BY payment_id", (identifier,))
     row["paid_amount"] = sum((p["amount"] for p in row["payments"]), Decimal("0.00"))
     row["balance_due"] = row["total_amount"] - row["paid_amount"]
+    attach_payment_items(c, row)
     return row
+
+
+def attach_payment_items(c, row):
+    """Per line: how many were paid by item, by whom; per payment: its items.
+
+    A payment without Payment_Items rows (every payment before migration 005, and every
+    Full bill / Custom amount payment) is an unallocated amount: it lowers the balance only.
+    """
+    allocations = all_rows(c, """SELECT payment_id, line_number, quantity, amount FROM Payment_Items
+        WHERE order_id=%s ORDER BY payment_id, line_number""", (row["order_id"],))
+    payments = {p["payment_id"]: p for p in row["payments"]}
+    names = {}
+    ids = sorted({payments[a["payment_id"]].get("employee_id") for a in allocations} - {None})
+    if ids:
+        names = {e["employee_id"]: e for e in all_rows(c, "SELECT employee_id, first_name, last_name FROM Employees WHERE employee_id IN ("
+                                                      + ",".join(["%s"] * len(ids)) + ")", tuple(ids))}
+    by_line, by_payment = {}, {}
+    for a in allocations:
+        payment = payments[a["payment_id"]]
+        person = names.get(payment.get("employee_id"), {})
+        by_line.setdefault(a["line_number"], []).append({
+            "payment_id": a["payment_id"], "method": payment.get("method"), "paid_at": payment.get("paid_at"),
+            "quantity": int(a["quantity"]), "employee_first_name": person.get("first_name"),
+            "employee_last_name": person.get("last_name")})
+        by_payment.setdefault(a["payment_id"], []).append(
+            {"line_number": a["line_number"], "quantity": int(a["quantity"]), "amount": a["amount"]})
+    for item in row["items"]:
+        paid = sum(p["quantity"] for p in by_line.get(item["line_number"], []))
+        item["paid_quantity"] = paid
+        item["remaining_quantity"] = int(item["quantity"]) - paid
+        item["payments"] = by_line.get(item["line_number"], [])
+    for payment in row["payments"]:
+        payment["items"] = by_payment.get(payment["payment_id"], [])
+    allocated = sum((a["amount"] for a in allocations), Decimal("0.00"))
+    row["unallocated_paid"] = row["paid_amount"] - allocated
+    return row
+
+
+def item_payment_amount(c, order_id, items):
+    """Lock the order lines and price the selection in exact cents (never from the client).
+
+    Raises a conflict when a line is gone or more is selected than is left to pay.
+    """
+    lines = {r["line_number"]: r for r in all_rows(c, """SELECT line_number, quantity, unit_price FROM Order_Items
+        WHERE order_id=%s ORDER BY line_number FOR UPDATE""", (order_id,))}
+    paid = {r["line_number"]: int(r["paid"]) for r in all_rows(c, """SELECT line_number, SUM(quantity) AS paid
+        FROM Payment_Items WHERE order_id=%s GROUP BY line_number""", (order_id,))}
+    amount = Decimal("0.00")
+    for item in items:
+        line = lines.get(item["line_number"])
+        if line is None:
+            conflict(public("The bill changed. Select the items again."))
+        if item["quantity"] > int(line["quantity"]) - paid.get(item["line_number"], 0):
+            conflict(public("More items were selected than are left to pay. Select them again."))
+        amount += item["quantity"] * line["unit_price"]
+    return amount.quantize(Decimal("0.01")), {line: row["unit_price"] for line, row in lines.items()}
+
+
+def payment_item_pairs(c, payment_id):
+    return sorted((r["line_number"], int(r["quantity"])) for r in all_rows(
+        c, "SELECT line_number, quantity FROM Payment_Items WHERE payment_id=%s", (payment_id,)))
 
 
 def open_order(c, identifier):
@@ -281,6 +343,7 @@ def transition_order(c, identifier, action):
 
 def record_payment(c, data):
     data = dict(data)
+    items = data.pop("items", None)
     missing = object()
     expected_table_id = data.pop("expected_table_id", missing)
     row = order_lock(c, data["order_id"])
@@ -288,7 +351,9 @@ def record_payment(c, data):
         conflict(public("The order does not match the selected table. Select the current bill again."))
     existing = one(c, "SELECT * FROM Payments WHERE payment_reference=%s FOR UPDATE", (data["payment_reference"],))
     if existing:
-        if all(existing[key] == data[key] for key in ("order_id", "employee_id", "amount", "method")):
+        # A replay must repeat the same items too; a lost response never records a second payment.
+        if all(existing[key] == data[key] for key in ("order_id", "employee_id", "amount", "method")) and \
+                payment_item_pairs(c, existing["payment_id"]) == sorted((i["line_number"], i["quantity"]) for i in items or ()):
             return existing, False
         conflict("Payment reference was used with a different payload")
     if row["status"] != "BILLED":
@@ -296,9 +361,22 @@ def record_payment(c, data):
     employee(c, data["employee_id"], ("MANAGER", "WAITER", "CASHIER"))
     payments = all_rows(c, "SELECT amount FROM Payments WHERE order_id=%s FOR UPDATE", (data["order_id"],))
     paid = sum((p["amount"] for p in payments), Decimal("0.00"))
+    prices = {}
+    if items:
+        # The server prices the items; a different client amount means the screen was stale.
+        priced, prices = item_payment_amount(c, data["order_id"], items)
+        if data["amount"] != priced:
+            conflict(public("The selected items changed. Select them again."))
+        if data["amount"] > row["total_amount"] - paid:
+            # Only possible after amount payments: those lower the balance but no line.
+            conflict(public("The selected items cost more than the remaining balance. Pay the rest with Custom amount."))
     if data["amount"] > row["total_amount"] - paid:
         conflict("Payment exceeds the outstanding balance")
     identifier = insert(c, "Payments", data)
+    for item in items or ():
+        # The BEFORE INSERT trigger re-checks every rule; the order is still BILLED here.
+        insert(c, "Payment_Items", {"payment_id": identifier, "order_id": data["order_id"], "line_number": item["line_number"],
+                                    "quantity": item["quantity"], "amount": item["quantity"] * prices[item["line_number"]]})
     if paid + data["amount"] == row["total_amount"]:
         c.execute("UPDATE Orders SET status='CLOSED', closed_at=CURRENT_TIMESTAMP WHERE order_id=%s", (data["order_id"],))
         c.execute("""UPDATE Reservations r JOIN Reservation_Orders x ON x.reservation_id=r.reservation_id

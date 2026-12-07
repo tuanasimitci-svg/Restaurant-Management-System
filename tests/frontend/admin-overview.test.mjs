@@ -32,9 +32,13 @@ test('period presets use inclusive Istanbul calendar days and the shared Turkish
  assert.equal(presetRange('month','2026-10-22').start,'2026-10-01');assert.equal(presetRange('today','2026-10-22').end,'2026-10-22');
  assert.equal(dashboardMoney('1234.56'),'$1,234.56');
 });
-test('small categories become Other without losing a cent or exceeding six slices',()=>{
+test('the seven menu categories each keep their own bar, even small ones (no Other)',()=>{
+ const rows=['Grills','Drinks','Soups','Desserts','Pide','Starters','Salads'].map((category,i)=>({category,revenue:['385.56','114.75','53.30','45.90','38.25','36.00','26.00'][i]}));
+ const grouped=groupedCategories(rows);assert.equal(grouped.length,7);assert.ok(!grouped.some(r=>r.category==='Other'));
+});
+test('a long list of small categories becomes Other without losing a cent or exceeding eight bars',()=>{
  const rows=Array.from({length:12},(_,i)=>({category:`Category ${i}`,revenue:i?'0.01':'100.00'}));
- const grouped=groupedCategories(rows);assert.ok(grouped.length<=6);assert.ok(grouped.some(r=>r.category==='Other'));
+ const grouped=groupedCategories(rows);assert.ok(grouped.length<=8);assert.ok(grouped.some(r=>r.category==='Other'));
  assert.equal(grouped.reduce((s,r)=>s+cents(r.revenue),0n),rows.reduce((s,r)=>s+cents(r.revenue),0n));
  assert.doesNotThrow(()=>validateSnapshot(snapshot()));const broken=snapshot();broken.categories[0].revenue='99.99';assert.throws(()=>validateSnapshot(broken),/does not match the total/);
 });

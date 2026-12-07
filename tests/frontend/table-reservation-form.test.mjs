@@ -1,4 +1,5 @@
 import {itemName} from '../../backend/app/static/js/i18n.js';
+import {payableLines,clampSelection,selectionDollars,selectionItems,allRemaining,paidNote} from '../../backend/app/static/js/item-payments.js';
 import {searchText} from '../../backend/app/static/js/menu-management.js';
 import {setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars} from '../../backend/app/static/js/core.js';
 import {translatedMap,translatedLabels} from '../../backend/app/static/js/i18n.js';
@@ -90,7 +91,7 @@ async function fixture(run,{admin=false,selectedDate=date,capacity=4}={}){
     assert.fail('Unexpected request '+url);
   };
   const state={reservationDate:selectedDate,reservationOpening:false,generation:0};
-  const context={translatedMap,translatedLabels,itemName,searchText,setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars,categoryLabel,menuMedia,trText,language,locale,empty,dotStatus,detailPanel,panelRow,listView,phoneLabel,phoneHref,dayShort,weekdayShort,buttonClass,sheetFocus,toggleClass,sumAmounts,lineAmount,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,editOrder:async()=>{},state,admin,el,button,all,addDays,timeLabel,request,formDialog,dialogIsBusy,document,Intl,Date:FixedDate,Promise,Map,encodeURIComponent,
+  const context={translatedMap,translatedLabels,payableLines,clampSelection,selectionDollars,selectionItems,allRemaining,paidNote,itemName,searchText,setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars,categoryLabel,menuMedia,trText,language,locale,empty,dotStatus,detailPanel,panelRow,listView,phoneLabel,phoneHref,dayShort,weekdayShort,buttonClass,sheetFocus,toggleClass,sumAmounts,lineAmount,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,editOrder:async()=>{},state,admin,el,button,all,addDays,timeLabel,request,formDialog,dialogIsBusy,document,Intl,Date:FixedDate,Promise,Map,encodeURIComponent,
     today:()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'}).format(new FixedDate()),
     titles:{customers:'Customers',reservations:'Reservations'},toast:(...a)=>toasts.push(a),
     table:(headers,rows)=>el('div',{},rows.flat()),status:v=>v,

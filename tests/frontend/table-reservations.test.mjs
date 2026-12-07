@@ -1,4 +1,5 @@
 import {itemName} from '../../backend/app/static/js/i18n.js';
+import {payableLines,clampSelection,selectionDollars,selectionItems,allRemaining,paidNote} from '../../backend/app/static/js/item-payments.js';
 import {searchText} from '../../backend/app/static/js/menu-management.js';
 import {setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars} from '../../backend/app/static/js/core.js';
 import {translatedMap,translatedLabels} from '../../backend/app/static/js/i18n.js';
@@ -65,7 +66,7 @@ async function fixture(run,{admin=false,date=day,tables=[tableRow()],reservation
     else assert.fail('Unexpected endpoint '+u.pathname);
     return {status:200,ok:true,json:async()=>({data:rows.slice(offset,offset+limit)})};
   };
-  const context={translatedMap,translatedLabels,itemName,searchText,setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars,categoryLabel,menuMedia,trText,language,locale,dotStatus,detailPanel,panelRow,listView,phoneLabel,phoneHref,dayShort,weekdayShort,buttonClass,sheetFocus,toggleClass,sumAmounts,lineAmount,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,editOrder:async()=>{},admin,state,el,button,all,request,panel,empty,money,cents,infoDialog,closeDialog,dialogIsBusy,label:(text,value)=>el('div',{},text,value),addDays,Intl,Date:FixedDate,Promise,Map,encodeURIComponent,
+  const context={translatedMap,translatedLabels,payableLines,clampSelection,selectionDollars,selectionItems,allRemaining,paidNote,itemName,searchText,setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars,categoryLabel,menuMedia,trText,language,locale,dotStatus,detailPanel,panelRow,listView,phoneLabel,phoneHref,dayShort,weekdayShort,buttonClass,sheetFocus,toggleClass,sumAmounts,lineAmount,dayMonth,icon,segmented,nowStamp,clock,elapsedLabel,editOrder:async()=>{},admin,state,el,button,all,request,panel,empty,money,cents,infoDialog,closeDialog,dialogIsBusy,label:(text,value)=>el('div',{},text,value),addDays,Intl,Date:FixedDate,Promise,Map,encodeURIComponent,
     today:()=>day,timeLabel:v=>v,name:r=>`${r.first_name} ${r.last_name}`,status:v=>v,
     table,go:p=>el('a',{href:`/${p}`},p),
     render:()=>{renders++;},createOrder:async id=>effects.push(['createOrder',id]),
@@ -292,4 +293,21 @@ test('open order offers Hesabı hazırla and Ürün ekle; a billed order offers 
   },{tables:[tableRow(1,{is_occupied:1}),tableRow(2,{is_occupied:1})],orders:[
     {order_id:101,table_id:1,status:'OPEN',total_amount:'10.00',paid_amount:'0',balance_due:'10.00'},
     {order_id:102,table_id:2,status:'BILLED',total_amount:'20.00',paid_amount:'5.00',balance_due:'15.00'}]});
+});
+
+test('a billed table offers Pay by items, which opens the same bill on Payments with By items selected',async()=>{
+  await fixture(async f=>{
+    const view=await f.load();
+    await openTile(view,0);
+    const byItems=panelButton(view,'Pay by items');assert.ok(byItems,'billed bill with unpaid lines offers Pay by items');
+    assert.ok(byItems.className.includes('secondary'));
+    await byItems.events.click();
+    assert.equal(f.state.paymentMode,'items');assert.equal(f.state.paymentGroup,'table:2');
+    assert.deepEqual(structuredClone(f.effects.at(-1)),['navigate',{},'','/payments?table_id=2']);
+    await openTile(view,1);
+    assert.ok(panelButton(view,'Take payment'));assert.equal(panelButton(view,'Pay by items'),undefined,'every line already paid by item');
+  },{tables:[tableRow(2,{is_occupied:1}),tableRow(3,{is_occupied:1})],orders:[
+    {order_id:102,table_id:2,status:'BILLED',total_amount:'20.00',paid_amount:'5.00',balance_due:'15.00'},
+    {order_id:103,table_id:3,status:'BILLED',total_amount:'20.00',paid_amount:'10.00',balance_due:'10.00',
+     items:[{line_number:1,item_name:'Paid item',quantity:2,unit_price:'5.00',line_total:'10.00',paid_quantity:2,remaining_quantity:0}]}]});
 });

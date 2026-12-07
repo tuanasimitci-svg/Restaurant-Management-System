@@ -13,6 +13,8 @@ erDiagram
     Menu_Items ||--o{ Order_Items : appears_in
     Orders ||--o{ Payments : receives
     Employees ||--o{ Payments : records
+    Payments ||--o{ Payment_Items : covers
+    Order_Items ||--o{ Payment_Items : paid_by
     Reservations ||--o| Reservation_Orders : fulfills
     Orders ||--o| Reservation_Orders : originates_from
     Customers {
@@ -93,6 +95,13 @@ erDiagram
       string method
       string payment_reference UK
       datetime paid_at
+    }
+    Payment_Items {
+      bigint payment_id PK,FK
+      bigint order_id PK,FK
+      smallint line_number PK,FK
+      smallint quantity
+      decimal amount
     }
     Reservation_Orders {
       bigint reservation_id PK,FK

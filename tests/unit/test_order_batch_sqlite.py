@@ -26,6 +26,8 @@ class Store:
           CREATE TABLE Order_Items (order_id INTEGER, line_number INTEGER, menu_item_id INTEGER REFERENCES Menu_Items, quantity INTEGER, unit_price NUMERIC DEFAULT 0, notes TEXT, PRIMARY KEY(order_id,line_number));
           CREATE TABLE Payments (payment_id INTEGER PRIMARY KEY, order_id INTEGER, amount NUMERIC);
           CREATE TABLE Reservation_Orders (reservation_id INTEGER PRIMARY KEY, order_id INTEGER);
+          CREATE TABLE Payment_Items (payment_id INTEGER, order_id INTEGER, line_number INTEGER, quantity INTEGER, amount NUMERIC, PRIMARY KEY(payment_id,order_id,line_number));
+          CREATE TABLE Employees (employee_id INTEGER PRIMARY KEY, first_name TEXT, last_name TEXT, role TEXT, is_active INTEGER);
           INSERT INTO Restaurant_Tables VALUES(9,1);
           INSERT INTO Orders VALUES(50,9,NULL,'OPEN',40);
           INSERT INTO Menu_Items VALUES(1,'Historical item',99,0),(2,'New item',25,1),(3,'Unavailable',30,0);

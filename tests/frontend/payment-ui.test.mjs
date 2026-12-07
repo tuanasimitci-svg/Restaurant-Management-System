@@ -1,4 +1,5 @@
 import {itemName} from '../../backend/app/static/js/i18n.js';
+import {payableLines,clampSelection,selectionDollars,selectionItems,allRemaining,paidNote} from '../../backend/app/static/js/item-payments.js';
 import {searchText} from '../../backend/app/static/js/menu-management.js';
 import {setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars} from '../../backend/app/static/js/core.js';
 import {translatedMap,translatedLabels} from '../../backend/app/static/js/i18n.js';
@@ -36,7 +37,7 @@ async function fixture(run){
  const payments={50:[{payment_id:5,order_id:50,amount:'30.00',method:'CARD',paid_at:'2026-10-18T12:30:00',payment_reference:'PAY-50-01'}]};
  const report=[];
  const state={},calls=[],notices=[];let renders=0,posts=0;
- const context={translatedMap,translatedLabels,itemName,searchText,setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars,categoryLabel,menuMedia,trText,language,locale,admin:false,state,employeeId:7,el,button,buttonClass,field,values,empty,money,cents,timeLabel,clock,icon,dayShort,segmented,dotStatus,panelRow,listView,toggleClass,lineAmount,
+ const context={translatedMap,translatedLabels,payableLines,clampSelection,selectionDollars,selectionItems,allRemaining,paidNote,itemName,searchText,setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars,categoryLabel,menuMedia,trText,language,locale,admin:false,state,employeeId:7,el,button,buttonClass,field,values,empty,money,cents,timeLabel,clock,icon,dayShort,segmented,dotStatus,panelRow,listView,toggleClass,lineAmount,
   paymentGroups,selectedPayment,paymentGroupKey,paymentGroupLabel,acceptsPayment,paymentTableHint,URLSearchParams,
   Map,Number,String,Promise,crypto:{randomUUID:()=>`synthetic-${++posts}`},
   text:(name,label,max)=>({name,label,max,required:true}),toast:(...args)=>notices.push(args),render:async()=>{renders++;},
@@ -160,6 +161,75 @@ test('Turkish: full bill sends the remaining dollars exactly; a custom amount is
   await form.events.submit({preventDefault(){}});
   post=f.calls.filter(c=>c.options?.method==='POST').at(-1);assert.equal(post.options.body.amount,'20.00');
  }finally{setLanguage('en');}
+}));
+// Item-based payments: Lahmacun fully paid by card (Büşra), soup unpaid, 1 of 4 teas paid in cash (Yusuf).
+const ITEM_LINES=[
+ {line_number:1,item_name:'Lahmacun',item_name_tr:'Lahmacun',quantity:2,unit_price:'15.00',line_total:'30.00',paid_quantity:2,remaining_quantity:0,payments:[{method:'CARD',employee_first_name:'Büşra',quantity:2}]},
+ {line_number:2,item_name:'Lentil Soup',item_name_tr:'Mercimek Çorbası',quantity:3,unit_price:'9.50',line_total:'28.50',paid_quantity:0,remaining_quantity:3,payments:[]},
+ {line_number:3,item_name:'Turkish Tea',item_name_tr:'Çay',quantity:4,unit_price:'4.00',line_total:'16.00',paid_quantity:1,remaining_quantity:3,payments:[{method:'CASH',employee_first_name:'Yusuf',quantity:1}]}];
+function itemBill(f,{paid='34.00',balance='40.50'}={}){
+ Object.assign(f.orders[0],{total_amount:'74.50',paid_amount:paid,balance_due:balance});
+ const base=f.context.request;
+ f.context.request=async(path,options)=>{if(path==='/orders/50'){f.calls.push({path});return {...f.orders[0],items:structuredClone(ITEM_LINES),payments:[]};}return base(path,options);};
+}
+const payForm=(view,label='Record payment')=>find(view.body,'form').find(n=>n.attrs['aria-label']===label);
+const byLabel=(node,test)=>find(node,'button').find(b=>test(b.attrs['aria-label']||''));
+const lineRow=(view,text)=>find(view.body,'li').find(li=>li.textContent.includes(text));
+test('By items: paid lines are muted with who paid; steppers stop at the remaining quantity; the exact dollars and lines are sent',async()=>fixture(async f=>{
+ itemBill(f);const view=await f.load(),form=payForm(view);
+ assert.deepEqual(find(form,'button').filter(b=>b.attrs['aria-pressed']!==undefined).map(b=>b.textContent).slice(0,3),['Full bill','By items','Custom amount']);
+ const paidRow=lineRow(view,'Lahmacun');assert.equal(paidRow.className,'is-paid');assert.ok(paidRow.textContent.includes('Paid · Card · Büşra'));
+ assert.ok(lineRow(view,'Turkish Tea').textContent.includes('1 of 4 paid · Cash · Yusuf'));
+ find(form,'button').find(b=>b.textContent==='By items').click();
+ assert.equal(byLabel(view.body,l=>l==='Increase Lahmacun quantity'),undefined,'a fully paid line has no stepper');
+ assert.ok(lineRow(view,'Lentil Soup').textContent.includes('3 left · $9.50 each'));
+ const submit=()=>find(form,'button').find(b=>b.attrs.type==='submit');
+ assert.equal(submit().textContent,'Record payment');assert.ok(form.textContent.includes('Select the items to pay.'));
+ for(let i=0;i<2;i++)byLabel(view.body,l=>l==='Increase Lentil Soup quantity').click();
+ for(let i=0;i<5;i++){const plus=byLabel(view.body,l=>l==='Increase Turkish Tea quantity');if(!plus.disabled)plus.click();}
+ assert.ok(byLabel(view.body,l=>l==='Increase Turkish Tea quantity').disabled,'stops at 3 left');
+ byLabel(view.body,l=>l==='Decrease Turkish Tea quantity').click();byLabel(view.body,l=>l==='Decrease Turkish Tea quantity').click();
+ assert.equal(find(form,'input').find(n=>n.attrs.name==='amount').value,'23.00');
+ assert.equal(submit().textContent,'Record $23.00 payment');
+ assert.equal(lineRow(view,'Lentil Soup').className,'is-picking is-selected');
+ await form.events.submit({preventDefault(){}});
+ const post=f.calls.filter(c=>c.options?.method==='POST').at(-1).options.body;
+ assert.equal(post.amount,'23.00');assert.deepEqual(post.items,[{line_number:2,quantity:2},{line_number:3,quantity:1}]);assert.equal(post.order_id,50);
+}));
+test('By items after an amount payment: items that cost more than the balance are refused with a hint, nothing is posted',async()=>fixture(async f=>{
+ itemBill(f,{paid:'54.50',balance:'20.00'});const view=await f.load(),form=payForm(view);
+ find(form,'button').find(b=>b.textContent==='By items').click();
+ find(form,'button').find(b=>b.textContent==='Select everything left').click();
+ assert.ok(form.textContent.includes('Pay the rest with Custom amount'));
+ assert.equal(find(form,'button').find(b=>b.attrs.type==='submit').textContent,'Record payment');
+ await form.events.submit({preventDefault(){}});assert.equal(f.calls.some(c=>c.options?.method==='POST'),false);
+ find(form,'button').find(b=>b.textContent==='Clear selection').click();
+ byLabel(view.body,l=>l==='Increase Lentil Soup quantity').click();
+ assert.equal(find(form,'button').find(b=>b.attrs.type==='submit').textContent,'Record $9.50 payment');
+}));
+test('Turkish By items shows lira and Turkish names, and sends the exact dollar price of the lines',async()=>fixture(async f=>{
+ setLanguage('tr');setExchangeRate('51');
+ try{
+  itemBill(f);const view=await f.load(),form=payForm(view,'Ödemeyi kaydet');
+  assert.ok(lineRow(view,'Lahmacun').textContent.includes('Ödendi · Kart · Büşra'));
+  find(form,'button').find(b=>b.textContent==='Ürüne göre').click();
+  assert.ok(lineRow(view,'Mercimek Çorbası').textContent.includes('3 kaldı · tanesi ₺484,50'));
+  byLabel(view.body,l=>l==='Mercimek Çorbası adedini artır').click();
+  assert.equal(find(form,'button').find(b=>b.attrs.type==='submit').textContent,'₺484,50 ödemeyi kaydet');
+  assert.equal(find(form,'input').find(n=>n.attrs.name==='amount').value,'484,50');
+  await form.events.submit({preventDefault(){}});
+  const post=f.calls.filter(c=>c.options?.method==='POST').at(-1).options.body;
+  assert.equal(post.amount,'9.50');assert.deepEqual(post.items,[{line_number:2,quantity:1}]);
+ }finally{setLanguage('en');}
+}));
+test('opening from the table panel selects By items; a bill with every line paid by item offers no By items',async()=>fixture(async f=>{
+ itemBill(f);f.state.paymentMode='items';let view=await f.load();
+ assert.equal(find(payForm(view),'button').find(b=>b.textContent==='By items').attrs['aria-pressed'],'true');
+ assert.equal(f.state.paymentMode,null);
+ view=await f.load();assert.equal(find(payForm(view),'button').find(b=>b.textContent==='Full bill').attrs['aria-pressed'],'true');
+ ITEM_LINES.forEach(l=>{l._remaining=l.remaining_quantity;l.remaining_quantity=0;});
+ try{view=await f.load();assert.equal(find(payForm(view),'button').some(b=>b.textContent==='By items'),false);}
+ finally{ITEM_LINES.forEach(l=>{l.remaining_quantity=l._remaining;delete l._remaining;});}
 }));
 test('history search narrows rows and pages 20 at a time with a range label',async()=>fixture(async f=>{
  f.context.admin=true;

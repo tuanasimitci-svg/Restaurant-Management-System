@@ -507,5 +507,18 @@
   "Exchange rate saved.": "Döviz kuru kaydedildi.",
   "Enter a rate greater than zero with at most four decimals.": "Sıfırdan büyük, en fazla dört ondalıklı bir kur girin.",
   "Name (English)": "Ad (İngilizce)",
-  "Name (Turkish)": "Ad (Türkçe)"
+  "Name (Turkish)": "Ad (Türkçe)",
+  "By items": "Ürüne göre",
+  "Pay by items": "Ürüne göre öde",
+  "Select the items to pay.": "Ödenecek ürünleri seçin.",
+  "The selected items cost more than the remaining balance. Pay the rest with Custom amount.": "Seçilen ürünler kalan tutardan fazla. Kalanı Özel tutar ile alın.",
+  "{0} of {1} paid": "{0}/{1} ödendi",
+  "{0} left · {1} each": "{0} kaldı · tanesi {1}",
+  "Select everything left": "Kalanların hepsini seç",
+  "Clear selection": "Seçimi temizle",
+  "Paid · {0}": "Ödendi · {0}",
+  "Paid in full": "Ödendi",
+  "The bill changed. Select the items again.": "Hesap değişti. Ürünleri yeniden seçin.",
+  "More items were selected than are left to pay. Select them again.": "Ödenecek olandan fazla ürün seçildi. Yeniden seçin.",
+  "The selected items changed. Select them again.": "Seçilen ürünler değişti. Yeniden seçin."
 }

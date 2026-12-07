@@ -2735,3 +2735,81 @@ dialog[data-layout="order"] #dialog-body {
 .pay-mode {
   margin-bottom: var(--space-3);
 }
+
+/* Item-based payment (By items): per-line remaining quantity and stepper; paid lines muted */
+.pay-line-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pay-line-sub,
+.pay-line-note {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.pay-lines li.is-paid {
+  color: var(--text-faint);
+}
+.pay-lines li.is-paid .pay-line-note {
+  color: var(--text-muted);
+}
+.pay-lines li.is-picking {
+  grid-template-columns: minmax(0, 1fr) auto minmax(72px, auto);
+  align-items: center;
+}
+.pay-lines li.is-selected {
+  background: var(--turquoise-tint);
+  margin: 0 calc(-1 * var(--space-2));
+  padding-left: var(--space-2);
+  padding-right: var(--space-2);
+  border-radius: var(--radius-md);
+}
+.pay-lines li.is-picking > .num {
+  text-align: right;
+}
+.pay-step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.pay-step .button {
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0;
+}
+.pay-step .num {
+  min-width: 1.5em;
+  text-align: center;
+}
+.pay-pick-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: calc(-1 * var(--space-3)) 0 0 calc(-1 * var(--space-2));
+}
+.pay-pick-tools[hidden],
+.pay-hint[hidden] {
+  display: none;
+}
+.pay-hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.pay-hint.is-error {
+  color: var(--danger-text);
+}
+@media (max-width: 768px) {
+  .pay-lines li.is-picking {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name name" "step amount";
+    row-gap: var(--space-2);
+  }
+  .pay-lines li.is-picking > .pay-line-name { grid-area: name; }
+  .pay-lines li.is-picking > .pay-step { grid-area: step; }
+  .pay-lines li.is-picking > .num { grid-area: amount; }
+  .pay-mode .seg { width: 100%; }
+  .pay-mode .seg button { flex: 1 1 auto; }
+}

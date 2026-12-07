@@ -68,7 +68,7 @@ The SQL files in this export are source definitions and synthetic examples, **no
 - Existing database: configure the connection only. **Do not rerun schema, seed or migrations.**
 - New isolated installation: follow `docs/TEAM_BASELINE_SETUP.md` and `DATABASE_SETUP.md`; use `tools/install_baseline.py` in its default check mode first. It refuses an existing database. Choose the schema for your actual engine.
 - Migrations 001–003 are conditional; the baseline already includes their required structure. Inspect status/preflight checks before applying anything.
-- Incomplete itemized payments/migration 004 are not included or applied.
+- Item-based payments (migration 005, `Payment_Items`) split a bill by order lines; amount payments keep working.
 - MySQL 8/macOS have not been live-tested by this local bilingual change; MariaDB tests do not certify them.
 
 ## Verification

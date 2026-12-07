@@ -2,6 +2,7 @@ import {t as trText,language,translatedMap,translatedLabels,locale,itemName} fro
 import {createDashboard} from './admin-overview.js';
 import {createReportsPage} from './admin-reporting.js';
 import {paymentGroups,selectedPayment,paymentGroupKey,paymentGroupLabel,acceptsPayment,paymentTableHint} from './payment-management.js';
+import {payableLines,clampSelection,selectionDollars,selectionItems,allRemaining,paidNote} from './item-payments.js';
 import {filterOrders,previewTotal,orderPayload,orderCategory,orderCategories,productCard,editPayload,editPreview,lineAmount} from './order-management.js';
 import {el,money,cents,setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars,today,addDays,timeLabel,status,request,all,button,buttonClass,empty,panel,table,toast,field,values,formDialog,confirmDialog,closeDialog,dialogIsBusy,infoDialog,icon,headerStamp,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,segmented,toggleClass,sumAmounts,sheetFocus,dotStatus,personCell,moreMenu,detailPanel,panelRow,listView,phoneLabel,phoneHref,dayShort,weekdayShort} from './core.js';
 import {NEW_CATEGORY,categoryLabel,menuMedia,categorySelection,imageUploadFailureMessage,menuCategories,menuItemMatches,resolveCategory,searchText} from './menu-management.js';
@@ -215,10 +216,10 @@ async function reserveTable(tableId,trigger=null){
 function createTable(){
  cancelReservationOpening();formDialog(trText('Add table'),[numeric('table_number',trText('Table number'),1,65535),numeric('capacity',trText('Capacity'),1,100),checkbox('is_active',trText('Active'))],{capacity:4,is_active:true},data=>mutate('/tables','POST',data));
 }
-async function openTablePayments(tableId,tableNumber){
+async function openTablePayments(tableId,tableNumber,mode=null){
  if(dialogIsBusy())return;
  cancelReservationOpening();closeDialog();
- state.paymentGroup=`table:${tableId}`;state.paymentOrder=null;state.paymentHint=null;
+ state.paymentGroup=`table:${tableId}`;state.paymentOrder=null;state.paymentHint=null;state.paymentMode=mode;
  state.paymentTableContext={table_id:tableId,table_number:tableNumber};
  history.pushState({},'',`/payments?table_id=${tableId}`);await render();
 }
@@ -307,7 +308,9 @@ async function floor(){const TABLE_FILTERS=[['all',trText('All')],['occupied',tr
    const billed=visible.find(row=>!row.error&&row.status==='BILLED'&&cents(row.balance_due)>0n);
    const prepare=open?button(trText('Prepare bill'),()=>confirmDialog(trText('Prepare bill'),trText('Items can no longer be changed. Continue?'),()=>mutate(`/orders/${open.order_id}/bill`,'POST',{})),'primary'):null;
    const pay=billed?button(trText('Take payment'),()=>openTablePayments(t.table_id,t.table_number),open?'secondary':'primary'):null;
-   actions.replaceChildren(...[prepare,pay,open?button(trText('Add items'),()=>editOrder(open.order_id),'secondary','plus'):null].filter(Boolean));
+   // Same item-based flow as on Payments: opens that bill with "By items" selected.
+   const byItems=billed&&payableLines(billed).length?button(trText('Pay by items'),()=>openTablePayments(t.table_id,t.table_number,'items'),'secondary'):null;
+   actions.replaceChildren(...[prepare,pay,byItems,open?button(trText('Add items'),()=>editOrder(open.order_id),'secondary','plus'):null].filter(Boolean));
   }catch(error){box.replaceChildren(el('p',{role:'alert',className:'form-error'},trText("Could not load orders: {0}", [error.message])),button(trText('Try again'),()=>loadTableOrders(t,box,actions)));}
  }
  function orderBlock(row){
@@ -667,6 +670,7 @@ async function paymentHistorySection(orders){
  return section;
 }
 async function paymentsPage(){
+ const requestedMode=state.paymentMode;state.paymentMode=null;
  const orders=await all('/orders'),groups=paymentGroups(orders),bills=groups.flatMap(g=>g.orders);
  if(state.paymentAttempt){
   const attempt=state.paymentAttempt,error=el('p',{role:'alert',className:'form-error'});let busy=false;
@@ -690,25 +694,61 @@ async function paymentsPage(){
   if(row.order_id!==selected.order_id||paymentGroupKey(row)!==paymentGroupKey(selected))throw new Error(trText('Bill details do not match the selected table. Refresh the page.'));
   const previous=await all(`/payments?order_id=${row.order_id}`),receivers=await paymentHistoryTable(previous);
   const title=trText("{0} · Order #{1}", [paymentGroupLabel(row.table_id==null?row:{...row,table_number:row.table_number??selected.table_number}), row.order_id]);
+  // Item-based payment: offered while some line still has something left to pay.
+  const payable=acceptsPayment(row)&&payableLines(row).length>0;
+  let mode=requestedMode==='items'&&payable?'items':'full',selection=new Map(),onSelection=()=>{};
+  const lineList=el('ul',{className:'line-items pay-lines'});
+  const drawLines=()=>lineList.replaceChildren(...row.items.map(payLine));
+  function payLine(item){
+   const remaining=Number(item.remaining_quantity??item.quantity),note=paidNote(item,paymentMethodLabel),label=itemName(item)||trText('Item');
+   const noteNode=note?el('span',{className:'pay-line-note'},note):null;
+   if(mode==='items'&&remaining>0){
+    const qty=selection.get(item.line_number)||0;
+    const set=q=>{selection=clampSelection(row,new Map([...selection,[item.line_number,q]]));drawLines();onSelection();};
+    const minus=button(null,()=>set(qty-1),'ghost','minus'),plus=button(null,()=>set(qty+1),'ghost','plus');
+    minus.setAttribute('aria-label',trText('Decrease {0} quantity',[label]));plus.setAttribute('aria-label',trText('Increase {0} quantity',[label]));
+    minus.disabled=qty<=0;plus.disabled=qty>=remaining;
+    return el('li',{className:`is-picking${qty?' is-selected':''}`},
+     el('span',{className:'pay-line-name'},el('span',{},label),el('span',{className:'pay-line-sub'},trText('{0} left · {1} each',[remaining,money(item.unit_price)])),noteNode),
+     el('span',{className:'composer-step pay-step'},minus,el('span',{className:'num'},String(qty)),plus),
+     el('span',{className:'num'},money(lineAmount({unit_price:item.unit_price,quantity:qty}))));
+   }
+   return el('li',{className:remaining===0&&Number(item.paid_quantity)>0?'is-paid':null},el('span',{className:'line-qty'},`${item.quantity}×`),el('span',{className:'pay-line-name'},el('span',{},label),noteNode),el('span',{className:'num'},money(lineAmount(item))));
+  }
+  drawLines();
   const summary=el('div',{className:'bill-summary'},
    el('div',{className:'panel-head'},el('h3',{className:'bill-title'},title),el('a',{href:'/orders',className:'text-button',onclick:()=>{state.order=row.order_id;}},trText('View order'))),
-   el('ul',{className:'line-items'},row.items.map(item=>el('li',{},el('span',{className:'line-qty'},`${item.quantity}×`),el('span',{},itemName(item)||trText('Item')),el('span',{className:'num'},money(lineAmount(item)))))),
+   lineList,
    el('div',{className:'panel-totals'},panelRow(trText('Total'),el('span',{className:'num'},money(row.total_amount))),
     previous.map((p,i)=>panelRow(`${trText('Paid')} · ${paymentMethodLabel(p.method)}, ${clock(p.paid_at)}${receivers[i]?`, ${receivers[i]}`:''}`,el('span',{className:'num'},`−${money(p.amount)}`)))),
    el('div',{className:'panel-totals'},panelRow(trText('Remaining'),el('span',{className:'num'},money(row.balance_due)),'is-total is-remaining')));
   detail.append(summary);
   if(acceptsPayment(row)){
    const employees=await request('/employee-options').catch(()=>[]);
-   // Full bill sends the remaining dollars exactly; a custom amount is typed in the shown currency
+   // Full bill sends the remaining dollars exactly; By items sends the exact dollar price of the
+   // selected lines (the server prices them again); a custom amount is typed in the shown currency
    // (lira in Turkish) and converted to dollars by paymentDollars.
-   let mode='full';
    const amountField=field({...text('amount',trText('Amount'),24),inputmode:'decimal'},displayAmountInput(row.balance_due));
-   amountField.input.readOnly=true;
+   amountField.input.readOnly=mode!=='custom';
    const amountWrap=el('div',{className:'field'},el('label',{for:'field-amount'},trText('Amount')),el('div',{className:'money-input'},el('span',{'aria-hidden':'true'},currencySymbol()),amountField.input));
-   const dollars=()=>mode==='full'?String(row.balance_due):paymentDollars(amountField.input.value,row.balance_due);
+   const dollars=()=>mode==='full'?String(row.balance_due):mode==='items'?selectionDollars(row,selection):paymentDollars(amountField.input.value,row.balance_due);
+   const itemsHint=el('p',{className:'pay-hint',role:'status'});
+   const pickAll=el('button',{type:'button',className:'text-button',onclick:()=>{selection=allRemaining(row);drawLines();onSelection();}},trText('Select everything left'));
+   const pickNone=el('button',{type:'button',className:'text-button',onclick:()=>{selection=new Map();drawLines();onSelection();}},trText('Clear selection'));
+   const pickTools=el('div',{className:'pay-pick-tools'},pickAll,pickNone);
+   const refreshItems=()=>{
+    pickTools.hidden=itemsHint.hidden=mode!=='items';
+    if(mode!=='items')return;
+    try{amountField.input.value=displayAmountInput(selectionDollars(row,selection));itemsHint.textContent='';toggleClass(itemsHint,'is-error',false);}
+    catch(err){amountField.input.value='';itemsHint.textContent=err.message;toggleClass(itemsHint,'is-error',selection.size>0);}
+   };
+   onSelection=()=>{refreshItems();submitLabel();};
    const modeGroup=el('div',{className:'pay-mode'});
-   const drawMode=()=>modeGroup.replaceChildren(segmented(trText('Payment amount'),[{value:'full',label:trText('Full bill')},{value:'custom',label:trText('Custom amount')}],mode,value=>{
-    mode=value;amountField.input.readOnly=mode==='full';if(mode==='full')amountField.input.value=displayAmountInput(row.balance_due);drawMode();submitLabel();if(mode==='custom'){amountField.input.focus?.();amountField.input.select?.();}}));
+   const modes=[{value:'full',label:trText('Full bill')},...(payable?[{value:'items',label:trText('By items')}]:[]),{value:'custom',label:trText('Custom amount')}];
+   const drawMode=()=>modeGroup.replaceChildren(segmented(trText('Payment amount'),modes,mode,value=>{
+    mode=value;amountField.input.readOnly=mode!=='custom';if(mode==='full')amountField.input.value=displayAmountInput(row.balance_due);
+    if(mode==='custom'&&!amountField.input.value)amountField.input.value=displayAmountInput(row.balance_due);
+    drawMode();drawLines();refreshItems();submitLabel();if(mode==='custom'){amountField.input.focus?.();amountField.input.select?.();}}));
    drawMode();
    let method='CASH';
    const methodGroup=el('div',{});
@@ -721,12 +761,13 @@ async function paymentsPage(){
    const error=el('p',{role:'alert',className:'form-error'}),submit=el('button',{type:'submit',className:'button primary'});let busy=false;
    const submitLabel=()=>{let usd=null;try{usd=dollars();}catch{}submit.textContent=usd?trText("Record {0} payment", [money(usd)]):trText('Record payment');};
    amountField.input.addEventListener('input',submitLabel);submitLabel();
-   const form=el('form',{className:'pay-form','aria-label':trText('Record payment')},modeGroup,amountWrap,methodWrap,receiverWrap,error,submit);
+   const form=el('form',{className:'pay-form','aria-label':trText('Record payment')},modeGroup,pickTools,itemsHint,amountWrap,methodWrap,receiverWrap,error,submit);
+   refreshItems();submitLabel();
    form.method_value=()=>method;
    form.addEventListener('submit',async e=>{
     e.preventDefault();if(busy||(!state.paymentAttempt&&!form.reportValidity()))return;error.textContent='';
     try{
-     const data=state.paymentAttempt?null:{...values(fields),amount:dollars(),method};
+     const data=state.paymentAttempt?null:{...values(fields),amount:dollars(),method,...(mode==='items'?{items:selectionItems(selection)}:{})};
      busy=true;submit.disabled=true;fields.forEach(f=>f.input.disabled=true);
      await sendPayment(data?{...data,order_id:row.order_id,expected_table_id:row.table_id}:state.paymentAttempt);
     }catch(err){error.textContent=err.message;}

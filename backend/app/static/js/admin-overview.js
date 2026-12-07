@@ -13,7 +13,8 @@ export function presetRange(preset,day=today()) {
   if(preset==='month')return {preset,start:`${day.slice(0,7)}-01`,end:day};
   return {preset:'today',start:day,end:day};
 }
-export function groupedCategories(rows,maxSlices=6) {
+// The menu has seven categories; all of them get their own bar. Only an unusually long list is folded into Other.
+export function groupedCategories(rows,maxSlices=8) {
   const sorted=rows.filter(r=>cents(r.revenue)>0n).map(r=>({...r})).sort((a,b)=>cents(a.revenue)>cents(b.revenue)?-1:cents(a.revenue)<cents(b.revenue)?1:a.category.localeCompare(b.category,'en'));
   if(sorted.length<=maxSlices)return sorted;
   const total=sorted.reduce((sum,r)=>sum+cents(r.revenue),0n);
