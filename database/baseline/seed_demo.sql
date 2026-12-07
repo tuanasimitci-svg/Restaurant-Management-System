@@ -72,6 +72,41 @@ INSERT INTO Menu_Items(menu_item_id,item_code,item_name,category,current_price,i
 (1028,'DRINK-09','Homemade Lemonade','Drinks',5.50,'uploads/menu/gaziantep-basic/lemonade.jpg'),
 (1029,'DRINK-10','Şalgam (Fermented Turnip Juice)','Drinks',4.50,NULL);
 
+-- I07c: Turkish product names (item_name stays the English name).
+UPDATE Menu_Items SET item_name_tr = CASE item_code
+  WHEN 'SOUP-01' THEN 'Mercimek Çorbası'
+  WHEN 'SALAD-01' THEN 'Çoban Salata'
+  WHEN 'MAIN-01' THEN 'Adana Kebab'
+  WHEN 'MAIN-02' THEN 'Tavuk Şiş'
+  WHEN 'MAIN-03' THEN 'Lahmacun'
+  WHEN 'DESSERT-01' THEN 'Sütlaç'
+  WHEN 'DRINK-01' THEN 'Çay'
+  WHEN 'DRINK-02' THEN 'Ayran'
+  WHEN 'DRINK-03' THEN 'Türk Kahvesi'
+  WHEN 'SPECIAL-01' THEN 'Sigara Böreği'
+  WHEN '0125' THEN 'Fıstıklı Baklava'
+  WHEN 'SOUP-02' THEN 'Beyran Çorbası'
+  WHEN 'SOUP-03' THEN 'Ezogelin Çorbası'
+  WHEN 'SOUP-04' THEN 'Antep Yuvalaması'
+  WHEN 'SPECIAL-04' THEN 'İçli Köfte'
+  WHEN 'SPECIAL-05' THEN 'Antep Usulü Kuru Dolma'
+  WHEN 'SPECIAL-06' THEN 'Humus'
+  WHEN 'SPECIAL-07' THEN 'Acılı Ezme'
+  WHEN 'MAIN-07' THEN 'Alinazik Kebabı'
+  WHEN 'MAIN-08' THEN 'Patlıcan Kebabı'
+  WHEN 'DESSERT-04' THEN 'Antep Katmeri'
+  WHEN 'DESSERT-05' THEN 'Fırın Sütlaç'
+  WHEN 'DRINK-04' THEN 'Menengiç Kahvesi'
+  WHEN 'DRINK-05' THEN 'Su'
+  WHEN 'DRINK-06' THEN 'Kola'
+  WHEN 'DRINK-07' THEN 'Gazoz'
+  WHEN 'DRINK-08' THEN 'Maden Suyu'
+  WHEN 'DRINK-09' THEN 'Limonata'
+  WHEN 'DRINK-10' THEN 'Şalgam'
+  ELSE item_name_tr END;
+-- I07d: fixed display rate; amounts stay in US dollars.
+INSERT INTO Exchange_Rates(currency_code,units_per_usd) VALUES ('TRY',51.0000);
+
 -- I08: completed, seated, future, cancelled and no-show bookings.
 -- Intervals are half-open: bookings 1003 and 1005 are back-to-back.
 INSERT INTO Reservations(reservation_id,customer_id,table_id,starts_at,ends_at,party_size,status) VALUES

@@ -59,13 +59,60 @@ export function cents(value) {
   if (!match) throw new Error(trText('Enter a positive amount with at most two decimals.'));
   return BigInt(match[1]) * 100n + BigInt((match[2] || '').padEnd(2, '0'));
 }
-export function money(value) {
-  const raw = String(value ?? '0');
+// Amounts are stored and sent in US dollars. English shows dollars; Turkish shows lira at the fixed rate a
+// manager sets (lira per dollar, up to four decimals), rounded half up to the kuruş. This is the only money formatter.
+let rateScaled = 510000n; // 51.0000 until the stored rate is loaded
+const divRound = (value, by) => { const negative = value < 0n, a = negative ? -value : value, q = (a * 2n + by) / (2n * by); return negative ? -q : q; };
+export function setExchangeRate(value) {
+  const match = /^(\d+)(?:[.,](\d{1,4}))?$/.exec(String(value ?? '').trim());
+  const scaled = match ? BigInt(match[1]) * 10000n + BigInt((match[2] || '').padEnd(4, '0')) : 0n;
+  if (scaled <= 0n) throw new Error(trText('Enter a rate greater than zero with at most four decimals.'));
+  rateScaled = scaled;
+}
+export function exchangeRate() {
+  return `${rateScaled / 10000n}.${String(rateScaled % 10000n).padStart(4, '0')}`;
+}
+export const currencySymbol = () => language() === 'tr' ? '₺' : '$';
+// Dollar cents -> cents of the display currency (kuruş in Turkish).
+export function displayCents(usdCents) {
+  return language() === 'tr' ? divRound(usdCents * rateScaled, 10000n) : usdCents;
+}
+const centsText = amount => `${amount / 100n}.${String(amount % 100n).padStart(2, '0')}`;
+// One formatter: money('1787.50') -> "$1,787.50" in English, "₺91.162,50" in Turkish (at 51).
+// options.whole rounds to whole units (chart labels); options.display means the value is already in the display currency.
+export function money(value, {whole = false, display = false} = {}) {
+  const raw = String(value ?? '0').trim();
   const negative = raw.startsWith('-');
-  const amount = cents(negative ? raw.slice(1) : raw);
-  // The restaurant is in New York: always US dollars. Turkish only changes the separators ($1.787,50).
-  const tr=language()==='tr';
-  return `${negative ? '−' : ''}$${(amount / 100n).toLocaleString(locale())}${tr?',':'.'}${String(amount % 100n).padStart(2, '0')}`;
+  let amount = cents(negative ? raw.slice(1) : raw);
+  if (!display) amount = displayCents(amount);
+  const tr = language() === 'tr', sign = `${negative ? '−' : ''}${tr ? '₺' : '$'}`;
+  if (whole) return `${sign}${divRound(amount, 100n).toLocaleString(locale())}`;
+  return `${sign}${(amount / 100n).toLocaleString(locale())}${tr ? ',' : '.'}${String(amount % 100n).padStart(2, '0')}`;
+}
+// A display-currency amount for an input field ("1234,56" in Turkish, "1234.56" in English).
+export function displayAmountInput(usdValue) {
+  const text = centsText(displayCents(cents(String(usdValue ?? '0'))));
+  return language() === 'tr' ? text.replace('.', ',') : text;
+}
+// The amount a cashier typed, in the display currency, as dollars to send ("12.34").
+// Turkish accepts "1.234,56" or "1234,56". A converted amount within one cent of the remaining
+// balance is taken as exactly the remaining balance, so a bill paid in lira never keeps a 1-cent
+// leftover and never exceeds the balance (the server refuses overpayment).
+export function paymentDollars(typed, remainingUsd) {
+  let raw = String(typed ?? '').replace(/\s/g, '');
+  const tr = language() === 'tr';
+  raw = tr && (raw.includes(',') || /^\d{1,3}(\.\d{3})+$/.test(raw)) ? raw.replace(/\./g, '').replace(',', '.') : raw.replace(',', '.');
+  const invalid = () => new Error(trText('The amount must be greater than zero and not exceed the remaining balance.'));
+  if (!/^\d+(\.\d{1,2})?$/.test(raw)) throw invalid();
+  const entered = cents(raw);
+  let usd = tr ? divRound(entered * 10000n, rateScaled) : entered;
+  if (remainingUsd != null) {
+    const remaining = cents(String(remainingUsd));
+    if (tr && usd - remaining <= 1n && remaining - usd <= 1n) usd = remaining;
+    if (usd > remaining) throw invalid();
+  }
+  if (entered <= 0n || usd <= 0n) throw invalid();
+  return centsText(usd);
 }
 export function today() {
   const parts = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(new Date());
@@ -113,7 +160,9 @@ export function headerStamp(now = nowStamp()) {
   return `${weekday(now)}, ${dayMonth(now)} · ${clock(now)}`;
 }
 export function percentLabel(fraction) {
-  return `${(Math.round(fraction * 1000) / 10).toFixed(1).replace('.',language()==='tr'?',':'.')}%`;
+  // Turkish writes the percent sign first: %12,5.
+  const value = (Math.round(fraction * 1000) / 10).toFixed(1);
+  return language() === 'tr' ? `%${value.replace('.', ',')}` : `${value}%`;
 }
 // Segmented control: one real button per option, the current one marked with aria-pressed.
 // On narrow screens the group scrolls sideways; reveal() keeps the selected option in view.

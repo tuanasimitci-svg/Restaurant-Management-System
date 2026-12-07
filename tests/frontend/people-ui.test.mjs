@@ -1,3 +1,6 @@
+import {itemName} from '../../backend/app/static/js/i18n.js';
+import {searchText} from '../../backend/app/static/js/menu-management.js';
+import {setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars} from '../../backend/app/static/js/core.js';
 import {translatedMap,translatedLabels} from '../../backend/app/static/js/i18n.js';
 import {categoryLabel,menuMedia} from '../../backend/app/static/js/menu-management.js';
 import {t as trText,language,locale} from '../../backend/app/static/js/i18n.js';
@@ -29,7 +32,7 @@ async function fixture(run,{staff=STAFF,customers=CUSTOMERS}={}){
  const saved={document:globalThis.document,Node:globalThis.Node};globalThis.Node=NodeDouble;
  globalThis.document={createElement:t=>new NodeDouble(t),createElementNS:(_,t)=>new NodeDouble(t),createTextNode:t=>new NodeDouble('#text',String(t)),addEventListener(){},removeEventListener(){}};
  const state={},forms=[],confirms=[],mutations=[];
- const context={translatedMap,translatedLabels,categoryLabel,menuMedia,trText,language,locale,state,el,button,empty,icon,dotStatus,personCell,listView,moreMenu,toggleClass,phoneLabel,String,Number,Boolean,
+ const context={translatedMap,translatedLabels,itemName,searchText,setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars,categoryLabel,menuMedia,trText,language,locale,state,el,button,empty,icon,dotStatus,personCell,listView,moreMenu,toggleClass,phoneLabel,String,Number,Boolean,
   name:r=>`${r.first_name} ${r.last_name}`,job:{WAITER:'Waiter',CASHIER:'Cashier'},customerSpecs:[{name:'first_name'},{name:'last_name'},{name:'phone'},{name:'email'}],
   text:(name,label,max)=>({name,label,max,required:true}),request:async path=>{assert.equal(path,'/staff-accounts');return structuredClone(staff);},
   formDialog:(title,specs,initial,onSave)=>forms.push({title,specs,initial,onSave}),confirmDialog:(title,description,onConfirm,variant)=>confirms.push({title,description,onConfirm,variant}),

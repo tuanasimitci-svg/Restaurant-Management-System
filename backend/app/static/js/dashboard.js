@@ -1,12 +1,14 @@
-import {t as trText,language,translatedMap,translatedLabels,locale} from './i18n.js';
+import {t as trText,language,translatedMap,translatedLabels,locale,itemName} from './i18n.js';
 import {createDashboard} from './admin-overview.js';
 import {createReportsPage} from './admin-reporting.js';
 import {paymentGroups,selectedPayment,paymentGroupKey,paymentGroupLabel,acceptsPayment,paymentTableHint} from './payment-management.js';
 import {filterOrders,previewTotal,orderPayload,orderCategory,orderCategories,productCard,editPayload,editPreview,lineAmount} from './order-management.js';
-import {el,money,cents,today,addDays,timeLabel,status,request,all,button,buttonClass,empty,panel,table,toast,field,values,formDialog,confirmDialog,closeDialog,dialogIsBusy,infoDialog,icon,headerStamp,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,segmented,toggleClass,sumAmounts,sheetFocus,dotStatus,personCell,moreMenu,detailPanel,panelRow,listView,phoneLabel,phoneHref,dayShort,weekdayShort} from './core.js';
-import {NEW_CATEGORY,categoryLabel,menuMedia,categorySelection,imageUploadFailureMessage,menuCategories,menuItemMatches,resolveCategory} from './menu-management.js';
+import {el,money,cents,setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars,today,addDays,timeLabel,status,request,all,button,buttonClass,empty,panel,table,toast,field,values,formDialog,confirmDialog,closeDialog,dialogIsBusy,infoDialog,icon,headerStamp,nowStamp,clock,elapsedLabel,dayMonth,weekday,dayMonthYear,segmented,toggleClass,sumAmounts,sheetFocus,dotStatus,personCell,moreMenu,detailPanel,panelRow,listView,phoneLabel,phoneHref,dayShort,weekdayShort} from './core.js';
+import {NEW_CATEGORY,categoryLabel,menuMedia,categorySelection,imageUploadFailureMessage,menuCategories,menuItemMatches,resolveCategory,searchText} from './menu-management.js';
 const admin=document.querySelector('meta[name="account-role"]').content==='ADMIN';
 const employeeId=Number(document.querySelector('meta[name="employee-id"]').content)||null;
+// The page carries the stored rate, so Turkish amounts are right from the first screen.
+try{setExchangeRate(document.querySelector('meta[name="exchange-rate"]')?.content);}catch{}
 const titles=translatedMap({dashboard:'Overview',reports:'Sales reports',menu:'Menu',employees:'Staff',tables:'Tables',reservations:'Reservations',orders:'Orders',payments:'Payments',customers:'Customers'});
 const state={order:null,paymentOrder:null,generation:0,reservationDate:'',reservationOpening:false,reservationRequest:null};
 const menuState={category:'',search:''};
@@ -68,10 +70,14 @@ function menuEntities(rows){
  function editItem(row,{opener=null,focus=true}={}){
   state.menuItem=row?row.menu_item_id:null;state.closePanel=closePanel;
   for(const [id,tr] of list?.rows||[])toggleClass(tr,'is-selected',id===row?.menu_item_id);
-  const nameField=field(text('item_name',trText('Name'),120),row?.item_name);
+  const nameField=field(text('item_name',trText('Name (English)'),120),row?.item_name);
+  const nameTrField=field({...text('item_name_tr',trText('Name (Turkish)'),120,false),lang:'tr'},row?.item_name_tr??'');
   const codeField=field(text('item_code',trText('Code'),30),row?.item_code);
   const priceField=field({...text('current_price',trText('Price'),20),inputmode:'decimal'},row?.current_price);
-  const priceWrap=el('div',{className:'field'},el('label',{for:'field-current_price'},trText('Price')),el('div',{className:'money-input'},el('span',{'aria-hidden':'true'},'$'),priceField.input));
+  const priceHint=el('span',{className:'muted price-converted','aria-live':'polite'});
+  const syncPriceHint=()=>{const raw=priceField.input.value.trim().replace(',','.');priceHint.hidden=language()!=='tr';priceHint.textContent=language()==='tr'&&/^\d+(\.\d{1,2})?$/.test(raw)?`≈ ${money(raw)}`:'';};
+  priceField.input.addEventListener('input',syncPriceHint);syncPriceHint();
+  const priceWrap=el('div',{className:'field'},el('label',{for:'field-current_price'},trText('Price')),el('div',{className:'money-input'},el('span',{'aria-hidden':'true'},'$'),priceField.input),priceHint);
   const categoryField=field({name:'category',label:trText('Category'),options:[...categories.map(value=>[value,categoryLabel(value)]),[NEW_CATEGORY,trText('New category…')]]},row?categorySelection(categories,row.category):(menuState.category||categories[0]||NEW_CATEGORY));
   const newCategoryField=field({...text('new_category',trText('New category name'),60,false),max:60},'');
   const syncCategory=()=>{const custom=categoryField.input.value===NEW_CATEGORY;newCategoryField.wrapper.hidden=!custom;newCategoryField.input.required=custom;newCategoryField.input.disabled=!custom;};
@@ -84,11 +90,11 @@ function menuEntities(rows){
   fileInput.addEventListener('change',()=>{fileName.textContent=fileInput.files?.[0]?.name||currentPhoto;});
   const imageField={spec:{name:'image',type:'file'},input:fileInput,wrapper:el('div',{className:'field photo-field'},el('span',{className:'field-label'},trText('Photo (optional)')),
    el('div',{className:'photo-pick'},fileInput,el('label',{for:'field-image',className:`${buttonClass('secondary')} upload-label`},trText('Upload photo')),fileName))};
-  const fields=[nameField,codeField,priceField,categoryField,newCategoryField,imageField];
+  const fields=[nameField,nameTrField,codeField,priceField,categoryField,newCategoryField,imageField];
   const error=el('p',{role:'alert',className:'form-error'}),save=el('button',{type:'submit',className:'button primary'},trText('Save changes'));
   const cancel=button(trText('Cancel'),closePanel,'secondary');let busy=false;
-  const form=el('form',{className:'panel-form','aria-label':row?trText("Edit {0}", [row.item_name]):trText('New item')},
-   nameField.wrapper,el('div',{className:'field-pair'},codeField.wrapper,priceWrap),categoryField.wrapper,newCategoryField.wrapper,
+  const form=el('form',{className:'panel-form','aria-label':row?trText("Edit {0}", [itemName(row)]):trText('New item')},
+   nameField.wrapper,nameTrField.wrapper,el('div',{className:'field-pair'},codeField.wrapper,priceWrap),categoryField.wrapper,newCategoryField.wrapper,
    el('div',{className:'switch-row'},el('div',{},el('label',{for:'field-is_available',className:'field-label'},trText('On sale')),el('p',{className:'muted switch-note'},trText("Hidden items can't be added to orders"))),sale),
    el('div',{className:'panel-actions'},save,cancel),error,
    el('div',{className:'panel-section photo-row'},imageField.wrapper),
@@ -97,7 +103,7 @@ function menuEntities(rows){
    e.preventDefault();if(busy||!form.reportValidity())return;error.textContent='';
    try{
     const data=values(fields),image=data.image;
-    const payload={item_code:data.item_code,item_name:data.item_name,category:resolveCategory(data.category,data.new_category),current_price:data.current_price,is_available:sale.isOn()};
+    const payload={item_code:data.item_code,item_name:data.item_name,item_name_tr:data.item_name_tr||null,category:resolveCategory(data.category,data.new_category),current_price:data.current_price,is_available:sale.isOn()};
     busy=true;save.disabled=true;save.textContent=trText('Saving…');
     let saved;
     if(image&&!row){const upload=new FormData();upload.append('payload',JSON.stringify(payload));upload.append('image',image,'upload');saved=await request('/menu-items',{method:'POST',body:upload});}
@@ -107,10 +113,10 @@ function menuEntities(rows){
    }catch(err){error.textContent=err.message;}
    finally{busy=false;save.disabled=false;save.textContent=trText('Save changes');}
   });
-  panel.open([panel.head(row?row.item_name:trText('New item'),row?`${row.item_code} · ${categoryOf(row)}`:null,closePanel),form],{opener,focus});
+  panel.open([panel.head(row?itemName(row):trText('New item'),row?`${row.item_code} · ${categoryLabel(categoryOf(row))}`:null,closePanel),form],{opener,focus});
   if(focus)nameField.input.focus?.();
  }
- const removeItem=row=>confirmDialog(trText('Delete item'),trText("Delete {0}? Items used in past orders cannot be deleted.", [row.item_name]),async()=>{await request(`/menu-items/${row.menu_item_id}`,{method:'DELETE'});toast(trText('Item deleted.'));if(state.menuItem===row.menu_item_id){state.menuItem=undefined;state.closePanel=null;}await render();},'danger');
+ const removeItem=row=>confirmDialog(trText('Delete item'),trText("Delete {0}? Items used in past orders cannot be deleted.", [itemName(row)]),async()=>{await request(`/menu-items/${row.menu_item_id}`,{method:'DELETE'});toast(trText('Item deleted.'));if(state.menuItem===row.menu_item_id){state.menuItem=undefined;state.closePanel=null;}await render();},'danger');
  const toggleSale=row=>mutate(`/menu-items/${row.menu_item_id}`,'PATCH',{is_available:!row.is_available},row.is_available?trText('Item hidden.'):trText('Item on sale.'));
  const tabsHolder=el('div',{className:'order-tabs'}),holder=el('div',{});
  const search=el('input',{type:'search',placeholder:trText('Search items'),'aria-label':trText('Search menu'),value:menuState.search,oninput:e=>{menuState.search=e.target.value;draw();}});
@@ -125,11 +131,11 @@ function menuEntities(rows){
    entries.push({group:categoryLabel(category)});
    for(const row of items){
     const status=()=>row.is_available?dotStatus(trText('On sale'),'on'):dotStatus(trText('Hidden'));
-    const more=()=>moreMenu(row.item_name,[{label:row.is_available?trText('Hide'):trText('Show'),action:()=>toggleSale(row)},{label:trText('Delete'),danger:true,action:()=>removeItem(row)}]);
+    const more=()=>moreMenu(itemName(row),[{label:row.is_available?trText('Hide'):trText('Show'),action:()=>toggleSale(row)},{label:trText('Delete'),danger:true,action:()=>removeItem(row)}]);
     entries.push({key:row.menu_item_id,className:row.is_available?null:'is-muted',open:opener=>editItem(row,{opener}),
-     cells:[[el('div',{className:'menu-item-with-photo'},menuMedia(row,{compact:true}),el('div',{className:'menu-item-name'},el('span',{},row.item_name),el('small',{className:'muted'},row.item_code)))],[money(row.current_price),'num ra'],[status()]],
-     actions:el('div',{},el('button',{type:'button',className:'text-button','aria-label':trText("Edit {0}", [row.item_name]),onclick:e=>editItem(row,{opener:e?.currentTarget})},trText('Edit')),more()),
-     mobile:{title:el('span',{className:'menu-mobile-product'},menuMedia(row,{compact:true}),el('span',{},row.item_name)),aside:el('span',{className:'num'},money(row.current_price)),meta:row.item_code,status:status()},mobileActions:more()});
+     cells:[[el('div',{className:'menu-item-with-photo'},menuMedia(row,{compact:true}),el('div',{className:'menu-item-name'},el('span',{},itemName(row)),el('small',{className:'muted'},row.item_code)))],[money(row.current_price),'num ra'],[status()]],
+     actions:el('div',{},el('button',{type:'button',className:'text-button','aria-label':trText("Edit {0}", [itemName(row)]),onclick:e=>editItem(row,{opener:e?.currentTarget})},trText('Edit')),more()),
+     mobile:{title:el('span',{className:'menu-mobile-product'},menuMedia(row,{compact:true}),el('span',{},itemName(row))),aside:el('span',{className:'num'},money(row.current_price)),meta:row.item_code,status:status()},mobileActions:more()});
    }
   }
   list=listView(trText('Menu items'),[trText('Item'),[trText('Price'),'ra'],trText('Status')],entries,empty(rows.length?trText('No items match this search'):trText('No menu items yet')));
@@ -308,7 +314,7 @@ async function floor(){const TABLE_FILTERS=[['all',trText('All')],['occupied',tr
   const editable=row.status==='OPEN'&&cents(row.paid_amount)===0n;
   const totals=el('div',{className:'panel-totals'},el('div',{className:'panel-row'},el('span',{className:'panel-label'},trText('Paid')),el('span',{className:'num'},money(row.paid_amount))),el('div',{className:'panel-row is-total'},el('span',{},trText('Remaining')),el('span',{className:'num'},money(row.balance_due))));
   return el('section',{className:'panel-order'},el('div',{className:'panel-row'},el('h3',{},trText("Order #{0}", [row.order_id])),editable?button(trText('Edit'),()=>editOrder(row.order_id),'ghost'):null),
-   row.items.length?el('ul',{className:'line-items'},row.items.map(item=>el('li',{},el('span',{className:'line-qty'},`${item.quantity}×`),el('span',{},item.item_name||trText('Item')),el('span',{className:'num'},money(lineAmount(item)))))):empty(trText('No items on this order yet.')),totals);
+   row.items.length?el('ul',{className:'line-items'},row.items.map(item=>el('li',{},el('span',{className:'line-qty'},`${item.quantity}×`),el('span',{},itemName(item)||trText('Item')),el('span',{className:'num'},money(lineAmount(item)))))):empty(trText('No items on this order yet.')),totals);
  }
  if(state.selectedTable&&tiles.has(state.selectedTable))selectTable(state.selectedTable,{focus:false});
  applyFilter(filter);
@@ -385,7 +391,7 @@ async function createOrder(tableId=null){
 function orderComposer(menu,{lines=[]}={}){
  const available=menu.filter(m=>m.is_available);
  const categories=orderCategories(available);
- const byName=(a,b)=>String(a.item_name).localeCompare(String(b.item_name),locale());
+ const byName=(a,b)=>String(itemName(a)).localeCompare(String(itemName(b)),locale());
  const additions=new Map(),current=new Map(lines.map(line=>[line.line_number,line.quantity]));
  let tab='',query='';
  const cards=new Map(available.map(m=>[m.menu_item_id,productCard(m,0,q=>setAddition(m.menu_item_id,q,false))]));
@@ -411,9 +417,9 @@ function orderComposer(menu,{lines=[]}={}){
  function refresh(){
   const rows=[];let count=0,total=0n;
   for(const line of lines){const qty=current.get(line.line_number)??0;count+=qty;total+=cents(line.unit_price)*BigInt(qty);
-   rows.push(el('li',{className:qty?null:'is-removed'},el('span',{className:'composer-line-name'},line.item_name||trText('Item')),stepper(line.item_name,qty,q=>{current.set(line.line_number,clamp(q));refresh();}),el('span',{className:'num'},money(lineAmount({unit_price:line.unit_price,quantity:qty})))));}
+   rows.push(el('li',{className:qty?null:'is-removed'},el('span',{className:'composer-line-name'},itemName(line)||trText('Item')),stepper(itemName(line),qty,q=>{current.set(line.line_number,clamp(q));refresh();}),el('span',{className:'num'},money(lineAmount({unit_price:line.unit_price,quantity:qty})))));}
   for(const [id,qty] of additions){const item=available.find(m=>m.menu_item_id===id);if(!item)continue;count+=qty;total+=cents(item.current_price)*BigInt(qty);
-   rows.push(el('li',{},el('span',{className:'composer-line-name'},item.item_name),stepper(item.item_name,qty,q=>setAddition(id,q)),el('span',{className:'num'},money(lineAmount({unit_price:item.current_price,quantity:qty})))));}
+   rows.push(el('li',{},el('span',{className:'composer-line-name'},itemName(item)),stepper(itemName(item),qty,q=>setAddition(id,q)),el('span',{className:'num'},money(lineAmount({unit_price:item.current_price,quantity:qty})))));}
   list.replaceChildren(...(rows.length?rows:[el('li',{className:'composer-empty muted'},trText('No items on the order'))]));
   const totalText=`${total/100n}.${String(total%100n).padStart(2,'0')}`;
   totalValue.textContent=money(totalText);
@@ -421,7 +427,7 @@ function orderComposer(menu,{lines=[]}={}){
  }
  function draw(){
   const q=query.trim().toLocaleLowerCase(locale());
-  const match=m=>!q||`${m.item_name} ${m.item_code}`.toLocaleLowerCase(locale()).includes(q);
+  const match=m=>!q||searchText(`${m.item_name} ${m.item_name_tr??''} ${m.item_code}`).includes(searchText(q));
   const inCategory=c=>available.filter(m=>orderCategory(m.category)===c&&match(m)).sort(byName);
   tabs.replaceChildren(segmented(trText('Filter by category'),[{value:'',label:trText('All'),count:available.filter(match).length},...categories.map(c=>({value:c,label:categoryLabel(c),count:inCategory(c).length}))],tab,value=>{tab=value;draw();}));
   const sections=categories.filter(c=>!tab||c===tab).map(c=>{const items=inCategory(c);return items.length?el('section',{className:'order-category-section'},el('h3',{},categoryLabel(c)),el('div',{className:'order-product-grid'},items.map(m=>cards.get(m.menu_item_id)))):null;}).filter(Boolean);
@@ -458,7 +464,7 @@ function orderDayLabel(day,current=today()){
 }
 function summaryNodes(summary){return [el('span',{},summary.text),...(summary.more?[el('span',{className:'muted'},` +${summary.more}`)]:[])];}
 function itemsSummary(items){
- const parts=items.map(item=>`${item.item_name||'Item'} ×${item.quantity}`);
+ const parts=items.map(item=>`${itemName(item)||trText('Item')} ×${item.quantity}`);
  return {text:parts.slice(0,3).join(', '),more:Math.max(0,parts.length-3)};
 }
 // Popover form used by the date and filter buttons; values merge into state.orderFilters.
@@ -511,7 +517,7 @@ async function ordersPage(){
    const facts=el('div',{className:'panel-facts'},el('div',{className:'panel-row'},el('span',{className:'panel-label'},trText('Status')),orderStatusLabel(row.status)),
     admin?el('div',{className:'panel-row'},el('span',{className:'panel-label'},trText('Waiter')),el('span',{},order.order_employee_name?.trim()||trText('Not set'))):null,
     ['OPEN','BILLED'].includes(row.status)?el('div',{className:'panel-row'},el('span',{className:'panel-label'},trText('Duration')),el('span',{className:'num'},elapsedLabel(order.ordered_at,now)||'—')):null);
-   const lines=row.items.length?el('ul',{className:'line-items'},row.items.map(item=>el('li',{},el('span',{className:'line-qty'},`${item.quantity}×`),el('span',{},item.item_name||trText('Item')),el('span',{className:'num'},money(lineAmount(item)))))):empty(trText('No items on this order yet.'));
+   const lines=row.items.length?el('ul',{className:'line-items'},row.items.map(item=>el('li',{},el('span',{className:'line-qty'},`${item.quantity}×`),el('span',{},itemName(item)||trText('Item')),el('span',{className:'num'},money(lineAmount(item)))))):empty(trText('No items on this order yet.'));
    const totals=el('div',{className:'panel-totals'},
     el('div',{className:'panel-row'},el('span',{className:'panel-label'},trText('Total')),el('span',{className:'num'},money(row.total_amount))),
     el('div',{className:'panel-row'},el('span',{className:'panel-label'},trText('Paid')),el('span',{className:'num'},money(row.paid_amount))),
@@ -686,15 +692,24 @@ async function paymentsPage(){
   const title=trText("{0} · Order #{1}", [paymentGroupLabel(row.table_id==null?row:{...row,table_number:row.table_number??selected.table_number}), row.order_id]);
   const summary=el('div',{className:'bill-summary'},
    el('div',{className:'panel-head'},el('h3',{className:'bill-title'},title),el('a',{href:'/orders',className:'text-button',onclick:()=>{state.order=row.order_id;}},trText('View order'))),
-   el('ul',{className:'line-items'},row.items.map(item=>el('li',{},el('span',{className:'line-qty'},`${item.quantity}×`),el('span',{},item.item_name||trText('Item')),el('span',{className:'num'},money(lineAmount(item)))))),
+   el('ul',{className:'line-items'},row.items.map(item=>el('li',{},el('span',{className:'line-qty'},`${item.quantity}×`),el('span',{},itemName(item)||trText('Item')),el('span',{className:'num'},money(lineAmount(item)))))),
    el('div',{className:'panel-totals'},panelRow(trText('Total'),el('span',{className:'num'},money(row.total_amount))),
     previous.map((p,i)=>panelRow(`${trText('Paid')} · ${paymentMethodLabel(p.method)}, ${clock(p.paid_at)}${receivers[i]?`, ${receivers[i]}`:''}`,el('span',{className:'num'},`−${money(p.amount)}`)))),
    el('div',{className:'panel-totals'},panelRow(trText('Remaining'),el('span',{className:'num'},money(row.balance_due)),'is-total is-remaining')));
   detail.append(summary);
   if(acceptsPayment(row)){
    const employees=await request('/employee-options').catch(()=>[]);
-   const amountField=field({...text('amount',trText('Amount'),24),inputmode:'decimal'},row.balance_due);
-   const amountWrap=el('div',{className:'field'},el('label',{for:'field-amount'},trText('Amount')),el('div',{className:'money-input'},el('span',{'aria-hidden':'true'},'$'),amountField.input));
+   // Full bill sends the remaining dollars exactly; a custom amount is typed in the shown currency
+   // (lira in Turkish) and converted to dollars by paymentDollars.
+   let mode='full';
+   const amountField=field({...text('amount',trText('Amount'),24),inputmode:'decimal'},displayAmountInput(row.balance_due));
+   amountField.input.readOnly=true;
+   const amountWrap=el('div',{className:'field'},el('label',{for:'field-amount'},trText('Amount')),el('div',{className:'money-input'},el('span',{'aria-hidden':'true'},currencySymbol()),amountField.input));
+   const dollars=()=>mode==='full'?String(row.balance_due):paymentDollars(amountField.input.value,row.balance_due);
+   const modeGroup=el('div',{className:'pay-mode'});
+   const drawMode=()=>modeGroup.replaceChildren(segmented(trText('Payment amount'),[{value:'full',label:trText('Full bill')},{value:'custom',label:trText('Custom amount')}],mode,value=>{
+    mode=value;amountField.input.readOnly=mode==='full';if(mode==='full')amountField.input.value=displayAmountInput(row.balance_due);drawMode();submitLabel();if(mode==='custom'){amountField.input.focus?.();amountField.input.select?.();}}));
+   drawMode();
    let method='CASH';
    const methodGroup=el('div',{});
    const drawMethod=()=>methodGroup.replaceChildren(segmented(trText('Method'),[{value:'CASH',label:trText('Cash')},{value:'CARD',label:trText('Card')}],method,value=>{method=value;drawMethod();}));drawMethod();
@@ -704,15 +719,14 @@ async function paymentsPage(){
    const receiverWrap=employeeField?employeeField.wrapper:el('div',{className:'field'},el('span',{className:'field-label'},trText('Received by')),el('p',{className:'field-static'},self?`${name(self)} · ${job[self.role]}`:trText('You')));
    const fields=[amountField,...(employeeField?[employeeField]:[])];
    const error=el('p',{role:'alert',className:'form-error'}),submit=el('button',{type:'submit',className:'button primary'});let busy=false;
-   const submitLabel=()=>{const raw=amountField.input.value.trim().replace(',','.');submit.textContent=/^\d+(\.\d{1,2})?$/.test(raw)&&cents(raw)>0n?trText("Record {0} payment", [money(raw)]):trText('Record payment');};
+   const submitLabel=()=>{let usd=null;try{usd=dollars();}catch{}submit.textContent=usd?trText("Record {0} payment", [money(usd)]):trText('Record payment');};
    amountField.input.addEventListener('input',submitLabel);submitLabel();
-   const form=el('form',{className:'pay-form','aria-label':trText('Record payment')},amountWrap,methodWrap,receiverWrap,error,submit);
+   const form=el('form',{className:'pay-form','aria-label':trText('Record payment')},modeGroup,amountWrap,methodWrap,receiverWrap,error,submit);
    form.method_value=()=>method;
    form.addEventListener('submit',async e=>{
     e.preventDefault();if(busy||(!state.paymentAttempt&&!form.reportValidity()))return;error.textContent='';
     try{
-     const data=state.paymentAttempt?null:{...values(fields),method};
-     if(data&&(!/^\d+(\.\d{1,2})?$/.test(data.amount)||cents(data.amount)<=0n||cents(data.amount)>cents(row.balance_due)))throw new Error(trText('The amount must be greater than zero and not exceed the remaining balance.'));
+     const data=state.paymentAttempt?null:{...values(fields),amount:dollars(),method};
      busy=true;submit.disabled=true;fields.forEach(f=>f.input.disabled=true);
      await sendPayment(data?{...data,order_id:row.order_id,expected_table_id:row.table_id}:state.paymentAttempt);
     }catch(err){error.textContent=err.message;}
@@ -722,7 +736,7 @@ async function paymentsPage(){
   }else detail.append(el('div',{className:'pay-form'},el('p',{role:'status'},trText('This bill no longer accepts payments.')),button(trText('Refresh list'),()=>render())));
  }else if(hintedGroup){
   const context=state.paymentTableContext&&`table:${state.paymentTableContext.table_id}`===hintedGroup?state.paymentTableContext:null;
-  detail.append(empty(trText("{0} has no bill awaiting payment", [context?`Table ${context.table_number}`:trText('This table')]),trText('Prepare the bill on the Orders screen first.')));
+  detail.append(empty(trText("{0} has no bill awaiting payment", [context?trText('Table {0}',[context.table_number]):trText('This table')]),trText('Prepare the bill on the Orders screen first.')));
  }else if(bills.length)detail.append(empty(trText('Select a bill')));
  const top=bills.length||hintedGroup?el('section',{className:'collect','aria-label':trText('Take payment')},list,detail):el('section',{className:'collect is-empty'},empty(trText('No bills awaiting payment')));
  return {actions:[],body:el('div',{className:'payments'},top,await paymentHistorySection(orders))};
@@ -755,6 +769,18 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){cancelReservationOp
 document.getElementById('dialog-close').addEventListener('click',()=>{cancelReservationOpening();closeDialog();});document.getElementById('editor-dialog').addEventListener('cancel',e=>{if(dialogIsBusy())e.preventDefault();});document.getElementById('logout').addEventListener('click',async e=>{const control=e.currentTarget;control.disabled=true;try{await request('/auth/logout',{method:'POST',body:{}});location.assign('/login');}catch(err){toast(err.message,true);control.disabled=false;}});
 document.addEventListener('click',e=>{const a=e.target.closest('a');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0||a.getAttribute?.('href')?.startsWith('#'))return;const url=new URL(a.href);if(url.origin!==location.origin||!titles[url.pathname.slice(1)])return;e.preventDefault();if(dialogIsBusy())return;closeDialog();history.pushState({},'',url.pathname);closeNav();render();document.getElementById('content').focus();});window.addEventListener('popstate',render);
 document.addEventListener('turquoise:language',()=>{const toggle=document.getElementById('mobile-toggle');toggle?.setAttribute('aria-label',trText(document.getElementById('sidebar')?.classList.contains('is-open')?'Close menu':'Open menu'));render();});
+// Managers set the fixed lira rate (1 $ = … ₺). Amounts stay in dollars; only Turkish display and lira input use it.
+function exchangeRateDialog(){
+ const input=el('input',{id:'field-rate',name:'units_per_usd',inputmode:'decimal',required:true,maxLength:14,value:language()==='tr'?exchangeRate().replace(/0{1,2}$/,'').replace('.',','):exchangeRate().replace(/0{1,2}$/,'')});
+ const content=el('div',{className:'rate-field'},el('label',{for:'field-rate'},'1 $ ='),input,el('span',{'aria-hidden':'true'},'₺'));
+ formDialog(trText('Exchange rate'),[],{},async()=>{
+  const value=input.value.trim().replace(/\s/g,'').replace(',','.');setExchangeRate(value);
+  const saved=await request('/settings/exchange-rate',{method:'PUT',body:{units_per_usd:value}});
+  setExchangeRate(saved.units_per_usd);toast(trText('Exchange rate saved.'));await render();
+ },null,null,content,trText('Save'));
+ input.focus?.();
+}
+document.getElementById('exchange-rate')?.addEventListener('click',exchangeRateDialog);
 render();
 
 

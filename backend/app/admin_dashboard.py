@@ -18,11 +18,11 @@ def dashboard_sql(recognized_order):
             LEFT JOIN Restaurant_Tables t ON t.table_id=o.table_id
             WHERE p.paid_at >= %s AND p.paid_at < %s
         ), ranked_items AS (
-            SELECT m.menu_item_id,m.item_name,SUM(i.quantity) AS units,
+            SELECT m.menu_item_id,m.item_name,m.item_name_tr,SUM(i.quantity) AS units,
                 SUM(i.quantity*i.unit_price) AS revenue
             FROM eligible o JOIN Order_Items i ON i.order_id=o.order_id
             JOIN Menu_Items m ON m.menu_item_id=i.menu_item_id
-            GROUP BY m.menu_item_id,m.item_name
+            GROUP BY m.menu_item_id,m.item_name,m.item_name_tr
             ORDER BY units DESC,revenue DESC,m.menu_item_id LIMIT 5
         ), recent AS (
             SELECT * FROM period_payments ORDER BY paid_at DESC,payment_id DESC LIMIT 5
@@ -36,7 +36,7 @@ def dashboard_sql(recognized_order):
             JOIN Menu_Items m ON m.menu_item_id=i.menu_item_id GROUP BY m.category
         UNION ALL SELECT 'daily',{text('DATE(closed_at)')},SUM(total_amount),COUNT(*),NULL,{text("''")},NULL
             FROM eligible GROUP BY DATE(closed_at)
-        UNION ALL SELECT 'item',{text('item_name')},revenue,units,menu_item_id,{text("''")},NULL FROM ranked_items
+        UNION ALL SELECT 'item',{text('item_name')},revenue,units,menu_item_id,{text("COALESCE(item_name_tr,'')")},NULL FROM ranked_items
         UNION ALL SELECT 'payment',{text('table_number')},amount,0,payment_id,{text('method')},paid_at FROM recent
         """
 
@@ -55,7 +55,7 @@ def register_dashboard_routes(api,report_range,recognized_order):
             elif kind=='collection':summary['collected_amount']=row['amount']
             elif kind=='category':categories.append(dict(category=row['label'],revenue=row['amount']))
             elif kind=='daily':daily.append(dict(sales_date=str(row['label']),sales_amount=row['amount'],order_count=int(row['quantity'])))
-            elif kind=='item':items.append(dict(menu_item_id=row['identifier'],item_name=row['label'],quantity_sold=int(row['quantity']),item_revenue=row['amount']))
+            elif kind=='item':items.append(dict(menu_item_id=row['identifier'],item_name=row['label'],item_name_tr=row['detail'] or None,quantity_sold=int(row['quantity']),item_revenue=row['amount']))
             elif kind=='payment':payments.append(dict(payment_id=row['identifier'],table_number=row['label'],amount=row['amount'],method=row['detail'],paid_at=row['occurred_at']))
         return jsonify(data=dict(summary=summary,categories=sorted(categories,key=lambda r:(-r['revenue'],r['category'])),
             daily=sorted(daily,key=lambda r:r['sales_date']),

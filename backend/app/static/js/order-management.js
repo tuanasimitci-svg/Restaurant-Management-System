@@ -1,4 +1,4 @@
-import {t as trText} from './i18n.js';
+import {t as trText,itemName} from './i18n.js';
 import {cents,el,button,money} from './core.js';
 import {compareCategories,categoryLabel,menuMedia} from './menu-management.js';
 
@@ -10,11 +10,11 @@ export function lineAmount(item) {
 }
 
 export function productCard(product, initialQuantity, onChange) {
-  const input=el('input',{type:'number',min:0,max:999,step:1,value:initialQuantity,'aria-label':trText("{0} quantity", [product.item_name]),oninput:()=>onChange(input.value===''?0:Number(input.value))});
+  const input=el('input',{type:'number',min:0,max:999,step:1,value:initialQuantity,'aria-label':trText("{0} quantity", [itemName(product)]),oninput:()=>onChange(input.value===''?0:Number(input.value))});
   const change=delta=>{input.value=String(Math.min(999,Math.max(0,(Number(input.value)||0)+delta)));onChange(Number(input.value));};
   const minus=button(null,()=>change(-1),'secondary','minus'),plus=button(null,()=>change(1),'secondary','plus');
-  minus.setAttribute('aria-label',trText("Decrease {0} quantity", [product.item_name]));plus.setAttribute('aria-label',trText("Increase {0} quantity", [product.item_name]));
-  const card=el('article',{className:'order-product'},menuMedia(product),el('small',{className:'order-product-category'},categoryLabel(orderCategory(product.category))),el('strong',{},product.item_name),el('span',{className:'order-product-price'},money(product.unit_price??product.current_price)),el('div',{className:'order-quantity'},minus,input,plus));
+  minus.setAttribute('aria-label',trText("Decrease {0} quantity", [itemName(product)]));plus.setAttribute('aria-label',trText("Increase {0} quantity", [itemName(product)]));
+  const card=el('article',{className:'order-product'},menuMedia(product),el('small',{className:'order-product-category'},categoryLabel(orderCategory(product.category))),el('strong',{},itemName(product)),el('span',{className:'order-product-price'},money(product.unit_price??product.current_price)),el('div',{className:'order-quantity'},minus,input,plus));
   // Lets the order summary's −/+ keep this card's quantity in step.
   card.setQuantity=q=>{input.value=String(q);};
   return card;

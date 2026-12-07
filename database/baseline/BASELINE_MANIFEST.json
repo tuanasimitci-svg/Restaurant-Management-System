@@ -3,16 +3,17 @@
   "state": "isolated local release candidate on codex/common-baseline-release; unpublished",
   "upstream_commit": "4e8aacb724af3cae64a4d794a6e1e8f357af4eea",
   "expected_schema": {
-    "tables": 11,
+    "tables": 12,
     "views": 3,
     "triggers": 7,
     "foreign_keys": 14,
-    "check_constraints": 39
+    "check_constraints": 42
   },
   "migration_rules": {
     "001": "Apply once only when both account/actor tables are absent; partial state means stop",
     "002": "Apply only when must_change_password is absent; verify its CHECK",
-    "003": "Only if Menu_Items.image_path is absent; both current base schemas already include it"
+    "003": "Only if Menu_Items.image_path is absent; both current base schemas already include it",
+    "004": "Only if Menu_Items.item_name_tr and Exchange_Rates are both absent; both current base schemas already include them"
   },
   "mariadb_runtime": "10.4.32 verified on independent private restore and synthetic initialization",
   "mysql8_runtime": "Not executed; schema.sql target is MySQL 8.0.16+; no runtime guarantee",
@@ -35,11 +36,11 @@
   },
   "note": "Table DDL is a metadata reference, not an installer. Windows/Mac table-name case, engine-rendered DDL formatting and collations need comparison.",
   "fresh_demo_expected": {
-    "records_before_account_bootstrap": 77,
+    "records_before_account_bootstrap": 78,
     "user_accounts": 0,
     "menu_items": 29,
     "mapped_menu_images": 21,
-    "records_after_two_local_accounts": 79
+    "records_after_two_local_accounts": 80
   },
   "excluded_features": [
     "itemized split payments; no Payment_Items table or stable item ID"

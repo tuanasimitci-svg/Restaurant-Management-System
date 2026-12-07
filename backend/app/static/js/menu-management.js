@@ -1,4 +1,4 @@
-import {t as trText,language} from './i18n.js';
+import {t as trText,language,itemName} from './i18n.js';
 import {el,icon} from './core.js';
 export const NEW_CATEGORY = '__new_category__';
 
@@ -47,9 +47,12 @@ export function menuItemMatches(row, selectedCategory, search = '') {
   const category = normalizeCategory(selectedCategory).toLocaleLowerCase('en-US');
   const query = String(search).trim().toLocaleLowerCase('en-US');
   const itemCategory = normalizeCategory(row.category).toLocaleLowerCase('en-US');
-  const searchable = `${row.item_name} ${row.item_code} ${row.category}`.toLocaleLowerCase('en-US');
-  return (!category || category === itemCategory) && (!query || searchable.includes(query));
+  // Either language's name finds the product; Turkish letters fold the same way in both.
+  const searchable = searchText(`${row.item_name} ${row.item_name_tr ?? ''} ${row.item_code} ${row.category} ${categoryLabel(row.category)}`);
+  return (!category || category === itemCategory) && (!query || searchable.includes(searchText(query)));
 }
+
+export const searchText = value => String(value ?? '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
 
 export function imageUploadFailureMessage(error) {
   const detail = error instanceof Error && error.message ? ` ${error.message}` : '';
@@ -72,6 +75,6 @@ export function menuMedia(product,{compact=false}={}){
  const placeholder=el('span',{className:'menu-photo-fallback','aria-label':trText('No photo')},icon('image'),el('small',{},trText('No photo')));
  const box=el('div',{className:compact?'menu-photo is-compact':'menu-photo'},placeholder);
  const src=safeMenuImageUrl(product.image_path);
- if(src){const image=el('img',{src,alt:product.item_name||trText('Item'),loading:'lazy',decoding:'async',onload:()=>{placeholder.hidden=true;},onerror:event=>{event.target.hidden=true;placeholder.hidden=false;}});box.append(image);}
+ if(src){const image=el('img',{src,alt:itemName(product)||trText('Item'),loading:'lazy',decoding:'async',onload:()=>{placeholder.hidden=true;},onerror:event=>{event.target.hidden=true;placeholder.hidden=false;}});box.append(image);}
  return box;
 }

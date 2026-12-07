@@ -103,7 +103,7 @@ def verify(connection):
             raise InstallRefused('Order-total audit failed')
         result = dict(tables=tables, records=records, views=views, triggers=triggers,
                       foreign_keys=fks, check_constraints=checks, mapped_images=len(mapping), accounts=0)
-        if (tables, records, views, triggers, fks, checks) != (11,77,3,7,14,39):
+        if (tables, records, views, triggers, fks, checks) != (12,78,3,7,14,42):
             raise InstallRefused('Fresh baseline structure/count mismatch')
         return result
 
@@ -136,7 +136,7 @@ def install(connection, engine, apply=False, confirmation=None):
         execute_script(connection, script('database/baseline/seed_demo.sql'))
         execute_script(connection, script('database/migrations/001_user_accounts_payment_actors.sql'))
         execute_script(connection, script('database/migrations/002_required_password_change.sql'))
-        # Current base schemas already include 003. Never run 004.
+        # Current base schemas already include 003 and 004 (Turkish names, exchange rate); never run them here.
         result = verify(connection)
         connection.commit()
         return result

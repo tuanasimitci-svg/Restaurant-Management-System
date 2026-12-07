@@ -1,6 +1,7 @@
 import re
 import json
 from datetime import datetime, time, timedelta
+from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, current_app, jsonify, request, g
 from pymysql.err import OperationalError
@@ -17,6 +18,7 @@ short_notes = lambda v: text(v, 500, True)
 CUSTOMER = {"first_name": lambda v: text(v, 80), "last_name": lambda v: text(v, 80),
             "phone": lambda v: text(v, 25, True), "email": email}
 MENU = {"item_code": lambda v: text(v, 30), "item_name": lambda v: text(v, 120),
+        "item_name_tr": lambda v: None if v is None or (isinstance(v, str) and not v.strip()) else text(v, 120),
         "description": short_notes, "category": lambda v: category(v),
         "current_price": lambda v: money(v, "99999999.99"), "is_available": boolean}
 EMPLOYEE = {"employee_code": lambda v: text(v, 30), "first_name": lambda v: text(v, 80),
@@ -139,7 +141,7 @@ def register_entity(entity, fields, required, defaults):
 
 
 register_entity("customers", CUSTOMER, ("first_name", "last_name"), {"phone": None, "email": None})
-register_entity("menu-items", MENU, ("item_code", "item_name", "category", "current_price"), {"description": None, "is_available": True})
+register_entity("menu-items", MENU, ("item_code", "item_name", "category", "current_price"), {"item_name_tr": None, "description": None, "is_available": True})
 register_entity("employees", EMPLOYEE, ("employee_code", "first_name", "last_name", "role", "hired_on"), {"email": None, "is_active": True})
 
 
@@ -498,11 +500,11 @@ def revenue(c):
 def top_items(c):
     start, end = report_range()
     limit, offset = page()
-    return jsonify(data=all_rows(c, f"""SELECT m.menu_item_id, m.item_name, SUM(i.quantity) AS quantity_sold,
+    return jsonify(data=all_rows(c, f"""SELECT m.menu_item_id, m.item_name, m.item_name_tr, SUM(i.quantity) AS quantity_sold,
         SUM(i.quantity*i.unit_price) AS item_revenue FROM Order_Items i
         JOIN Orders o ON o.order_id=i.order_id JOIN Menu_Items m ON m.menu_item_id=i.menu_item_id
         WHERE {RECOGNIZED_ORDER}
-        GROUP BY m.menu_item_id,m.item_name ORDER BY quantity_sold DESC,m.menu_item_id LIMIT %s OFFSET %s""", (start, end, limit, offset)))
+        GROUP BY m.menu_item_id,m.item_name,m.item_name_tr ORDER BY quantity_sold DESC,m.menu_item_id LIMIT %s OFFSET %s""", (start, end, limit, offset)))
 
 
 from .account_management import register_account_routes
@@ -555,6 +557,33 @@ def payment_history(c):
         LEFT JOIN Payment_Actors a ON a.payment_id=p.payment_id
         LEFT JOIN User_Accounts u ON u.user_id=a.user_id""" + where +
         " ORDER BY p.paid_at DESC,p.payment_id DESC LIMIT %s OFFSET %s", (*params,limit,offset)))
+
+
+def exchange_rate_value(value):
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        raise ValueError("must be an exact decimal string, not a JSON float")
+    try:
+        result = Decimal(str(value).strip().replace(",", "."))
+    except InvalidOperation as error:
+        raise ValueError("invalid decimal rate") from error
+    if not result.is_finite() or result <= 0 or result > Decimal("99999999.9999") or result != result.quantize(Decimal("0.0001")):
+        raise ValueError("must be a positive rate with at most four decimal places")
+    return result.quantize(Decimal("0.0001"))
+
+
+@api.get("/settings/exchange-rate")
+@transaction
+def exchange_rate(c):
+    return jsonify(data=s.exchange_rate_row(c))
+
+
+@api.put("/settings/exchange-rate")
+@transaction
+def exchange_rate_change(c):
+    data = body({"units_per_usd": exchange_rate_value}, ("units_per_usd",))
+    c.execute("""INSERT INTO Exchange_Rates (currency_code, units_per_usd, updated_at) VALUES ('TRY', %s, CURRENT_TIMESTAMP)
+        ON DUPLICATE KEY UPDATE units_per_usd=VALUES(units_per_usd), updated_at=CURRENT_TIMESTAMP""", (data["units_per_usd"],))
+    return jsonify(data=s.exchange_rate_row(c))
 
 
 from .admin_dashboard import register_dashboard_routes

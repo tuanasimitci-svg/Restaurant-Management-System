@@ -9,7 +9,7 @@ SQL = (ROOT / "database/schema.sql").read_text(encoding="utf-8")
 EXECUTABLE_SQL = re.sub(r"--[^\n]*", "", SQL)
 EXPECTED_TABLES = {
     "Customers", "Restaurant_Tables", "Reservations", "Menu_Items",
-    "Orders", "Order_Items", "Employees", "Payments", "Reservation_Orders",
+    "Orders", "Order_Items", "Employees", "Payments", "Reservation_Orders", "Exchange_Rates",
 }
 EXPECTED_VIEWS = {"v_order_balances", "v_daily_sales", "v_order_total_audit"}
 EXPECTED_TRIGGERS = {
@@ -26,14 +26,14 @@ def require(condition, message):
 
 blocks = list(re.finditer(r"CREATE TABLE (\w+)\s*\((.*?)\) ENGINE=InnoDB;", SQL, re.S))
 names = [block[1] for block in blocks]
-require(set(names) == EXPECTED_TABLES and len(names) == 9, "Unexpected table set")
+require(set(names) == EXPECTED_TABLES and len(names) == 10, "Unexpected table set")
 tables = {}
 for block in blocks:
     name, body = block[1], block[2]
     # Use an explicit line-based match so type-ending parentheses need no word boundary.
     columns = {}
     for line in body.splitlines():
-        match = re.match(r"  (\w+) ((?:BIGINT|SMALLINT) UNSIGNED|DECIMAL\(\d+,\d+\)|VARCHAR\(\d+\)|DATETIME|DATE|BOOLEAN) ", line)
+        match = re.match(r"  (\w+) ((?:BIGINT|SMALLINT) UNSIGNED|DECIMAL\(\d+,\d+\)|VARCHAR\(\d+\)|CHAR\(\d+\)|DATETIME|DATE|BOOLEAN) ", line)
         if match:
             columns[match[1]] = match[2]
     require(columns, f"No columns found in {name}")
@@ -76,6 +76,8 @@ require("reservation_id" not in tables["Orders"][1], "Reservation attributes mus
 require(tables["Menu_Items"][1].get("image_path") == "VARCHAR(255)", "Menu_Items.image_path must be VARCHAR(255)")
 require(re.search(r"^  image_path VARCHAR\(255\) NULL", tables["Menu_Items"][0], re.M) is not None,
         "Menu_Items.image_path must be nullable")
+require(re.search(r"^  item_name_tr VARCHAR\(120\) NULL,", tables["Menu_Items"][0], re.M) is not None,
+        "Menu_Items.item_name_tr must be a nullable VARCHAR(120)")
 
 for relative in (
     "README.md", "PROJECT_REQUIREMENTS.md", "DATABASE_DESIGN.md",
@@ -84,7 +86,7 @@ for relative in (
 ):
     require((ROOT / relative).is_file(), f"Missing deliverable {relative}")
 
-print("PASS: 9 InnoDB tables; PKs and 11 ordered, type-compatible FKs")
+print("PASS: 10 InnoDB tables; PKs and 11 ordered, type-compatible FKs")
 print(f"PASS: {len(constraints)} uniquely named constraints; 3 views; 7 trigger definitions")
 print("PASS: ER entities/columns match SQL; required design/test files present")
 print("LIMITATION: structural inspection only; MySQL syntax/runtime/concurrency not tested")

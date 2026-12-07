@@ -14,6 +14,8 @@ export function setLanguage(value){if(!['en','tr'].includes(value))throw new Err
 }
 export function t(key,values=[]){if(key==null)return key;const text=language()==='tr'?(TR[key]??key):key;return String(text).replace(/\{(\d+)\}/g,(all,i)=>values[Number(i)]===undefined?all:String(values[Number(i)]));}
 // Labels defined once at module load are translated when read, so a language switch reaches them too.
+// Product names: the Turkish name in Turkish when one is set, otherwise the English (stored) name.
+export function itemName(row){if(!row)return '';return language()==='tr'&&row.item_name_tr?row.item_name_tr:(row.item_name??'');}
 export function translatedMap(source){return new Proxy(source,{get(target,key,receiver){const value=Reflect.get(target,key,receiver);return typeof value==='string'?t(value):value;}});}
 export function translatedLabels(list){return new Proxy(list,{get(target,key,receiver){const value=Reflect.get(target,key,receiver);
  return typeof key==='string'&&/^\d+$/.test(key)&&value&&typeof value==='object'&&typeof value.label==='string'?{...value,label:t(value.label)}:value;}});}

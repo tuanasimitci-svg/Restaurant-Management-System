@@ -1,6 +1,10 @@
+import {itemName} from '../../backend/app/static/js/i18n.js';
+import {searchText} from '../../backend/app/static/js/menu-management.js';
+import {setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars} from '../../backend/app/static/js/core.js';
 import {translatedMap,translatedLabels} from '../../backend/app/static/js/i18n.js';
 import {categoryLabel,menuMedia} from '../../backend/app/static/js/menu-management.js';
-import {t as trText,language,locale} from '../../backend/app/static/js/i18n.js';
+import {t as trText,language,locale,setLanguage} from '../../backend/app/static/js/i18n.js';
+import {menuItemMatches as matchItem} from '../../backend/app/static/js/menu-management.js';
 // Menu screen: real list, panel and menu helpers with DOM/API doubles; no real writes.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,7 +42,7 @@ async function fixture(run){
   {menu_item_id:4,item_code:'SPECIAL-01',item_name:'Cigar Börek',category:'Starters',current_price:'155.00',is_available:false},
  ];
  const state={},menuState={category:'',search:''},requests=[],confirms=[],mutations=[],notices=[];let renders=0;
- const context={translatedMap,translatedLabels,categoryLabel,menuMedia,trText,language,locale,state,menuState,el,button,buttonClass,field,values,empty,money,icon,segmented,dotStatus,detailPanel,listView,moreMenu,toggleClass,
+ const context={translatedMap,translatedLabels,itemName,searchText,setExchangeRate,exchangeRate,currencySymbol,displayAmountInput,paymentDollars,categoryLabel,menuMedia,trText,language,locale,state,menuState,el,button,buttonClass,field,values,empty,money,icon,segmented,dotStatus,detailPanel,listView,moreMenu,toggleClass,
   NEW_CATEGORY,categorySelection,imageUploadFailureMessage,menuCategories,menuItemMatches,resolveCategory,Map,String,Boolean,JSON,
   text:(name,label,max,required=true)=>({name,label,max,required}),toast:m=>notices.push(m),render:async()=>{renders++;},
   request:async(path,options)=>{requests.push({path,options});return {menu_item_id:options?.method==='POST'?9:Number(path.split('/').at(-1))};},
@@ -75,13 +79,34 @@ test('Edit opens the panel with name, code, price, category and the On sale swit
  sw.click();assert.equal(sw.attrs['aria-checked'],'false');
  assert.ok(byText(panel,'button','Delete item'));assert.ok(input(panel,'image'));
 }));
+test('the panel has an English and a Turkish name; the Turkish name is saved and shown in Turkish',()=>fixture(async f=>{
+ const view=f.load();byLabel(view.body,'Edit Adana Kebab').click();const panel=view.aside;
+ assert.ok(panel.textContent.includes('Name (English)'));assert.ok(panel.textContent.includes('Name (Turkish)'));
+ input(panel,'item_name_tr').value=' Adana Kebap ';
+ await find(panel,'form')[0].events.submit({preventDefault(){}});
+ const write=f.requests.find(r=>r.options?.method==='PATCH');assert.equal(write.options.body.item_name_tr,'Adana Kebap');assert.equal(write.options.body.item_name,'Adana Kebab');
+ setLanguage('tr');try{assert.equal(itemName({item_name:'Lentil Soup',item_name_tr:'Mercimek Çorbası'}),'Mercimek Çorbası');assert.equal(itemName({item_name:'Hummus',item_name_tr:null}),'Hummus');}finally{setLanguage('en');}
+}));
+test('the price is always typed in dollars; Turkish shows the lira value beside it',()=>fixture(async f=>{
+ setLanguage('tr');setExchangeRate('51');
+ try{const view=f.load();byLabel(view.body,'Adana Kebab düzenle').click();const panel=view.aside;
+  assert.ok(panel.textContent.includes('$'));const price=input(panel,'current_price');price.value='10';price.events.input();
+  assert.ok(panel.textContent.includes('≈ ₺510,00'));
+ }finally{setLanguage('en');}
+}));
+test('search finds a product by either language\'s name',()=>{
+ assert.equal(matchItem({item_name:'Lentil Soup',item_name_tr:'Mercimek Çorbası',item_code:'SOUP-01',category:'Soups'},'', 'mercimek'),true);
+ assert.equal(matchItem({item_name:'Lentil Soup',item_name_tr:'Mercimek Çorbası',item_code:'SOUP-01',category:'Soups'},'', 'corba'),true);
+ assert.equal(matchItem({item_name:'Lentil Soup',item_name_tr:'Mercimek Çorbası',item_code:'SOUP-01',category:'Soups'},'', 'lentil'),true);
+ assert.equal(matchItem({item_name:'Lentil Soup',item_name_tr:null,item_code:'SOUP-01',category:'Soups'},'', 'kebab'),false);
+});
 test('saving sends the edited fields with PATCH and closes the panel',()=>fixture(async f=>{
  const view=f.load();byLabel(view.body,'Edit Adana Kebab').click();const panel=view.aside;
  input(panel,'item_name').value=' Adana Kebap ';input(panel,'current_price').value='430,50';
  find(panel,'button').find(b=>b.attrs.role==='switch').click();
  await find(panel,'form')[0].events.submit({preventDefault(){}});
  const write=f.requests.find(r=>r.options?.method==='PATCH');assert.equal(write.path,'/menu-items/3');
- assert.deepEqual(structuredClone(write.options.body),{item_code:'MAIN-01',item_name:'Adana Kebap',category:'Grills',current_price:'430.50',is_available:false});
+ assert.deepEqual(structuredClone(write.options.body),{item_code:'MAIN-01',item_name:'Adana Kebap',item_name_tr:null,category:'Grills',current_price:'430.50',is_available:false});
  assert.equal(view.aside.hidden,true);assert.equal(f.renders,1);
 }));
 test('Add item opens the same panel empty and posts a new item with a new category',()=>fixture(async f=>{

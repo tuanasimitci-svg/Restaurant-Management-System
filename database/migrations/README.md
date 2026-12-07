@@ -58,3 +58,17 @@ properties. No `ALGORITHM` or `LOCK` option is forced because supported online-D
 differ by engine/version. Validate separately on disposable MySQL 8.0.16+ and MariaDB
 10.4.32 schemas, and plan for a maintenance window on the live database. DDL implicitly
 commits on these engines; do not treat a client transaction as a rollback mechanism.
+
+## Bilingual menu and exchange rate migration 004
+
+`004_bilingual_menu_exchange_rate.sql` adds `Menu_Items.item_name_tr` (nullable Turkish name;
+`item_name` stays the English name) and the `Exchange_Rates` table with one `TRY` row (default
+51.0000 TRY per USD). All prices and payments remain US dollars; the rate only drives the Turkish
+display and the conversion of a lira amount typed by a cashier into dollars before it is saved.
+
+Order: `004_status.sql` (both objects absent), private backup, `004_preflight.sql`, the migration,
+`004_verify.sql` (one more table, three more CHECKs, unchanged menu row count, no audit
+differences). `004_rollback.sql` drops both objects and loses Turkish names and the stored rate.
+Fresh installs need no 004: both base schemas already include it.
+
+Itemized payments, previously sketched as "004", will use the next free number.
