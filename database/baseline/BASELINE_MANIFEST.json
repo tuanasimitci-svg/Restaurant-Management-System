@@ -35,11 +35,11 @@
   },
   "note": "Table DDL is a metadata reference, not an installer. Windows/Mac table-name case, engine-rendered DDL formatting and collations need comparison.",
   "fresh_demo_expected": {
-    "records_before_account_bootstrap": 59,
+    "records_before_account_bootstrap": 77,
     "user_accounts": 0,
-    "menu_items": 11,
-    "mapped_menu_images": 8,
-    "records_after_two_local_accounts": 61
+    "menu_items": 29,
+    "mapped_menu_images": 21,
+    "records_after_two_local_accounts": 79
   },
   "excluded_features": [
     "itemized split payments; no Payment_Items table or stable item ID"

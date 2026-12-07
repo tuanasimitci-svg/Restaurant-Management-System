@@ -93,6 +93,7 @@
 ## Antep Usulü Kuru Dolma
 
 - Asset: `backend/app/static/uploads/menu/gaziantep-basic/dolma.jpg`
+- Status: not used on the menu. Shows uncooked dried vegetables, not the served dish.
 - Author: Basak
 - Source: https://commons.wikimedia.org/wiki/File:Kuru_dolma_tencerede.jpg
 - License: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0
@@ -101,6 +102,7 @@
 ## Patates Kızartması
 
 - Asset: `backend/app/static/uploads/menu/gaziantep-basic/fries.jpg`
+- Status: not used on the menu. Café plate with unrelated food; not representative.
 - Author: Acabashi
 - Source: https://commons.wikimedia.org/wiki/File:Plate_of_chips_at_the_Chalet_Cafe,_Cowfold,_West_Sussex,_England.jpg
 - License: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0
@@ -165,6 +167,7 @@
 ## Kola
 
 - Asset: `backend/app/static/uploads/menu/gaziantep-basic/cola.jpg`
+- Status: not used on the menu. Branded bottle (trademark); not representative.
 - Author: Ralf Roletschek
 - Source: https://commons.wikimedia.org/wiki/File:15-09-26-RalfR-WLC-0098_-_Coca-Cola_glass_bottle_(Germany).jpg
 - License: Public domain
@@ -173,6 +176,7 @@
 ## Gazoz
 
 - Asset: `backend/app/static/uploads/menu/gaziantep-basic/gazoz.jpg`
+- Status: not used on the menu. Branded bottle (trademark); not representative.
 - Author: Mx. Granger
 - Source: https://commons.wikimedia.org/wiki/File:Two_bottles_of_Uluda%C4%9F_Gazoz.jpg
 - License: CC0 http://creativecommons.org/publicdomain/zero/1.0/deed.en
@@ -181,6 +185,7 @@
 ## Sade Maden Suyu
 
 - Asset: `backend/app/static/uploads/menu/gaziantep-basic/mineral.jpg`
+- Status: not used on the menu. Branded bottle (trademark); not representative.
 - Author: No machine-readable author provided. AlMare assumed (based on copyright claims).
 - Source: https://commons.wikimedia.org/wiki/File:Badoit_Mineral_Water.jpg
 - License: Public domain
@@ -213,6 +218,7 @@
 ## Şalgam
 
 - Asset: `backend/app/static/uploads/menu/gaziantep-basic/salgam.jpg`
+- Status: not used on the menu. Shows a shop shelf, not a served drink.
 - Author: Unknown
 - Source: https://commons.wikimedia.org/wiki/File:Salgam_suyu_1.jpg
 - License: CC BY-SA 3.0 http://creativecommons.org/licenses/by-sa/3.0/

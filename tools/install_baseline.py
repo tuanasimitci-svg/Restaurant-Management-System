@@ -91,10 +91,11 @@ def verify(connection):
             if not name.replace('_', '').isalnum():
                 raise InstallRefused('Unexpected table identifier')
             records += count('SELECT COUNT(*) n FROM `' + name + '`')
-        mapping = json.loads((ROOT/'database/baseline/menu_image_mapping.json').read_text())['approved_mapping']
+        image_plan = json.loads((ROOT/'database/baseline/menu_image_mapping.json').read_text(encoding='utf-8'))
+        mapping, placeholders = image_plan['approved_mapping'], image_plan['placeholder_codes']
         q.execute('SELECT item_code,image_path FROM Menu_Items')
         actual = {row['item_code']: row['image_path'] for row in q.fetchall()}
-        if any(actual.get(code) != path for code, path in mapping.items()) or any(actual.get(code) is not None for code in ('0125','SPECIAL-01')):
+        if any(actual.get(code) != path for code, path in mapping.items()) or any(actual.get(code) is not None for code in placeholders):
             raise InstallRefused('Demo image mapping mismatch')
         if count('SELECT COUNT(*) n FROM User_Accounts') or count('SELECT COUNT(*) n FROM Payment_Actors'):
             raise InstallRefused('Accounts must not be seeded')
@@ -102,7 +103,7 @@ def verify(connection):
             raise InstallRefused('Order-total audit failed')
         result = dict(tables=tables, records=records, views=views, triggers=triggers,
                       foreign_keys=fks, check_constraints=checks, mapped_images=len(mapping), accounts=0)
-        if (tables, records, views, triggers, fks, checks) != (11,59,3,7,14,39):
+        if (tables, records, views, triggers, fks, checks) != (11,77,3,7,14,39):
             raise InstallRefused('Fresh baseline structure/count mismatch')
         return result
 
