@@ -12,7 +12,7 @@ const script=fs.readFileSync(new URL('../../backend/app/static/js/login.js',impo
 test('account type is a two-button segmented control that replaces the radios and keeps the role values',()=>{
  assert.equal(template.includes('type="radio"'),false);
  assert.match(template,/role="group" aria-label="Account type"/);
- assert.match(template,/data-value="ADMIN">Manager</);assert.match(template,/data-value="STAFF">Waiter \/ Cashier</);
+ assert.match(template,/data-value="ADMIN"[^>]*>Manager</);assert.match(template,/data-value="STAFF"[^>]*>Waiter \/ Cashier</);
  assert.match(template,/<input type="hidden" name="role" value="ADMIN">/);
  assert.match(template,/aria-label="Show password"/);
  assert.match(template,/Need an account\? Ask your manager\./);
@@ -28,7 +28,7 @@ function page(){
   querySelectorAll:s=>s==='.auth-seg button'?[manager,staff]:[],querySelector:s=>s==='.password-toggle'?toggle:s==='button[type=submit]'?submit:null});
  const error=mk({textContent:''});
  const requests=[],assigned=[];
- const context={categoryLabel,menuMedia,trText,language,locale,document:{getElementById:id=>id==='login-form'?form:id==='login-error'?error:null},URLSearchParams,String,
+ const context={categoryLabel,menuMedia,trText,language,locale,document:{addEventListener(){},getElementById:id=>id==='login-form'?form:id==='login-error'?error:null},URLSearchParams,String,
   location:{search:'',assign:url=>assigned.push(url)},icon:name=>({icon:name}),
   request:async(path,options)=>{requests.push({path,options});return {role:'STAFF',must_change_password:false};}};
  vm.createContext(context);vm.runInContext(script,context);

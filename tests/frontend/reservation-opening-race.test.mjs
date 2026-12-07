@@ -1,3 +1,4 @@
+import {translatedMap,translatedLabels} from '../../backend/app/static/js/i18n.js';
 import {categoryLabel,menuMedia} from '../../backend/app/static/js/menu-management.js';
 import {t as trText,language,locale} from '../../backend/app/static/js/i18n.js';
 // Delayed API responses exercise actual opening, render, navigation and cancel hooks offline.
@@ -55,7 +56,7 @@ async function fixture(run,{admin=false}={}){
   };
   const state={reservationDate:'2026-10-20',generation:0,reservationOpening:false,reservationRequest:null};
   const window={events:{},addEventListener(k,v){this.events[k]=v;}};
-  const context={categoryLabel,menuMedia,trText,language,locale,icon,dayMonth,dayShort,weekdayShort,state,admin,document,window,el,button,all,addDays,timeLabel,request,Intl,Date,Promise,Map,URL,encodeURIComponent,
+  const context={translatedMap,translatedLabels,categoryLabel,menuMedia,trText,language,locale,icon,dayMonth,dayShort,weekdayShort,state,admin,document,window,el,button,all,addDays,timeLabel,request,Intl,Date,Promise,Map,URL,encodeURIComponent,
     location:{pathname:'/tables',origin:'http://offline.invalid'},titles:{tables:'Tables',orders:'Orders',reservations:'Reservations',customers:'Customers'},
     today:()=> '2026-10-20',dialogIsBusy:()=>false,closeNav:()=>{},toast:(...args)=>toasts.push(args),
     closeDialog:()=>roots['editor-dialog'].close(),errors:e=>el('p',{},e.message),

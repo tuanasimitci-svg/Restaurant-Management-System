@@ -1,3 +1,4 @@
+import {translatedMap,translatedLabels} from '../../backend/app/static/js/i18n.js';
 import {categoryLabel,menuMedia} from '../../backend/app/static/js/menu-management.js';
 import {t as trText,language,locale} from '../../backend/app/static/js/i18n.js';
 // Production renderer with offline DOM/API doubles; no real payment writes.
@@ -32,7 +33,7 @@ async function fixture(run){
  const payments={50:[{payment_id:5,order_id:50,amount:'30.00',method:'CARD',paid_at:'2026-10-18T12:30:00',payment_reference:'PAY-50-01'}]};
  const report=[];
  const state={},calls=[],notices=[];let renders=0,posts=0;
- const context={categoryLabel,menuMedia,trText,language,locale,admin:false,state,employeeId:7,el,button,buttonClass,field,values,empty,money,cents,timeLabel,clock,icon,dayShort,segmented,dotStatus,panelRow,listView,toggleClass,lineAmount,
+ const context={translatedMap,translatedLabels,categoryLabel,menuMedia,trText,language,locale,admin:false,state,employeeId:7,el,button,buttonClass,field,values,empty,money,cents,timeLabel,clock,icon,dayShort,segmented,dotStatus,panelRow,listView,toggleClass,lineAmount,
   paymentGroups,selectedPayment,paymentGroupKey,paymentGroupLabel,acceptsPayment,paymentTableHint,URLSearchParams,
   Map,Number,String,Promise,crypto:{randomUUID:()=>`synthetic-${++posts}`},
   text:(name,label,max)=>({name,label,max,required:true}),toast:(...args)=>notices.push(args),render:async()=>{renders++;},

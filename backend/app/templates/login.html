@@ -4,32 +4,32 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="csrf-token" content="{{ csrf }}">
-  <title>{{ tr("TURQUOISE · Sign in") }}</title>
+  <title data-i18n="TURQUOISE · Sign in">{{ tr("TURQUOISE · Sign in") }}</title>
   <link rel="icon" type="image/png" href="{{ url_for('static',filename='img/turquoise-favicon.png') }}">
   <link rel="stylesheet" href="{{ url_for('static',filename='css/dashboard.css',v='gaziantep-20261206') }}">
   <script type="module" src="{{ url_for('static',filename='js/login.js') }}"></script>
   <script type="module" src="{{ url_for('static',filename='js/language-switcher.js') }}"></script>
 </head>
 <body class="auth-page">
-  {% include "language_bar.html" %}
-  <a class="skip-link" href="#main">{{ tr("Skip to content") }}</a>
+  <div class="auth-lang">{% include "language_bar.html" %}</div>
+  <a class="skip-link" href="#main" data-i18n="Skip to content">{{ tr("Skip to content") }}</a>
   <main id="main" tabindex="-1" class="auth">
     <img class="auth-logo" src="{{ url_for('static',filename='img/turquoise-full-wordmark.png') }}" alt="TURQUOISE Turkish Restaurant">
     <form id="login-form" class="auth-form" aria-labelledby="login-title">
-      <h1 id="login-title">{{ tr("Sign in") }}</h1>
-      <div class="seg auth-seg" role="group" aria-label="{{ tr('Account type') }}">
-        <button type="button" class="is-on" aria-pressed="true" data-value="ADMIN">{{ tr("Manager") }}</button>
-        <button type="button" aria-pressed="false" data-value="STAFF">{{ tr("Waiter / Cashier") }}</button>
+      <h1 id="login-title" data-i18n="Sign in">{{ tr("Sign in") }}</h1>
+      <div class="seg auth-seg" role="group" aria-label="{{ tr('Account type') }}" data-i18n-aria="Account type">
+        <button type="button" class="is-on" aria-pressed="true" data-value="ADMIN" data-i18n="Manager">{{ tr("Manager") }}</button>
+        <button type="button" aria-pressed="false" data-value="STAFF" data-i18n="Waiter / Cashier">{{ tr("Waiter / Cashier") }}</button>
       </div>
       <input type="hidden" name="role" value="ADMIN">
-      <div class="field"><label for="username">{{ tr("Username") }}</label><input id="username" name="username" autocomplete="username" required minlength="3" maxlength="80"></div>
-      <div class="field"><label for="password">{{ tr("Password") }}</label>
+      <div class="field"><label for="username" data-i18n="Username">{{ tr("Username") }}</label><input id="username" name="username" autocomplete="username" required minlength="3" maxlength="80"></div>
+      <div class="field"><label for="password" data-i18n="Password">{{ tr("Password") }}</label>
         <div class="password-input"><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256"><button type="button" class="icon-button password-toggle" aria-label="{{ tr('Show password') }}" aria-pressed="false" aria-controls="password"></button></div>
       </div>
       <p id="login-error" class="form-error" role="alert"></p>
-      <button class="button primary" type="submit">{{ tr("Sign in") }}</button>
+      <button class="button primary" type="submit" data-i18n="Sign in">{{ tr("Sign in") }}</button>
     </form>
-    <p class="auth-foot">{{ tr("Need an account? Ask your manager.") }}</p>
+    <p class="auth-foot" data-i18n="Need an account? Ask your manager.">{{ tr("Need an account? Ask your manager.") }}</p>
   </main>
 </body>
 </html>

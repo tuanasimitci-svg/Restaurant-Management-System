@@ -1,7 +1,4 @@
-<header class="language-bar" aria-label="{{ tr('Language') }}">
-  <label for="language-select">{{ tr('Language') }}</label>
-  <select id="language-select" name="ui_language" aria-label="{{ tr('Language') }}">
-    <option value="en" {% if ui_language == 'en' %}selected{% endif %}>English</option>
-    <option value="tr" {% if ui_language == 'tr' %}selected{% endif %}>Türkçe</option>
-  </select>
-</header>
+<div class="seg lang-seg" role="group" aria-label="{{ tr('Language') }}" data-i18n-aria="Language">
+  <button type="button" data-lang="en" lang="en" aria-label="English" class="{% if ui_language == 'en' %}is-on{% endif %}" aria-pressed="{{ 'true' if ui_language == 'en' else 'false' }}">EN</button>
+  <button type="button" data-lang="tr" lang="tr" aria-label="Türkçe" class="{% if ui_language == 'tr' %}is-on{% endif %}" aria-pressed="{{ 'true' if ui_language == 'tr' else 'false' }}">TR</button>
+</div>

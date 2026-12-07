@@ -1,4 +1,4 @@
-import {t as trText,language} from './i18n.js';
+import {t as trText,language,translatedMap,translatedLabels} from './i18n.js';
 import {createDashboard} from './admin-overview.js';
 import {createReportsPage} from './admin-reporting.js';
 import {paymentGroups,selectedPayment,paymentGroupKey,paymentGroupLabel,acceptsPayment,paymentTableHint} from './payment-management.js';
@@ -7,7 +7,7 @@ import {el,money,cents,today,addDays,timeLabel,status,request,all,button,buttonC
 import {NEW_CATEGORY,categoryLabel,menuMedia,categorySelection,imageUploadFailureMessage,menuCategories,menuItemMatches,resolveCategory} from './menu-management.js';
 const admin=document.querySelector('meta[name="account-role"]').content==='ADMIN';
 const employeeId=Number(document.querySelector('meta[name="employee-id"]').content)||null;
-const titles={dashboard:trText('Overview'),reports:trText('Sales reports'),menu:trText('Menu'),employees:trText('Staff'),tables:trText('Tables'),reservations:trText('Reservations'),orders:trText('Orders'),payments:trText('Payments'),customers:trText('Customers')};
+const titles=translatedMap({dashboard:'Overview',reports:'Sales reports',menu:'Menu',employees:'Staff',tables:'Tables',reservations:'Reservations',orders:'Orders',payments:'Payments',customers:'Customers'});
 const state={order:null,paymentOrder:null,generation:0,reservationDate:'',reservationOpening:false,reservationRequest:null};
 const menuState={category:'',search:''};
 const name=r=>`${r.first_name} ${r.last_name}`;
@@ -20,12 +20,12 @@ const checkbox=(key,title)=>({name:key,label:title,type:'checkbox'});
 const go=(page,title)=>el('a',{href:`/${page}`,className:'button secondary'},title||titles[page]);
 async function mutate(path,method,body,message=trText('Saved.')){await request(path,{method,body});toast(message);await render();}
 const names=rows=>new Map(rows.map(r=>[r.employee_id,name(r)]));
-const job={MANAGER:trText('Manager'),WAITER:trText('Waiter'),CASHIER:trText('Cashier'),CHEF:trText('Chef')};
+const job=translatedMap({MANAGER:'Manager',WAITER:'Waiter',CASHIER:'Cashier',CHEF:'Chef'});
 function errors(error){return el('div',{className:'error-state',role:'alert'},el('h3',{},trText('Could not complete the action')),el('p',{},error.message),button(trText('Try again'),render,'primary'));}
 function stepper(value,onChange){const input=el('input',{type:'number',min:1,max:999,value,'aria-label':trText('Item quantity')});const minus=button(null,()=>change(-1),'secondary','minus');const plus=button(null,()=>change(1),'secondary','plus');minus.setAttribute('aria-label',trText('Decrease quantity'));plus.setAttribute('aria-label',trText('Increase quantity'));let busy=false;
  async function save(){if(busy||!input.reportValidity())return;busy=true;minus.disabled=plus.disabled=input.disabled=true;try{await onChange(Number(input.value));}catch(e){toast(e.message,true);input.value=value;}finally{busy=false;minus.disabled=plus.disabled=input.disabled=false;}}
  function change(delta){input.value=Math.min(999,Math.max(1,Number(input.value)+delta));save();}input.addEventListener('change',save);return el('div',{className:'quantity-stepper'},minus,input,plus);}
-const customerSpecs=[text('first_name',trText('First name'),80),text('last_name',trText('Last name'),80),{...text('phone',trText('Phone'),25,false),nullable:true},{...text('email',trText('Email'),254,false),type:'email',nullable:true}];
+const customerSpecs=translatedLabels([text('first_name','First name',80),text('last_name','Last name',80),{...text('phone','Phone',25,false),nullable:true},{...text('email','Email',254,false),type:'email',nullable:true}]);
 function newCustomer(after=render){cancelReservationOpening();formDialog(trText('New customer'),customerSpecs,{},async data=>{await request('/customers',{method:'POST',body:data});toast(trText('Customer added.'));await after();});}
 async function overview(){return createDashboard(state,render);}
 async function entities(kind){return kind==='menu'?menuEntities(await all('/menu-items')):customersPage(await all('/customers'));}
@@ -416,8 +416,8 @@ async function editOrder(orderId,trigger){
   },null,trText('Set the quantity to 0 to remove an item.'),el('div',{},el('h3',{},trText('Current items')),row.items.length?existing:empty(trText('No items on the order')),el('h3',{},trText('Add items')),category,available.length?grid:empty(trText('No items on sale'))),trText('Save changes'),{layout:'order',summary:total});
  }catch(error){toast(error.message,true);}finally{if(trigger)trigger.disabled=false;}
 }
-const ORDER_STATUS={OPEN:[trText('Open'),'is-open'],BILLED:[trText('Awaiting payment'),'is-billed'],CLOSED:[trText('Completed'),'is-closed'],CANCELLED:[trText('Cancelled'),'is-cancelled']};
-function orderStatusLabel(value){const [text,cls]=ORDER_STATUS[value]||[value,''];return el('span',{className:`order-status ${cls}`},el('i',{'aria-hidden':'true'}),text);}
+const ORDER_STATUS={OPEN:['Open','is-open'],BILLED:['Awaiting payment','is-billed'],CLOSED:['Completed','is-closed'],CANCELLED:['Cancelled','is-cancelled']};
+function orderStatusLabel(value){const [text,cls]=ORDER_STATUS[value]||[value,''];return el('span',{className:`order-status ${cls}`},el('i',{'aria-hidden':'true'}),trText(text));}
 function orderTableLabel(order){return order.table_number==null?trText('Takeaway'):trText("Table {0}", [order.table_number]);}
 function orderDayLabel(day,current=today()){
  if(day===current)return trText("Today · {0}", [dayMonth(day)]);
@@ -722,6 +722,7 @@ setInterval(()=>{const meta=document.getElementById('page-meta');if(meta&&state.
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){cancelReservationOpening();if(state.closePanel&&!document.getElementById('editor-dialog')?.open){state.closePanel();return;}const wasOpen=document.getElementById('sidebar').classList.contains('is-open');closeNav();if(wasOpen)document.getElementById('mobile-toggle').focus();}});
 document.getElementById('dialog-close').addEventListener('click',()=>{cancelReservationOpening();closeDialog();});document.getElementById('editor-dialog').addEventListener('cancel',e=>{if(dialogIsBusy())e.preventDefault();});document.getElementById('logout').addEventListener('click',async e=>{const control=e.currentTarget;control.disabled=true;try{await request('/auth/logout',{method:'POST',body:{}});location.assign('/login');}catch(err){toast(err.message,true);control.disabled=false;}});
 document.addEventListener('click',e=>{const a=e.target.closest('a');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0||a.getAttribute?.('href')?.startsWith('#'))return;const url=new URL(a.href);if(url.origin!==location.origin||!titles[url.pathname.slice(1)])return;e.preventDefault();if(dialogIsBusy())return;closeDialog();history.pushState({},'',url.pathname);closeNav();render();document.getElementById('content').focus();});window.addEventListener('popstate',render);
+document.addEventListener('turquoise:language',()=>{const toggle=document.getElementById('mobile-toggle');toggle?.setAttribute('aria-label',trText(document.getElementById('sidebar')?.classList.contains('is-open')?'Close menu':'Open menu'));render();});
 render();
 
 

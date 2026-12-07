@@ -1,4 +1,4 @@
-import {t as trText,language,locale} from './i18n.js';
+import {t as trText,language,locale,translatedMap,translatedLabels} from './i18n.js';
 import {el,money,cents,today,addDays,request,all,button,empty,field,values,segmented,listView,dayMonth,dayShort,weekdayShort} from './core.js';
 import {categoryBars} from './admin-overview.js';
 
@@ -8,8 +8,8 @@ export function dateRange(start, end) {
   return {start, end};
 }
 
-const PERIODS = [['today',trText('Today')],['week',trText('This week')],['month',trText('This month')],['custom',trText('Custom range')]];
-const PERIOD_NAMES = Object.fromEntries(PERIODS);
+const PERIODS=translatedLabels([{value:'today',label:'Today'},{value:'week',label:'This week'},{value:'month',label:'This month'},{value:'custom',label:'Custom range'}]);
+const periodName = value => PERIODS.find(p => p.value === value)?.label;
 // Whole calendar periods: a week runs Monday–Sunday, a month from the 1st to its last day.
 export function salesPeriod(preset, day = today(), custom = {}) {
   if (preset === 'week') { const offset = (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7; return {preset, start: addDays(day, -offset), end: addDays(day, 6 - offset)}; }
@@ -72,9 +72,9 @@ const sectionHead = title => el('div', {className: 'section-head'}, el('h2', {},
 
 export async function createReportsPage(state, render) {
   const currentDay = today();
-  const preset = PERIOD_NAMES[state.salesPeriod] ? state.salesPeriod : 'week';
+  const preset = periodName(state.salesPeriod) ? state.salesPeriod : 'week';
   const range = salesPeriod(preset, currentDay, state.salesCustom || {});
-  const periodSeg = segmented(trText('Period'), PERIODS.map(([value, label]) => ({value, label})), preset, value => {
+  const periodSeg = segmented(trText('Period'), PERIODS.map(({value, label}) => ({value, label})), preset, value => {
     if (value === 'custom' && !state.salesCustom) state.salesCustom = {start: range.start, end: range.end};
     state.salesPeriod = value; render();
   });
@@ -87,7 +87,7 @@ export async function createReportsPage(state, render) {
     dates.forEach(f => f.input.addEventListener('change', apply));
     custom = el('div', {className: 'dashboard-dates'}, dates.map(f => f.wrapper), error);
   }
-  const meta = `${PERIOD_NAMES[preset]} · ${rangeLabel(range.start, range.end)}`;
+  const meta = `${periodName(preset)} · ${rangeLabel(range.start, range.end)}`;
   const body = el('div', {className: 'reports'}, el('div', {className: 'order-tabs'}, periodSeg), custom);
   try {
     dateRange(range.start, range.end);

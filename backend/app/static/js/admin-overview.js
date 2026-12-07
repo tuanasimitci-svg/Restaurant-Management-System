@@ -1,4 +1,4 @@
-import {t as trText,language} from './i18n.js';
+import {t as trText,language,translatedMap,translatedLabels} from './i18n.js';
 import {el,svg,money,cents,today,addDays,request,all,empty,field,values,segmented,nowStamp,clock,dayMonth,percentLabel,sumAmounts,timeLabel} from './core.js';
 import {dateRange,quantityLabel} from './admin-reporting.js';
 
@@ -27,9 +27,9 @@ export function validateSnapshot(data) {
   const total=cents(data.summary.total_revenue);
   if(data.categories.reduce((n,r)=>n+cents(r.revenue),0n)!==total || data.daily.reduce((n,r)=>n+cents(r.sales_amount),0n)!==total)throw new Error(trText('Category revenue does not match the total. Check the data; the chart is not shown.'));
 }
-const PERIODS=[['today',trText('Today')],['week',trText('This week')],['month',trText('This month')],['custom',trText('Custom range')]];
-const SUMMARY_TITLES={today:trText('Today\'s summary'),week:trText('This week\'s summary'),month:trText('This month\'s summary'),custom:trText('Selected period summary')};
-const METHODS={CASH:trText('Cash'),CARD:trText('Card'),BANK_TRANSFER:trText('Bank transfer')};
+const PERIODS=translatedLabels([{value:'today',label:'Today'},{value:'week',label:'This week'},{value:'month',label:'This month'},{value:'custom',label:'Custom range'}]);
+const SUMMARY_TITLES=translatedMap({today:'Today\'s summary',week:'This week\'s summary',month:'This month\'s summary',custom:'Selected period summary'});
+const METHODS=translatedMap({CASH:'Cash',CARD:'Card',BANK_TRANSFER:'Bank transfer'});
 const loading=()=>el('div',{className:'dashboard-loading',role:'status'},trText('Loading…'));
 const failure=(error,retry)=>el('div',{className:'dashboard-error',role:'alert'},el('strong',{},trText('Could not load data')),el('p',{},error.message),el('button',{type:'button',className:'button secondary',onclick:retry},trText('Try again')));
 function slot(){const body=el('div',{'aria-busy':'true'},loading());return body;}
@@ -66,7 +66,7 @@ function dailyChart(rows,range) {
 export async function createDashboard(state,render) {
   const currentDay=today(),now=nowStamp();
   const range={...(state.dashboardRange||presetRange('today',currentDay))};
-  const periodSeg=segmented(trText('Period'),PERIODS.map(([value,label])=>({value,label})),range.preset,value=>{
+  const periodSeg=segmented(trText('Period'),PERIODS.map(({value,label})=>({value,label})),range.preset,value=>{
     if(value==='custom'){state.dashboardRange={...range,preset:'custom'};render();return;}
     state.dashboardRange=presetRange(value,currentDay);render();});
   // "Custom range": the existing start/end fields, applied as soon as both are valid.

@@ -1,3 +1,4 @@
+import {translatedMap,translatedLabels} from '../../backend/app/static/js/i18n.js';
 import {categoryLabel,menuMedia} from '../../backend/app/static/js/menu-management.js';
 import {t as trText,language,locale} from '../../backend/app/static/js/i18n.js';
 // Menu screen: real list, panel and menu helpers with DOM/API doubles; no real writes.
@@ -37,7 +38,7 @@ async function fixture(run){
   {menu_item_id:4,item_code:'SPECIAL-01',item_name:'Cigar Börek',category:'Starters',current_price:'155.00',is_available:false},
  ];
  const state={},menuState={category:'',search:''},requests=[],confirms=[],mutations=[],notices=[];let renders=0;
- const context={categoryLabel,menuMedia,trText,language,locale,state,menuState,el,button,buttonClass,field,values,empty,money,icon,segmented,dotStatus,detailPanel,listView,moreMenu,toggleClass,
+ const context={translatedMap,translatedLabels,categoryLabel,menuMedia,trText,language,locale,state,menuState,el,button,buttonClass,field,values,empty,money,icon,segmented,dotStatus,detailPanel,listView,moreMenu,toggleClass,
   NEW_CATEGORY,categorySelection,imageUploadFailureMessage,menuCategories,menuItemMatches,resolveCategory,Map,String,Boolean,JSON,
   text:(name,label,max,required=true)=>({name,label,max,required}),toast:m=>notices.push(m),render:async()=>{renders++;},
   request:async(path,options)=>{requests.push({path,options});return {menu_item_id:options?.method==='POST'?9:Number(path.split('/').at(-1))};},
