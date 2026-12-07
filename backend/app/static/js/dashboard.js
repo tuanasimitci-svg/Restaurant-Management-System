@@ -600,7 +600,7 @@ async function sendPayment(payload){
 }
 function paymentMethodLabel(value){return {CASH:trText('Cash'),CARD:trText('Card'),BANK_TRANSFER:trText('Bank transfer')}[value]||value;}
 function paymentOrderStatus(value){const [text,tone]={OPEN:[trText('Open'),'open'],BILLED:[trText('Awaiting payment'),'billed'],CLOSED:[trText('Completed'),''],CANCELLED:[trText('Cancelled'),'']}[value]||[value||'—',''];return dotStatus(text,tone);}
-function paymentBillLabel(row){return `${row.table_number==null?'Takeaway':`Table ${row.table_number}`} · #${row.order_id}`;}
+function paymentBillLabel(row){return `${row.table_number==null?trText('Takeaway'):trText('Table {0}',[row.table_number])} · #${row.order_id}`;}
 // Payment history rows for both roles: {payment, bill, receiver, status}.
 async function paymentHistoryRows(orders,range){
  const inRange=p=>{const d=String(p.paid_at).slice(0,10);return (!range.start_date||d>=range.start_date)&&(!range.end_date||d<=range.end_date);};
@@ -653,8 +653,8 @@ async function paymentHistorySection(orders){
   if(found.length>PAGE){
    const prev=button(trText('Previous'),()=>{state.paymentPage=page-1;draw();},'secondary');prev.disabled=page===0;
    const next=button(trText('Next'),()=>{state.paymentPage=page+1;draw();},'secondary');next.disabled=page>=pages-1;
-   nodes.push(el('nav',{className:'pager','aria-label':trText('Payment history pages')},el('span',{className:'muted num','aria-live':'polite'},`${start+1}–${start+visible.length} of ${found.length}`),el('div',{className:'pager-buttons'},prev,next)));
-  }else if(found.length)nodes.push(el('p',{className:'pager muted'},`${found.length} ${found.length===1?'payment':'payments'}`));
+   nodes.push(el('nav',{className:'pager','aria-label':trText('Payment history pages')},el('span',{className:'muted num','aria-live':'polite'},trText('{0}–{1} of {2}',[start+1,start+visible.length,found.length])),el('div',{className:'pager-buttons'},prev,next)));
+  }else if(found.length)nodes.push(el('p',{className:'pager muted'},found.length===1?trText('1 payment'):trText('{0} payments',[found.length])));
   holder.replaceChildren(...nodes);
  }
  draw();

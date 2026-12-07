@@ -496,5 +496,8 @@
   "Soft Drinks": "Gazlı İçecekler",
   "Order summary": "Sipariş özeti",
   "1 item": "1 ürün",
-  "reserved": "rezerve"
+  "reserved": "rezerve",
+  "{0}–{1} of {2}": "{0}–{1} / {2}",
+  "1 payment": "1 ödeme",
+  "{0} payments": "{0} ödeme"
 }
