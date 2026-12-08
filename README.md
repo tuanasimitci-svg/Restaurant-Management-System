@@ -1,105 +1,129 @@
-# TURQUOISE Restaurant Management System
+# TURQUOISE — Restaurant Management System
 
-Bilingual source update, based on GitHub main `e1ed6a5f6b016bcac9b812aad7c017413888a052` (PR #13), with local English/Turkish UI changes prepared on 6 December 2026. This feature update is published separately from main for review.
+TURQUOISE is a web application for running a Turkish restaurant in New York: tables, orders, reservations,
+payments, the menu, staff and sales reports. It runs locally with a Flask backend and a MariaDB database.
 
-## Features and architecture
+## Features
 
-Python 3 + Flask, HTML/CSS/Vanilla JavaScript, and MySQL/MariaDB. ADMIN manages overview, menu, staff, customers and sales reports. STAFF uses tables, orders, reservations and payments. Backend authorization remains authoritative. SQL triggers calculate order totals; payment transactions and locking remain unchanged.
+- **Role-based access.** Two account types. The *Manager* sees Overview, Sales reports, Menu, Employees and
+  Customers in addition to the service pages. The *Waiter / Cashier* sees only Tables, Orders, Reservations and
+  Payments. The backend enforces every permission; hiding a menu item is not the only protection.
+- **Tables.** A live floor plan: free, occupied and reserved tables, how long a party has been seated, the
+  waiter, the running bill and the next booking.
+- **Orders.** Open an order on a table, add items from the menu, change quantities, prepare the bill. Item
+  prices are copied into the order when added, so later menu price changes do not alter existing bills.
+- **Reservations.** Bookings by date and time with table capacity and overlap checks.
+- **Payments, including pay by items.** A bill can be paid in full, by a custom amount, or *by items*: each
+  guest pays for the dishes they had, with a quantity stepper per line. Paid lines show who took the payment
+  and how ("Paid · Card · Büşra"). Payments can never exceed the balance; the bill closes and the table becomes
+  free when the balance reaches zero.
+- **Sales reports and Overview.** Today's figures, revenue by day and by category, top items, payment methods.
+- **English / Turkish with a currency rate.** An EN | TR switch on every page. Menu items have English and
+  Turkish names. Amounts are stored in US dollars; in Turkish the screens show Turkish lira (₺) at a rate the
+  manager sets (Exchange rate / Döviz kuru; the default is 1 $ = 51 ₺). Changing the rate never changes stored
+  dollar amounts.
+- **Menu photos.** The manager can upload a photo for each menu item (PNG, JPEG or WebP). Sources of the bundled
+  photos are listed in `docs/GAZIANTEP_IMAGE_CREDITS.md` and on the Photo credits page
+  (`backend/app/static/uploads/menu/gaziantep/credits.html`).
+- **Accounts.** The manager creates waiter accounts; new users must change their temporary password at first
+  sign-in.
 
-- `backend/app/`: Flask factory, API routes, business services and authorization.
-- `backend/app/templates/`: sign-in, application shell, password and access-denied pages.
-- `backend/app/static/`: JavaScript, responsive CSS, fonts and images.
-- `database/`: MySQL/MariaDB schemas, baseline sample data, SQL query examples and migrations 001–003.
-- `tests/`: backend and frontend tests.
-- `tools/run_project.py`: explicit, localhost-only private-env launcher.
+## Technologies
 
-## Language and currency display
+- **Backend:** Python 3.12, Flask 3.1, PyMySQL (parameterized SQL, explicit transactions and row locks),
+  Jinja2 templates, Pillow for photo checks.
+- **Frontend:** HTML, CSS and plain JavaScript modules (no framework, no build step), responsive down to phone
+  width.
+- **Database:** MariaDB 10.4–10.11 (also XAMPP); a MySQL 8 variant of the schema is included.
+- **Tests:** Python `unittest` (unit and MariaDB integration tests) and Node.js `node:test` for the frontend.
 
-The language selector (EN | TR) sits at the bottom of the side menu and in the top-right corner of the sign-in, password and access-denied pages. The restaurant is in New York, so amounts are always US dollars: English shows `$1,234.56`, Turkish shows `$1.234,56`. The selection is stored in a browser cookie and local storage and survives navigation/reload. Unsaved form input prompts before switching languages. Dates and duration labels follow the selected language; restaurant business timestamps remain in Europe/Istanbul.
+## Database summary
 
-**This is display formatting, not foreign-exchange conversion.** Both languages display the same stored numeric amounts. No exchange rate, currency column, schema change or data conversion has been introduced. Do not interpret the two displays as equivalent real-world currency values. A true multicurrency accounting system would require a separately approved design.
+Database `restaurant_management_db` (utf8mb4):
 
-Customer names, product names, codes, notes and stored records are not automatically translated. Only UI labels, recognized display categories and application messages are localized. Catalogs: `backend/app/translations.json` (Jinja) and `backend/app/static/js/translations.js` (JavaScript).
+| Object | Count | Notes |
+|---|---|---|
+| Tables | 13 | Customers, Employees, Restaurant_Tables, Reservations, Reservation_Orders, Menu_Items, Orders, Order_Items, Payments, Payment_Items, Payment_Actors, User_Accounts, Exchange_Rates |
+| Views | 3 | `v_order_balances`, `v_daily_sales`, `v_order_total_audit` |
+| Triggers | 9 | Order totals are maintained by triggers on Order_Items; item lines of billed orders are frozen; item payments are validated (no line paid twice, amount = quantity × price) |
+| Foreign keys | 16 | All `ON DELETE RESTRICT` |
+| CHECK constraints | 44 | Quantities, prices, amounts, statuses, time ranges, order type/table rules |
 
-## Open in VS Code
+The schemas are `database/schema_mariadb.sql` (MariaDB) and `database/schema.sql` (MySQL 8); the ER diagram is
+in `docs/diagrams/ER_DIAGRAM.md`. Migrations in `database/migrations/` each come with preflight, status, verify
+and (where possible) rollback scripts:
 
-Choose File > Open Folder and select this folder (the one containing this README). The source files keep their original extensions. A Git clone includes history; the optional Desktop ZIP is a source-only export. Virtual environments, private `.env` files, real database dumps and credentials are excluded.
+| Migration | Adds |
+|---|---|
+| 001 | User accounts and payment actors (who recorded each payment) |
+| 002 | Required password change at first sign-in |
+| 003 | Menu item photo path |
+| 004 | Turkish menu names and the exchange rate table |
+| 005 | Item-based payments (`Payment_Items` and its two triggers) |
 
-## Python setup — Windows
+The base schemas already include 003–005; a fresh installation runs the schema, the demo seed and migrations
+001–002.
 
-```powershell
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
-.\.venv\Scripts\python.exe tools\run_project.py --env-file "C:\PRIVATE\turquoise.env" --check
-.\.venv\Scripts\python.exe tools\run_project.py --env-file "C:\PRIVATE\turquoise.env" --port 5002
+## Repository structure
+
+```
+Restaurant-Management-System/
+├── backend/
+│   ├── app/            Flask app: routes, services, authorization, translations
+│   │   ├── templates/  sign-in, application shell, password and access-denied pages
+│   │   └── static/     JavaScript modules, CSS, fonts, images and menu photos
+│   ├── manage.py       local commands (generate-secret, create-account)
+│   └── run.py          starts the app
+├── database/           schemas, demo seed, migrations, SQL query examples
+├── docs/               design notes, ER diagram, transactions, test results, photo credits
+├── tests/              unit, integration and frontend tests
+└── tools/              fresh-install tool, launcher, backup and translation tools
 ```
 
-## Python setup — macOS / Linux
+## Running it locally
+
+1. Install MariaDB 10.4–10.11 (or XAMPP) and Python 3.12.
+2. Create a fresh database with the guarded installer `tools/install_baseline.py` (it runs in check-only mode
+   first and refuses an existing database). Step-by-step instructions for Windows and macOS are in
+   `DATABASE_SETUP.md` and `docs/TEAM_BASELINE_SETUP.md`. Load SQL files only with
+   `--default-character-set=utf8mb4`.
+3. Create a database user for the app with `SELECT, INSERT, UPDATE, DELETE` on `restaurant_management_db`
+   (the app refuses to run as `root`).
+4. Create the virtual environment and install the packages:
+
+   ```bash
+   python3.12 -m venv .venv
+   .venv/bin/python -m pip install -r backend/requirements.txt
+   ```
+
+   (Windows: `py -3.12 -m venv .venv` and `.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt`.)
+5. Copy `backend/.env.example` to `backend/.env`, fill in `DB_USER` and `DB_PASSWORD`, and let the app write a
+   random secret key: `.venv/bin/python backend/manage.py generate-secret`. Keep `DB_NAME=restaurant_management_db`.
+   `backend/.env` is ignored by Git; never commit it.
+6. Start the app with `.venv/bin/python backend/run.py` and open `http://127.0.0.1:5000/login` (the port is
+   `FLASK_PORT` in `backend/.env`; on macOS use another port such as 5001, because AirPlay uses 5000).
+7. A fresh installation has no login accounts. Create the first manager account with
+   `.venv/bin/python backend/manage.py create-account --role ADMIN` (it asks for the username and a password of
+   12–256 characters). The manager then creates waiter accounts in the app under Employees.
+
+The app binds to `127.0.0.1` only; do not expose it to the Internet.
+
+## Tests
 
 ```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r backend/requirements.txt
-.venv/bin/python tools/run_project.py --env-file "$HOME/.config/turquoise/app.env" --check
-.venv/bin/python tools/run_project.py --env-file "$HOME/.config/turquoise/app.env" --port 5002
-```
-
-Open `http://127.0.0.1:5002/login`. The launcher never installs, seeds, migrates or resets a database. It verifies the connection with a read-only transaction before starting Flask. It refuses root SQL credentials. Keep the server on localhost; do not expose Flask to the public Internet.
-
-## Private environment configuration
-
-Create the real configuration **outside this source folder and outside OneDrive/Git**. Use the existing assigned developer credentials for the shared database; do not create a replacement account or use another developer's credentials.
-
-```dotenv
-DB_PROFILE=tailscale-shared
-DB_HOST=100.100.66.119
-DB_PORT=13316
-DB_NAME=turquoise_shared_db
-DB_USER=YOUR_ASSIGNED_USER
-DB_PASSWORD=YOUR_PRIVATE_PASSWORD
-SECRET_KEY=YOUR_PRIVATE_RANDOM_SECRET_OF_AT_LEAST_32_CHARACTERS
-```
-
-These are placeholders, not working secrets. Tailscale must be connected. For an independent local database, use the documented `local` profile, `DB_NAME=restaurant_management_db` and your own host/port/user. Do not point setup commands at the recovered/shared databases.
-
-## SQL and database safety
-
-The SQL files in this export are source definitions and synthetic examples, **not a current full backup of the shared database**. No live dump or password hash is distributed here.
-
-- Existing database: configure the connection only. **Do not rerun schema, seed or migrations.**
-- New isolated installation: follow `docs/TEAM_BASELINE_SETUP.md` and `DATABASE_SETUP.md`; use `tools/install_baseline.py` in its default check mode first. It refuses an existing database. Choose the schema for your actual engine.
-- Migrations 001–003 are conditional; the baseline already includes their required structure. Inspect status/preflight checks before applying anything.
-- Item-based payments (migration 005, `Payment_Items`) split a bill by order lines; amount payments keep working.
-- MySQL 8/macOS have not been live-tested by this local bilingual change; MariaDB tests do not certify them.
-
-## Verification
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests/unit -q
+PYTHONPATH=backend:. .venv/bin/python -m unittest tests/unit/test_*.py
 node --test tests/frontend/*.test.mjs
+.venv/bin/python tests/static_schema_check.py
+.venv/bin/python tools/sync_translations.py --check
 ```
 
-`docs/VALIDATION.md` records the actual checks for this source update. SQL writes are not needed for language checks. Browser visual validation is separate from mocked DOM and HTTP tests. Never run write tests against the shared restaurant records.
-
-The Git history retains previous release documentation; earlier baseline publishing notes do not describe this feature update. Keep individual work on feature branches and review PRs before integrating it; this branch does not include teammates' unshared local work.
-
-## Gaziantep menu update — 6 December 2026
-
-Nine new traditional dishes/drinks were added to the existing shared database after explicit owner approval. Ten previous products were hidden from new sales; their IDs, names, prices, categories and historical order/payment references were kept. A verified private full SQL dump was taken outside OneDrive and Git before the transaction. No schema migration was applied.
-
-The UI displays real, locally served photographs in the ADMIN menu list and both roles' order composers. Categories are translated using display aliases, including legacy `Starter`, `Main`, `Dessert`, `Drink`; filter values stay unchanged. Category sections scroll vertically and retain their quantity selections. Invalid/broken paths show a placeholder. Wikimedia Commons source/author/license details are in `docs/GAZIANTEP_IMAGE_CREDITS.md` and the accessible Photo credits link. These are representative dish photographs, not photos of TURQUOISE's actual service.
-
-`database/data_updates/gaziantep_menu_proposal.json` records the approved products and sample prices. The SQL files marked REFERENCE_ONLY deliberately stop with SIGNAL and must not be imported again. They are not a replacement for the baseline installer or a full live database backup. A new isolated baseline installation retains its original sample menu until a separately reviewed data update is performed.
-
-## Expanded restaurant menu and order composer — 7 December 2026
-
-The order creation/edit dialog uses up to 96% of screen width and 94% of dynamic viewport height. Product photos are compact (64 px desktop, 48 px narrow screens); the summary and submit/cancel controls live outside the scrollable product/form body. The creation action is explicitly labeled Create order / Siparişi Oluştur. Shared confirmation, customer and information dialogs retain the default layout.
-
-Twenty additional basic/regional products are proposed in `database/data_updates/expanded_menu_proposal.json`, including water, cola, gazoz, mineral water, hot drinks, soups, starters, salad, kebabs, pide and desserts. Hot/Cold/Soft Drinks have Turkish display translations. The proposal status explicitly records whether the owner has approved and applied it. The archived REFERENCE_ONLY SQL files are blocked by SIGNAL and must not be directly imported. No existing product, historical order, payment, user or database schema is changed by this frontend update.
-
-All 29 menu photographs have source/author/license information in `docs/GAZIANTEP_IMAGE_CREDITS.md` and the Photo credits page. Any deployed records still require their approved database INSERT operation; local photos and a proposal alone do not populate the shared database. Prices are configured sample amounts; currency selection does not convert exchange rates.
-
-The 20-product expansion was approved and applied on 7 December 2026 in one transaction. The shared menu now contains 29 active products and 10 retained hidden historical products (39 total menu rows). Existing products, orders, payments and accounts were preserved. Total database rows changed from 113 to 133 solely through these twenty INSERTs. A fresh private consistent SQL dump and SHA-256 verification preceded the write; no schema changes or migration 004 were applied. Reference-only SQL deliberately refuses direct import.
+`tests/integration/test_item_payments_mariadb.py` starts its own throwaway MariaDB server
+(`MARIADB_BIN_DIR=<path to MariaDB bin> PYTHONPATH=backend:. .venv/bin/python -m unittest tests/integration/test_item_payments_mariadb.py`).
+Run integration tests only against a test database, never against real restaurant records.
 
 ## Maintaining translations
 
-`backend/app/translations.json` is the source catalog. After editing it, run `python tools/sync_translations.py` to regenerate the JavaScript catalog, then `python tools/sync_translations.py --check` and the frontend tests. The catalogs must match; database names, product codes and amounts must not be translated.
+`backend/app/translations.json` is the source catalog. After editing it, run
+`python tools/sync_translations.py` to regenerate the JavaScript catalog
+(`backend/app/static/js/translations.js`), then `python tools/sync_translations.py --check` and the frontend tests.
+Database names, product codes and amounts are not translated.
