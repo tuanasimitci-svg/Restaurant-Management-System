@@ -1,88 +1,98 @@
-# ADMIN ile yeni masa oluşturma
+# Creating a new table as ADMIN
 
-Masalar ekranındaki **Yeni Masa Ekle** eylemi yalnız ADMIN'e gösterilir.
-Form; masa numarası, kapasite ve aktiflik durumunu alır. Kapasite varsayılanı
-4, aktiflik varsayılanı açıktır. Başarıdan sonra mevcut masa ekranı yeniden yüklenir.
-Vazgeç işlemi istek göndermez. Kaydet sürerken mevcut ortak form yardımcısı ikinci
-gönderimi engeller; hata formda gösterilir ve kontroller tekrar kullanılabilir olur.
-STAFF mevcut masa, sipariş ve rezervasyon eylemlerini kullanmaya devam eder.
+The **Add table** action on the Tables screen is shown only to ADMIN.
+The form takes the table number, the capacity and whether the table is active. The
+capacity defaults to 4 and active defaults to on. After success, the current table
+screen reloads. Cancel sends no request. While Save is in progress, the existing
+shared form helper blocks a second submission; an error is shown in the form and
+the controls become usable again. STAFF keeps using the existing table, order and
+reservation actions.
 
-## API sözleşmesi
+## API contract
 
-`POST /api/tables` oturum ve geçerli `X-CSRF-Token` gerektirir. Yalnız ADMIN
-izinlidir; doğrudan STAFF isteği de 403 ile reddedilir.
+`POST /api/tables` requires a session and a valid `X-CSRF-Token`. Only ADMIN is
+allowed; a direct STAFF request is also rejected with 403.
 
-Örnek JSON (sentetik değerler):
+Example JSON (synthetic values):
 
 ```json
 {"table_number": 12, "capacity": 4, "is_active": true}
 ```
 
-| Alan | Kural |
+| Field | Rule |
 | --- | --- |
-| `table_number` | Zorunlu tamsayı, 1–65535; boolean ve sayısal metin kabul edilmez |
-| `capacity` | Zorunlu tamsayı, 1–100 |
-| `is_active` | İsteğe bağlı JSON boolean; varsayılan `true` |
-| `table_id` | İstekte kabul edilmez; mevcut AUTO_INCREMENT üretir |
+| `table_number` | Required integer, 1–65535; booleans and numeric strings are not accepted |
+| `capacity` | Required integer, 1–100 |
+| `is_active` | Optional JSON boolean; defaults to `true` |
+| `table_id` | Not accepted in the request; the existing AUTO_INCREMENT generates it |
 
-Başarı: 201 ve `{"data": {"table_id": ..., "table_number": 12, "capacity": 4,
-"is_active": 1}}`. `is_active` cevapta veritabanının sayısal boolean değeri olabilir.
-Hatalı/eksik/bilinmeyen alanlar: 422 `validation_error`.
-Mükerrer masa numarası: 409 `conflict`, Türkçe kullanıcı mesajı.
-Anonim business isteği CSRF kontrolünden önce 401 alır. Oturum varsa CSRF
-yok/geçersiz ise 403; STAFF rol reddini test etmek için geçerli CSRF gerekir.
+Success: 201 and `{"data": {"table_id": ..., "table_number": 12, "capacity": 4,
+"is_active": 1}}`. In the response `is_active` may be the database's numeric
+boolean value. Invalid, missing or unknown fields: 422 `validation_error`.
+Duplicate table number: 409 `conflict`, with a user-facing message ("This table
+number is already in use.", translated when the interface is in Turkish).
+An anonymous business request gets 401 before the CSRF check. With a session, a
+missing or invalid CSRF token gives 403; testing the STAFF role rejection needs a
+valid CSRF token.
 
-## Transaction ve UNIQUE
+## Transaction and UNIQUE
 
-Yeni endpoint mevcut transaction dekoratörünü kullanır: yetkilendirme, INSERT,
-oluşan kaydı okuma ve commit aynı transaction içindedir. İşlem başarısızsa rollback
-çalışır. Başarıya karar vermek için yalnız numara ön sorgusu kullanılmaz;
-`uq_restaurant_tables_number` UNIQUE kısıtı hakemdir. INSERT'in 1062 hatası 409'a
-çevrilir. Diğer veritabanı hataları mevcut merkezi hata sözleşmesinden geçer.
-Rollback sonrasında AUTO_INCREMENT aralıklarında boşluk oluşması mümkündür.
+The new endpoint uses the existing transaction decorator: authorization, the
+INSERT, reading back the new record and the commit happen in the same transaction.
+If the operation fails, a rollback runs. Success is never decided by a number
+pre-check alone; the `uq_restaurant_tables_number` UNIQUE constraint is the
+arbiter. The INSERT's 1062 error is turned into 409. Other database errors go
+through the existing central error contract. Gaps in the AUTO_INCREMENT sequence
+are possible after a rollback.
 
-Bu özellik şema değişikliği veya migration gerektirmez. Kullanılan mevcut
-`database/schema_mariadb.sql`, `Restaurant_Tables.table_id` için AUTO_INCREMENT ve
-`table_number` için UNIQUE içerir. Gerçek kurulumun aynı kısıtlara sahip olduğu
-ayrıca doğrulanmalıdır; bu belge migration çalıştırma talimatı değildir.
+This feature needs no schema change or migration. The existing
+`database/schema_mariadb.sql` it relies on has AUTO_INCREMENT for
+`Restaurant_Tables.table_id` and UNIQUE for `table_number`. It must be verified
+separately that the real installation has the same constraints; this document is
+not an instruction to run a migration.
 
-## Uygulama hesabı izinleri
+## Application account permissions
 
-Bu aşamada hiçbir veritabanı hesabının izni değiştirilmez. Oluşturma akışı için
-uygulama hesabında `Restaurant_Tables` üzerinde SELECT ve INSERT gerekir.
-Mevcut listeleme ayrıca `Orders` ve `Reservations` üzerinden salt okunur doluluk
-bilgisi kullanır; bu mevcut SELECT gereksinimleri korunmalıdır. Oturum doğrulamanın
-`User_Accounts`/`Employees` izinleri bu özellikle genişletilmez.
+No database account's permissions are changed at this stage. The create flow
+needs SELECT and INSERT on `Restaurant_Tables` for the application account. The
+existing listing also uses read-only occupancy information from `Orders` and
+`Reservations`; these existing SELECT requirements must be kept. The
+`User_Accounts`/`Employees` permissions for session validation are not widened by
+this feature.
 
-Dağıtımdan önce veritabanı yöneticisi doğru hedefi ve gerçek hesap/host eşleşmesini
-kontrol etmelidir. Salt okunur kimlik kontrolü örneği:
+Before deployment, the database administrator should check the correct target and
+the real account/host match. Example of a read-only identity check:
 
 ```sql
 SELECT CURRENT_USER(), USER(), DATABASE(), @@port;
 ```
 
-Gerekirse hesabın mevcut grant'leri yalnız yetkili kişi tarafından incelenmelidir;
-kimlik doğrulama hash'i içerebilecek tam çıktılar paylaşılmamalıdır. Eksik INSERT
-izni yalnız doğrulanan uygulama hesabına, ilgili tablo kapsamında yetkili yönetici
-tarafından sağlanmalıdır. Global yetki, GRANT OPTION veya root uygulama hesabı
-önerilmez. Bu belgede GRANT uygulanmaz ve izin hatasında otomatik yetki verilmez.
+If needed, only an authorized person should review the account's current grants;
+full output that may contain an authentication hash must not be shared. A missing
+INSERT permission should be granted by an authorized administrator, only to the
+verified application account and only on the relevant table. Global privileges,
+GRANT OPTION or a root application account are not recommended. This document
+applies no GRANT, and no permission is granted automatically on a permission error.
 
-## Doğrulama sınırı
+## Validation scope
 
-`tests/unit/test_table_creation.py` sahte bağlantıyla API, yetki, doğrulama,
-UNIQUE hata dönüşümü ve rollback akışını test eder. Frontend testi sentetik DOM ve
-fetch kullanır. Bunlar gerçek MariaDB kilit/eşzamanlılık, gerçek hesap izinleri veya
-gerçek tarayıcı davranışı için kanıt değildir. Bu kontroller ayrıca onaylanmış,
-izole bir test ortamında yapılmalıdır; mevcut iş verilerine test kaydı eklenmemelidir.
+`tests/unit/test_table_creation.py` tests the API, authorization, validation, the
+UNIQUE error mapping and the rollback flow with a fake connection. The frontend test
+uses a synthetic DOM and fetch. These are not proof of real MariaDB
+locking/concurrency, real account permissions or real browser behavior. Those
+checks must be done separately in an approved, isolated test environment; no test
+records should be added to existing business data.
 
-## Ekip kurulumu ve regresyon
+## Team setup and regression
 
-Güncel [ekip rehberi](TEAM_SETUP.md) yeni ve mevcut kurulumları ayırır.
-Bu özellik yeni DDL gerektirmez; temel şemadaki AUTO_INCREMENT ve UNIQUE korunur.
-003 menü görseli migration'ı masa oluşturmanın parçası değildir; var olan
-image_path sütununa tekrar uygulanmaz. `git pull` izin veya şema güncellemez.
+The current [team guide](TEAM_SETUP.md) separates new and existing installations.
+This feature needs no new DDL; the AUTO_INCREMENT and UNIQUE in the base schema are
+kept. The 003 menu image migration is not part of table creation; it is not applied
+again to the existing image_path column. `git pull` does not update permissions or
+the schema.
 
-ADMIN/STAFF aynı masa kartlarını kullanır; yalnız ADMIN oluşturma/ayar eylemlerini
-görür. Günlük yeşil rezervasyon etiketi anlık doluluktan ayrıdır. Bekleyen masa
-rezervasyon formu açılışı sırasında ADMIN yeni masa/ayar formu açarsa eski yanıt
-bu formu değiştiremez. Gerçek tarayıcı ve MariaDB kabulü ayrıca gereklidir.
+ADMIN and STAFF use the same table cards; only ADMIN sees the create/settings
+actions. The daily green reservation label is separate from the current occupancy.
+If ADMIN opens a new table or settings form while a table's reservation form is
+still opening, the stale response cannot change that form. Acceptance in a real
+browser and on MariaDB is still required separately.

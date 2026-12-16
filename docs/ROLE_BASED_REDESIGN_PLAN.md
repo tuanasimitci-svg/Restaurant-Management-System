@@ -14,7 +14,7 @@ Historical validation evidence contains 58 base-table rows and their matching pr
 
 ## Proposed decisions for approval
 
-- One Flask application and one login page with Turkish choices `Yönetici Girişi` and `Garson / Kasiyer Girişi`. Both require individual username/password. Choosing a card never assigns a role: the backend checks the stored account role and denies a mismatched entry path.
+- One Flask application and one login page with two account type choices, `Manager` and `Waiter / Cashier`. Both require individual username/password. Choosing a card never assigns a role: the backend checks the stored account role and denies a mismatched entry path.
 - Two authentication roles, `ADMIN` and `STAFF`, distinct from employee job labels. STAFF accounts must have one active linked employee whose job is WAITER or CASHIER. An owner ADMIN may have no employee record; employee-linked ADMIN accounts require an active MANAGER. CHEF has no operational login in this scope.
 - All operational STAFF accounts may create orders and receive cash/card payments, matching the requested combined waiter/cashier workflow. Consequently, extend current service eligibility narrowly from MANAGER/WAITER for orders and MANAGER/CASHIER for payments to MANAGER/WAITER/CASHIER, coupled with authenticated account checks. This is a deliberate behavior change requiring regression tests; no change has been made yet.
 - STAFF order and payment employee IDs are server-derived from the account. A supplied different ID is rejected, not silently accepted. ADMIN may select an active eligible employee. A separate payment-actor record identifies the ADMIN/STAFF account that executed the action, including an admin recording on behalf of another employee.

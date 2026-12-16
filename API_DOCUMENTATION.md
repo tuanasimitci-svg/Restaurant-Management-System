@@ -12,8 +12,8 @@ Unknown fields, invalid types/lengths, malformed emails, blank required text and
 
 | HTTP | Meaning |
 |---|---|
-| 401 | Oturum yok, süresi dolmuş veya kimlik geçersiz |
-| 403 | Rol yetkisiz, CSRF geçersiz veya zorunlu parola değişikliği |
+| 401 | No session, the session has expired, or the credentials are invalid |
+| 403 | Role not permitted, invalid CSRF token, or a required password change is pending |
 | 400 / 415 | Malformed JSON / unsupported content type |
 | 404 / 405 | Missing resource or route / unsupported method |
 | 409 | Business conflict, duplicate key or referenced entity deletion |
@@ -268,4 +268,4 @@ No database migration is required.
 `GET /api/orders` includes nullable `order_employee_name` for ADMIN only. It is
 the employee referenced by `Orders.employee_id`, not the employee who received a
 payment. STAFF response fields remain unchanged. Missing/blank names display as
-`Belirtilmemiş` in the ADMIN UI. No schema migration is required.
+`Not set` in the ADMIN UI (`Belirtilmemiş` in the Turkish interface). No schema migration is required.
