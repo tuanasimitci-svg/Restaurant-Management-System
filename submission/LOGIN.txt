@@ -1,0 +1,33 @@
+TURQUOISE Restaurant Management System - Sign-in details
+=========================================================
+
+Application address
+-------------------
+  http://127.0.0.1:5000/login
+  On macOS use http://127.0.0.1:5001/login instead (AirPlay uses port 5000).
+  The port is FLASK_PORT in backend/.env.
+
+Demo accounts
+-------------
+  Account type        Username    Password
+  Manager             yonetici    TurquoiseAdmin2026
+  Waiter / Cashier    garson      TurquoiseStaff2026
+
+  These are demo passwords for the sample database (Database.sql) only.
+
+How to sign in
+--------------
+  1. On the sign-in page, first choose the account type:
+     "Manager" or "Waiter / Cashier".
+  2. Enter the username and password for that account type, then select "Sign in".
+     A username used with the wrong account type is refused.
+
+Language
+--------
+  The interface is in English by default. The EN | TR switch is at the bottom
+  of the left menu (it is also shown on the sign-in page).
+
+Installation
+------------
+  The full setup (MariaDB, loading Database.sql, Python environment,
+  backend/.env and starting the app) is described in README.pdf.

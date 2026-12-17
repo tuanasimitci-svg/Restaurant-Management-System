@@ -9,12 +9,12 @@ The owner supplied https://github.com/tuanasimitci-svg/Restaurant-Management-Sys
 ## Team workflow after upload approval
 
 1. Clone the approved private repository into a fresh directory and follow `DATABASE_SETUP.md`. Each teammate uses their own local database and private `.env`.
-2. Update the actual default branch using a fast-forward pull, then create a focused branch such as `codex/reservation-form`. Replace `<default-branch>` below with the repository's real default branch.
+2. Update the actual default branch using a fast-forward pull, then create a focused branch such as `feature/reservation-form`. Replace `<default-branch>` below with the repository's real default branch.
 
 ```sh
 git switch <default-branch>
 git pull --ff-only
-git switch -c codex/reservation-form
+git switch -c feature/reservation-form
 ```
 
 3. Keep changes small. Explain the problem, resulting behavior, tests actually run and remaining limitations in a pull request. Ask another team member to review before merging. Resolve conflicts deliberately; do not discard another member's work to obtain a clean branch.

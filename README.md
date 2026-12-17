@@ -64,6 +64,25 @@ and (where possible) rollback scripts:
 The base schemas already include 003–005; a fresh installation runs the schema, the demo seed and migrations
 001–002.
 
+## Project submission
+
+This project was submitted for the *Data Science & Data Management and File Structures* course at Hasan
+Kalyoncu University, Faculty of Engineering, Department of Software Engineering (December 2026). The
+`submission/` folder holds the files handed in:
+
+- [`Project_Report.pdf`](submission/Project_Report.pdf): the full project report
+- `README.pdf`: installation and run guide; `LOGIN.txt`: the app address and the two demo accounts
+- `Database.sql`: the complete demo database (schema, views, triggers and data)
+- `ER_Diagram.png`, `EER_Diagram.png`, `Relational_Schema.png`: the database design diagrams
+- `select_queries.sql`, `dml_operations.sql`: example SELECT queries and INSERT / UPDATE / DELETE operations
+- `Test_Cases.pdf` and `Screenshots/`: test cases and screenshots of the running application
+
+The demo accounts and passwords in `LOGIN.txt` belong only to the sample database in `Database.sql`.
+
+**Team:** Tuana Simitçi, Başak Çetin, Canberk Büyükbayram, Nisan Küçük
+
+**Instructor:** Asst. Prof. Dr. Shahaboddin Daneshvar
+
 ## Repository structure
 
 ```
@@ -76,6 +95,7 @@ Restaurant-Management-System/
 │   └── run.py          starts the app
 ├── database/           schemas, demo seed, migrations, SQL query examples
 ├── docs/               design notes, ER diagram, transactions, test results, photo credits
+├── submission/         files handed in for the course (report, SQL, diagrams, screenshots)
 ├── tests/              unit, integration and frontend tests
 └── tools/              fresh-install tool, launcher, backup and translation tools
 ```

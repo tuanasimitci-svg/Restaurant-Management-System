@@ -5,7 +5,7 @@
 The previous pie lived only on Reports, not Overview. Overview now delegates to
 `admin-overview.js`, and uses ADMIN-only `/api/reports/dashboard`.
 
-Checkout: `C:\Users\NK\Documents\Codex\TURQUOISE_Nisan_Development`.
+Checkout: `C:\turquoise\Restaurant-Management-System`.
 Branch: `feature/admin-sales-payments`. Existing payment/report work is preserved.
 
 The known old `Nisan-Baslat.cmd` starts the separate ZIP client in
