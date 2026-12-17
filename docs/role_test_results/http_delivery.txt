@@ -8,7 +8,7 @@ test_schema_and_seed_fingerprints_unchanged (test_frontend_http.FrontendDelivery
 FAIL: test_existing_36_api_contracts_preserved (test_frontend_http.FrontendDelivery.test_existing_36_api_contracts_preserved)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "C:\Users\w-11\OneDrive\Belgeler\ChatGPT\Restorant_Management_System\tests\integration\test_frontend_http.py", line 42, in test_existing_36_api_contracts_preserved
+  File "C:\turquoise\Restaurant-Management-System\tests\integration\test_frontend_http.py", line 42, in test_existing_36_api_contracts_preserved
     self.assertEqual(set(actual)-set(expected),{('GET','/api/employee-options'),('GET','/api/payments/<int:identifier>/attribution')})
     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: Items in the first set but not the second:

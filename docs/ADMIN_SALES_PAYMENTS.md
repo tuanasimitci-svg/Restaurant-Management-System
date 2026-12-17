@@ -35,14 +35,14 @@ MariaDB 10.4 instance, bound to 127.0.0.1, with its own data directory and port
 it is isolated by the new server instance. Never start/reconfigure system MySQL.
 
 On this workstation, the independently initialized data directory is:
-`C:\Users\NK\Documents\Codex\TURQUOISE_Nisan_LocalDev\data`.
+`C:\turquoise\local\data`.
 The original sandbox-started process was not reachable from the user shell.
 The local setup was subsequently reported working by the user; full local
 acceptance remains a separate check. Do not reinstall over that directory.
 Start that instance from a normal local terminal if its port is free:
 
 ```powershell
-& 'C:\xampp\mysql\bin\mysqld.exe' --no-defaults --basedir=C:\xampp\mysql --datadir=C:\Users\NK\Documents\Codex\TURQUOISE_Nisan_LocalDev\data --port=13417 --bind-address=127.0.0.1 --skip-name-resolve --console
+& 'C:\xampp\mysql\bin\mysqld.exe' --no-defaults --basedir=C:\xampp\mysql --datadir=C:\turquoise\local\data --port=13417 --bind-address=127.0.0.1 --skip-name-resolve --console
 ```
 
 For repeatable setup/startup, use `tools/setup_local_dev.py`. It checks an owned
@@ -53,7 +53,7 @@ saves its login privately in `web-login.txt`, and never prints secrets. Existing
 private environments are preserved; partial schemas stop instead of being reset.
 
 ```powershell
-.\.venv\Scripts\python.exe tools/setup_local_dev.py --mysql-bin C:\xampp\mysql\bin --private-dir C:\Users\NK\Documents\Codex\TURQUOISE_Nisan_LocalDev
+.\.venv\Scripts\python.exe tools/setup_local_dev.py --mysql-bin C:\xampp\mysql\bin --private-dir C:\turquoise\local
 ```
 
 For a brand-new private directory only, add `--initialize`. Do not use an old

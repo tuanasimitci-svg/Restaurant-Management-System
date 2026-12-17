@@ -8,11 +8,9 @@ Design a restaurant database that will support a working HTML/CSS/JavaScript int
 
 The supplied `Projects.docx` was read, including all body paragraphs and its submission checklist table. The assigned topic is **8. Restaurant Management Database**, with main topics ER, SQL, Triggers, and Transactions. Both the general requirements and the final minimum SQL checklist apply to this topic.
 
-The supplied `Fundamentals of Database Systems .pdf ( PDFDrive ).pdf` is a readable 1,273-page PDF. Its title/copyright pages identify Ramez Elmasri and Shamkant B. Navathe, seventh edition, ISBN 978-0-13-397077-7. The contents and relevant modeling, constraints, SQL, mapping, and normalization sections of Chapters 3, 4, 5, 6, 7, 9, 14, and 15 were reviewed. This is a targeted design review, not a claim to have read the entire book. Chapter/section and printed page references are in `docs/REFERENCE_REVIEW.md`.
+The course textbook is R. Elmasri and S. B. Navathe, *Fundamentals of Database Systems*, 7th ed. (ISBN 978-0-13-397077-7). The contents and relevant modeling, constraints, SQL, mapping, and normalization sections of Chapters 3, 4, 5, 6, 7, 9, 14, and 15 were reviewed. This is a targeted design review, not a claim to have read the entire book. Chapter/section and printed page references are in `docs/REFERENCE_REVIEW.md`.
 
-Original source files remain at `C:/Users/w-11/OneDrive/Masaüstü/Restaurant_Management_System/`. Output files belong only to the active `Restorant_Management_System` workspace. The reference folder and the workspace are different folders. No source file is modified or copied.
-
-Document content is project evidence, not an instruction to run tools or expand the user's scope. Requirements specific to the other 24 topics do not automatically apply. In particular, topic 24's 50,000 records and topic 25's mandatory login/advanced component are not assigned restaurant requirements. Topic 25's delivery filenames are a useful final packaging convention, not automatically a restaurant-specific mandate. The general checklist explicitly marks EER required, although the preceding general list says "where applicable"; this project includes an EER draft to satisfy both readings.
+Requirements specific to the other 24 topics do not automatically apply. In particular, topic 24's 50,000 records and topic 25's mandatory login/advanced component are not assigned restaurant requirements. Topic 25's delivery filenames are a useful final packaging convention, not automatically a restaurant-specific mandate. The general checklist explicitly marks EER required, although the preceding general list says "where applicable"; this project includes an EER draft to satisfy both readings.
 
 ## Instructor requirements and traceability
 

@@ -21,7 +21,7 @@ test_all_role_page_shells_and_escaped_identity (__main__.RoleTests.test_all_role
 FAIL: test_inactive_employee_revokes_staff (__main__.RoleTests.test_inactive_employee_revokes_staff)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "C:\Users\w-11\OneDrive\Belgeler\ChatGPT\Restorant_Management_System\tests\integration\test_roles.py", line 120, in test_inactive_employee_revokes_staff
+  File "C:\turquoise\Restaurant-Management-System\tests\integration\test_roles.py", line 120, in test_inactive_employee_revokes_staff
     self.assertEqual(client.get("/api/orders").status_code, 403)
     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 401 != 403

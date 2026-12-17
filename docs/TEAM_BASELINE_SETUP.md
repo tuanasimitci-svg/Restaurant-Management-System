@@ -1,6 +1,6 @@
 # TURQUOISE-BASE-1 — fresh team setup
 
-This is a local release candidate on codex/common-baseline-release, not yet pushed.
+This is the common team baseline.
 Never use the owner's recovered database, credentials or SQL export for onboarding.
 The shared dataset contains 78 fictional rows and no login accounts. Source main
 4e8aacb includes PR4 menu/branding support and PR5 tables/reservations; this

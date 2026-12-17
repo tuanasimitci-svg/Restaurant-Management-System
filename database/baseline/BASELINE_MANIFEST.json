@@ -1,6 +1,6 @@
 {
   "baseline_id": "TURQUOISE-BASE-1",
-  "state": "isolated local release candidate on codex/common-baseline-release; unpublished",
+  "state": "common team baseline",
   "upstream_commit": "4e8aacb724af3cae64a4d794a6e1e8f357af4eea",
   "expected_schema": {
     "tables": 13,

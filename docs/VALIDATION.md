@@ -40,9 +40,8 @@ Fingerprints were recorded after the read-only review for future provenance chec
 | Source | SHA-256 |
 |---|---|
 | Projects.docx | E0C10A395BD1F438E96980542C5774CAB1369E172B91F984E733CA6AE8C88F0C |
-| Fundamentals of Database Systems .pdf ( PDFDrive ).pdf | 002ECEECDB5E47B050E61B30D13A8F207FB44CEA4F927B98D864308C026288A5 |
 
-Both originals remain in the Desktop reference folder documented in REFERENCE_REVIEW.md; every output is in the active project workspace.
+The textbook references are listed in REFERENCE_REVIEW.md.
 
 ## Approval boundary
 

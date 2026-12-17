@@ -2,7 +2,7 @@
 
 ## Instructor document
 
-Source: `C:/Users/w-11/OneDrive/Masaüstü/Restaurant_Management_System/Projects.docx`.
+Source: the course project guideline (`Projects.docx`).
 
 Read all main-body paragraphs and the checklist table; no additional nonempty header/footer text was found. The restaurant assignment is topic 8. Applicable content is the general requirements, topic 8, and the student minimum SQL/submission checklist. Other topics are context, not extra assigned scope.
 
@@ -12,11 +12,11 @@ No deadline, team size, query parameter values, dataset row minimum, marking rub
 
 ## Book identity and review scope
 
-Source: `C:/Users/w-11/OneDrive/Masaüstü/Restaurant_Management_System/Fundamentals of Database Systems .pdf ( PDFDrive ).pdf`.
+Source: R. Elmasri and S. B. Navathe, *Fundamentals of Database Systems*, 7th ed.
 
-The supplied file has 1,273 PDF pages. Title and copyright pages identify **Fundamentals of Database Systems, Seventh Edition**, Ramez Elmasri and Shamkant B. Navathe, ISBN 978-0-13-397077-7, copyright 2016. Text extraction was readable on the relevant pages. Contents entries establish the requested chapter subjects; selected relevant explanatory sections were read directly. This review does not claim exhaustive reading of all chapters/pages.
+Title and copyright pages identify **Fundamentals of Database Systems, Seventh Edition**, Ramez Elmasri and Shamkant B. Navathe, ISBN 978-0-13-397077-7, copyright 2016. Text extraction was readable on the relevant pages. Contents entries establish the requested chapter subjects; selected relevant explanatory sections were read directly. This review does not claim exhaustive reading of all chapters/pages.
 
-Printed Arabic page numbers in the main body have a +31 PDF-page offset in this supplied copy (e.g., printed page 299 is PDF page 330). The following section references use the book's printed numbering and identify the design concepts reviewed, rather than reproducing the textbook.
+Section and page references below use the book's printed page numbers.
 
 | Chapter | Reviewed concepts and locations | Project application |
 |---|---|---|
